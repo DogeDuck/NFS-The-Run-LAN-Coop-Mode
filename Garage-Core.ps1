@@ -1,11 +1,11 @@
 ﻿#requires -Version 7.0
-# Koop-Garage: Katalog + Laufzeit-Vorgabe des LAN-Helpers im EIGENEN laufenden Spiel.
-# Schreibt genau 4 Byte (Fahrzeug-Kennung) in das geladene NFSTR_LANOnlineHelper.asi
-# nach Pruefung von Prozessname, 32-Bit, Modulname, ASI-SHA256 und plausiblem Altwert.
+# Koop-Garage: Katalog, Vorschaubilder, Relay (TCP 25211) und NUR LESENDER Zugriff auf das eigene Spiel
+# (Spieler-Nummer) und den lokalen Server (aktuelles Auto je Spieler).
+# Seit 29.11.2026 (SPEICHERZUGRIFFE-SCHRITT1-PS-2026-11-29.md): das Schreiben in den Server steht in
+# Garage-ServerWrite.ps1 (nur Host, ohne -RelayOnly), der Foto-Download in Garage-PhotoDownload.ps1. Der tote
+# Schreibpfad in den LAN-Helper (ASI, ohne Aufrufer im Paket) ist entfernt.
 # Keine Spielstand-, INI- oder EXE-Aenderung.
 
-$script:GarageHelperSha = '04C08719749BED0FD0F79D190DC02EB0ED85957677EFAA1F5F54C825FCF85002'
-$script:GarageHelperOffset = 0x15B74
 $script:GarageProcessName = 'Need For Speed The Run'
 
 if(-not ('CoopGarage.Native' -as [type])){
@@ -14,9 +14,6 @@ Add-Type -Namespace CoopGarage -Name Native -MemberDefinition @'
 [DllImport("kernel32.dll", SetLastError=true)] public static extern bool CloseHandle(IntPtr h);
 [DllImport("kernel32.dll", SetLastError=true)] public static extern bool IsWow64Process(IntPtr h, out bool wow);
 [DllImport("kernel32.dll", SetLastError=true)] public static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, int size, out IntPtr read);
-[DllImport("kernel32.dll", SetLastError=true)] public static extern bool WriteProcessMemory(IntPtr h, IntPtr addr, byte[] buf, int size, out IntPtr written);
-[DllImport("psapi.dll", SetLastError=true)] public static extern bool EnumProcessModulesEx(IntPtr h, [Out] IntPtr[] mods, int cb, out int needed, uint filter);
-[DllImport("psapi.dll", SetLastError=true, CharSet=CharSet.Unicode)] public static extern uint GetModuleFileNameExW(IntPtr h, IntPtr mod, System.Text.StringBuilder name, int size);
 [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
@@ -41,58 +38,6 @@ function Get-GarageCatalog([string]$Path=(Join-Path $PSScriptRoot 'Garage-Cars.j
 
 function Get-GarageGameProcesses{
     @(Get-Process -Name $script:GarageProcessName -ErrorAction SilentlyContinue | Sort-Object StartTime)
-}
-
-function Find-GarageModule([IntPtr]$Handle,[string]$Name){
-    $mods=New-Object IntPtr[] 1024;$needed=0
-    if(![CoopGarage.Native]::EnumProcessModulesEx($Handle,$mods,$mods.Length*[IntPtr]::Size,[ref]$needed,1)){throw 'Module des Spiels nicht lesbar.'}
-    $count=[Math]::Min($mods.Length,[int]($needed/[IntPtr]::Size))
-    $found=$null
-    for($i=0;$i -lt $count;$i++){
-        $sb=New-Object Text.StringBuilder 1024
-        [void][CoopGarage.Native]::GetModuleFileNameExW($Handle,$mods[$i],$sb,1024)
-        if([IO.Path]::GetFileName($sb.ToString()) -ieq $Name){
-            if($found){throw ($Name+' mehrfach geladen.')}
-            $found=[pscustomobject]@{Base=$mods[$i];Path=$sb.ToString()}
-        }
-    }
-    return $found
-}
-
-function Open-GarageHelper([int]$ProcessId){
-    $p=Get-Process -Id $ProcessId -ErrorAction Stop
-    if($p.ProcessName -ne $script:GarageProcessName){throw 'Das ist kein The-Run-Prozess.'}
-    $h=[CoopGarage.Native]::OpenProcess(0x0438,$false,$ProcessId)   # QUERY_INFORMATION|VM_OPERATION|VM_READ|VM_WRITE
-    if($h -eq [IntPtr]::Zero){throw 'Kein Zugriff auf das Spiel (gleiche Rechte wie das Spiel noetig).'}
-    try{
-        $wow=$false
-        if(![CoopGarage.Native]::IsWow64Process($h,[ref]$wow) -or !$wow){throw 'Unerwarteter Spielprozess (nicht 32-Bit).'}
-        $found=Find-GarageModule $h 'NFSTR_LANOnlineHelper.asi'
-        if(!$found){throw 'LAN-Helper ist in diesem Spiel nicht geladen.'}
-        $sha=(Get-FileHash -LiteralPath $found.Path -Algorithm SHA256).Hash
-        if($sha -ne $script:GarageHelperSha){throw 'Unbekannte LAN-Helper-Version; Garage nicht freigegeben.'}
-        return [pscustomobject]@{Handle=$h;ProcessId=$ProcessId;Address=[IntPtr]($found.Base.ToInt64()+$script:GarageHelperOffset)}
-    }catch{[void][CoopGarage.Native]::CloseHandle($h);throw}
-}
-
-function Close-GarageHelper($Helper){if($Helper -and $Helper.Handle -ne [IntPtr]::Zero){[void][CoopGarage.Native]::CloseHandle($Helper.Handle)}}
-
-function Read-GarageForcedKey($Helper){
-    $buf=New-Object byte[] 4;$n=[IntPtr]::Zero
-    if(![CoopGarage.Native]::ReadProcessMemory($Helper.Handle,$Helper.Address,$buf,4,[ref]$n) -or $n.ToInt64() -ne 4){throw 'Aktuelle Vorgabe nicht lesbar.'}
-    return [BitConverter]::ToUInt32($buf,0)
-}
-
-function Set-GarageForcedKey($Helper,[uint32]$Key,$Catalog,[uint32[]]$ExtraKnown=@()){
-    if($Key -ne 0 -and !$Catalog.Keys.ContainsKey($Key)){throw 'Kennung steht nicht im Garage-Katalog.'}   # 0 = Story-Auto
-    $old=Read-GarageForcedKey $Helper
-    if($old -ne 0 -and !$Catalog.Keys.ContainsKey($old) -and $old -notin $ExtraKnown){
-        throw ('Unerwarteter Altwert 0x{0:X8}; nichts geschrieben.' -f $old)
-    }
-    $buf=[BitConverter]::GetBytes($Key);$n=[IntPtr]::Zero
-    if(![CoopGarage.Native]::WriteProcessMemory($Helper.Handle,$Helper.Address,$buf,4,[ref]$n) -or $n.ToInt64() -ne 4){throw 'Schreiben fehlgeschlagen.'}
-    if((Read-GarageForcedKey $Helper) -ne $Key){throw 'Kontrolle nach dem Schreiben fehlgeschlagen.'}
-    return $old
 }
 
 function Get-GarageDataDirectory{
@@ -162,11 +107,11 @@ function Save-GarageGameCapture([int]$ProcessId,[string]$Name){
     }finally{$bmp.Dispose()}
 }
 
-# ---------------- Server-Modus (Story-Auto pro Spieler) ----------------
+# ---------------- Server-Modus (Story-Auto pro Spieler), lesender Teil ----------------
 # Der Server holt das Spielerauto in 13EAF90: ohne Debug-Liste gilt [Spieler + [2731FE4] + E0].
 # Aufrufer 13CDBB0/13D6320 (Fahrzeug-Spawn). Pro Spieler, bleibt bis die Story ein neues setzt.
-# Schreibt genau 4 Byte in diesen Spieler-Wert. Nur auf dem PC, auf dem NFSTR_Server.exe laeuft (Host).
-$script:GarageServerBuilds=@('6826B87B7B337896C7BF7125475339A458480DBC8699B12850BAAB9259217BB6')
+# Nur auf dem PC, auf dem NFSTR_Server.exe laeuft (Host). Die 4 Byte schreibt nur Garage-ServerWrite.ps1.
+$script:GarageServerBuilds=@('0C394AA6F687B3608170D437E6667E6AD274C2D664CB89ECA0C4BDDA650C96D9')
 $script:GarageServerGetter='a130638e028b50042b10740c8b0050e84c199cff83c404c38b81e0000000c3'
 $script:GarageServerShaCache=@{}
 
@@ -178,25 +123,37 @@ function Read-GarageU32($Handle,[int64]$Address){
 
 function Get-GarageServerProcesses{@(Get-Process -Name 'NFSTR_Server' -ErrorAction SilentlyContinue)}
 
-function Open-GarageServer([int]$ProcessId){
+function Open-GarageServer([int]$ProcessId,[uint32]$Access=0x0410){
+    # 0x0410 = QUERY_INFORMATION|VM_READ. Mit Schreibrecht oeffnet nur Garage-ServerWrite.ps1 (Host), einmal je Serverprozess.
     $p=Get-Process -Id $ProcessId -ErrorAction Stop
     if($p.ProcessName -ne 'NFSTR_Server'){throw 'Das ist kein The-Run-Server.'}
     $path=$p.MainModule.FileName
     if(!$script:GarageServerShaCache.ContainsKey($path)){$script:GarageServerShaCache[$path]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash}
     if($script:GarageServerShaCache[$path] -notin $script:GarageServerBuilds){throw 'Unbekannte Server-Version; Server-Modus nicht freigegeben.'}
-    $h=[CoopGarage.Native]::OpenProcess(0x0438,$false,$ProcessId)
+    $h=[CoopGarage.Native]::OpenProcess($Access,$false,$ProcessId)
     if($h -eq [IntPtr]::Zero){throw 'Kein Zugriff auf den Server.'}
     try{
         $wow=$false
         if(![CoopGarage.Native]::IsWow64Process($h,[ref]$wow) -or !$wow){throw 'Unerwarteter Serverprozess (nicht 32-Bit).'}
-        $code=New-Object byte[] 31;$n=[IntPtr]::Zero
-        if(![CoopGarage.Native]::ReadProcessMemory($h,[IntPtr]0x13EAF90,$code,31,[ref]$n)){throw 'Server-Code nicht lesbar.'}
-        $hex=-join ($code|ForEach-Object{$_.ToString('x2')})
-        if($hex -ne $script:GarageServerGetter){throw 'Server-Autovorgabe ist umgeleitet (ForceServerPlayersCarHash aktiv?). Bitte im Helper auf 0 setzen.'}
-        $off=Read-GarageU32 $h 0x2731FE4
-        if($off -lt 4 -or $off -gt 0x10000){throw 'Unerwarteter Spieler-Offset.'}
-        return [pscustomobject]@{Handle=$h;ProcessId=$ProcessId;Offset=[int64]$off}
+        $server=[pscustomobject]@{Handle=$h;ProcessId=$ProcessId;Offset=[int64]0}
+        Assert-GarageServer $server
+        return $server
     }catch{[void][CoopGarage.Native]::CloseHandle($h);throw}
+}
+
+function Assert-GarageServer($Server){
+    # Beim Oeffnen und vor jeder Nutzung eines gehaltenen Handles: Getter unveraendert, Spieler-Offset plausibel.
+    $code=New-Object byte[] 31;$n=[IntPtr]::Zero
+    if(![CoopGarage.Native]::ReadProcessMemory($Server.Handle,[IntPtr]0x13EAF90,$code,31,[ref]$n)){throw 'Server-Code nicht lesbar.'}
+    $hex=-join ($code|ForEach-Object{$_.ToString('x2')})
+    if($hex -ne $script:GarageServerGetter){throw 'Server-Autovorgabe ist umgeleitet (ForceServerPlayersCarHash aktiv?). Bitte im Helper auf 0 setzen.'}
+    $off=Read-GarageU32 $Server.Handle 0x2731FE4
+    if($off -lt 4 -or $off -gt 0x10000){throw 'Unerwarteter Spieler-Offset.'}
+    $Server.Offset=[int64]$off
+}
+
+function Close-GarageServer($Server){
+    if($Server -and $Server.Handle -ne [IntPtr]::Zero){[void][CoopGarage.Native]::CloseHandle($Server.Handle);$Server.Handle=[IntPtr]::Zero}
 }
 
 function Get-GarageServerPlayers($Server,$Catalog){
@@ -217,30 +174,6 @@ function Get-GarageServerPlayers($Server,$Catalog){
         $out+=[pscustomobject]@{Slot=$i;Player=[int64]$p;Address=$addr;Key=[uint32]$k;Current=$name}
     }
     return $out
-}
-
-function Set-GarageServerPlayerCar($Server,$Player,[uint32]$Key,$Catalog){
-    if(!$Catalog.Keys.ContainsKey($Key)){throw 'Kennung steht nicht im Garage-Katalog.'}
-    $now=Read-GarageU32 $Server.Handle $Player.Address
-    if($now -ne $Player.Key){throw 'Spieler-Auto hat sich inzwischen geaendert; bitte neu suchen.'}
-    $buf=[BitConverter]::GetBytes($Key);$n=[IntPtr]::Zero
-    if(![CoopGarage.Native]::WriteProcessMemory($Server.Handle,[IntPtr]$Player.Address,$buf,4,[ref]$n) -or $n.ToInt64() -ne 4){throw 'Schreiben fehlgeschlagen.'}
-    if((Read-GarageU32 $Server.Handle $Player.Address) -ne $Key){throw 'Kontrolle nach dem Schreiben fehlgeschlagen.'}
-    $Player.Key=$Key
-    return $now
-}
-
-function Sync-GarageServerDesired($Server,[hashtable]$Desired,$Catalog){
-    # Setzt die gemerkte Wahl erneut, wenn Retry/Checkpoint den Wert zurueckgesetzt hat.
-    $changed=@()
-    foreach($pl in Get-GarageServerPlayers $Server $Catalog){
-        if(!$Desired.ContainsKey($pl.Slot)){continue}
-        $want=[uint32]$Desired[$pl.Slot]
-        if($pl.Key -eq $want){continue}
-        [void](Set-GarageServerPlayerCar $Server $pl $want $Catalog)
-        $changed+=$pl.Slot
-    }
-    return $changed
 }
 
 # ---------------- Eigenes Auto: Spieler-Nummer + Weiterleitung Gast -> Host ----------------
@@ -337,36 +270,4 @@ function Get-GaragePreviewCredit([string]$Path){
     return ''
 }
 
-# ---------------- Automatische Fotos (Wikipedia / Wikimedia Commons, freie Lizenzen) ----------------
-$script:GaragePhotos=$null
-function Get-GaragePhotoInfo($Car){
-    if($script:GaragePhotos -eq $null){
-        $p=Join-Path $PSScriptRoot 'Garage-Photos.json'
-        $script:GaragePhotos=if(Test-Path -LiteralPath $p){(Get-Content -LiteralPath $p -Raw -Encoding utf8|ConvertFrom-Json).Photos}else{[pscustomobject]@{}}
-    }
-    $i=$script:GaragePhotos.($Car.Id)
-    if($i -and $i.Url -match '^https://upload\.wikimedia\.org/'){return $i}
-    return $null
-}
-
-function Start-GaragePhotoDownload($Car,[scriptblock]$Done){
-    # Asynchron (Fenster friert nicht ein). Speichert <CarId>.jpg + Credit-Datei.
-    $info=Get-GaragePhotoInfo $Car; if(!$info){return $false}
-    $dir=Join-Path (Get-GarageDataDirectory) 'previews'
-    if(!(Test-Path -LiteralPath $dir)){[void](New-Item -ItemType Directory -Path $dir)}
-    $target=Join-Path $dir ($Car.Id+'.jpg');$tmp=$target+'.part'
-    $wc=New-Object Net.WebClient
-    $wc.Headers.Add('User-Agent','TheRunCoopGarage/1.0 (private mod tool)')
-    $credit='Foto: '+$info.Artist+' · '+$info.License+' · Wikimedia Commons ('+$info.Article+')'
-    $wc.add_DownloadFileCompleted({param($s,$e)
-        try{
-            if(!$e.Error -and (Get-Item -LiteralPath $tmp).Length -gt 1000){
-                Move-Item -LiteralPath $tmp -Destination $target -Force
-                [IO.File]::WriteAllText((Join-Path $dir ($Car.Id+'.credit.txt')),$credit,[Text.UTF8Encoding]::new($false))
-            }else{Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue}
-        }catch{}
-        $s.Dispose();& $Done
-    }.GetNewClosure())
-    $wc.DownloadFileAsync([Uri]$info.Url,$tmp)
-    return $true
-}
+# Automatische Fotos (Wikimedia Commons): seit 29.11.2026 in Garage-PhotoDownload.ps1, getrennt von den Speicherzugriffen.

@@ -1,4 +1,4 @@
-﻿# Windows PowerShell5.1 GUI: runtime7 is prepared by the hidden installation worker.
+﻿# Windows PowerShell5.1 GUI: runtime7 is prepared by the installation worker (visible, minimized console since 26.11.).
 param([ValidateSet('auto','de','en')][string]$Language='auto',[switch]$ValidateForm,[string]$Screenshot)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
@@ -47,7 +47,7 @@ $browse.Add_Click({$dialog=[Windows.Forms.FolderBrowserDialog]::new();try{if($di
 $archive.Add_Click({$dialog=[Windows.Forms.OpenFileDialog]::new();$dialog.Filter='LAN archive|*.7z;*.zip';try{if($dialog.ShowDialog($form) -eq 'OK'){$script:LanSource=$dialog.FileName;Refresh-SetupLanguage}}finally{$dialog.Dispose()}})
 $folder.Add_Click({$dialog=[Windows.Forms.FolderBrowserDialog]::new();try{if($dialog.ShowDialog($form) -eq 'OK'){$script:LanSource=$dialog.SelectedPath;Refresh-SetupLanguage}}finally{$dialog.Dispose()}})
 $close.Add_Click({$form.Close()})
-$launch.Add_Click({if($script:InstalledPackage){$info=[Diagnostics.ProcessStartInfo]::new();$info.FileName=Join-Path $env:WINDIR 'System32\wscript.exe';$info.Arguments='"'+(Join-Path $script:InstalledPackage 'Launch-Coop.vbs')+'"';$info.UseShellExecute=$false;$info.CreateNoWindow=$true;[void][Diagnostics.Process]::Start($info);$form.Close()}})
+$launch.Add_Click({if($script:InstalledPackage){$info=[Diagnostics.ProcessStartInfo]::new((Join-Path $script:InstalledPackage 'Launch-Coop.cmd'));$info.WorkingDirectory=$script:InstalledPackage;$info.UseShellExecute=$true;$info.WindowStyle='Minimized';[void][Diagnostics.Process]::Start($info);$form.Close()}})
 $install.Add_Click({
  try{
   $path=$game.Text.Trim().Trim('"')
@@ -56,8 +56,9 @@ $install.Add_Click({
   $script:ResultFile=Join-Path $script:Stage 'result.json';$requestPath=Join-Path $script:Stage 'request.json'
   @{GameDirectory=$path;Language=$script:CoopLanguage;LanSource=$script:LanSource;DownloadLan=[bool]$download.Checked;DesktopShortcut=[bool]$shortcut.Checked;ResultPath=$script:ResultFile}|ConvertTo-Json|Set-Content -LiteralPath $requestPath -Encoding UTF8
   $info=[Diagnostics.ProcessStartInfo]::new();$info.FileName=Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $info.Arguments='-NoProfile -ExecutionPolicy Bypass -File "'+(Join-Path $PSScriptRoot 'Setup-CoopWorker.ps1')+'" -RequestPath "'+$requestPath+'"'
-  $info.UseShellExecute=$false;$info.CreateNoWindow=$true
+  $info.Arguments='-NoProfile -WindowStyle Minimized -File "'+(Join-Path $PSScriptRoot 'Setup-CoopWorker.ps1')+'" -RequestPath "'+$requestPath+'"'
+  # 26.11.: the worker is no hidden process any more: own console, minimized in the taskbar; policy inherited.
+  $info.UseShellExecute=$true;$info.WindowStyle='Minimized'
   Set-SetupBusy $true;$status.Text=T Runtime;$details.Text='';$launch.Enabled=$false
   $script:Worker=[Diagnostics.Process]::Start($info)
  }catch{Set-SetupBusy $false;$status.Text=T Failed;$details.Text=$_.Exception.Message}

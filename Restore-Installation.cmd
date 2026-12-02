@@ -1,3 +1,3 @@
 @echo off
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Restore-Installation.ps1" %*
+call "%~dp0WindowsPowerShell.cmd" -File "%~dp0Restore-Installation.ps1" %*
 pause

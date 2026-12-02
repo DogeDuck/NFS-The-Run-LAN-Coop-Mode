@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet('Apply','Restore')][string]$Mode='Apply',
     [ValidateSet('Dim','Clear')][string]$Variant='Dim',
     [string]$GamePath='',

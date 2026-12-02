@@ -6,7 +6,7 @@ try{
  if($PSVersionTable.PSVersion.Major -lt 7){
   . (Join-Path $PSScriptRoot 'Coop-PowerShellRuntime.ps1')
   $runtime=Resolve-CoopPowerShell7
-  & $runtime -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -RequestPath $RequestPath
+  & $runtime -NoProfile -File $PSCommandPath -RequestPath $RequestPath   # same console; policy of the start is inherited
   exit $LASTEXITCODE
  }
  $PSStyle.OutputRendering='PlainText'
@@ -14,6 +14,9 @@ try{
  . (Join-Path $PSScriptRoot 'Coop-LanDownload.ps1')
  . (Join-Path $PSScriptRoot 'Coop-UpdateStage.ps1')
  . (Join-Path $PSScriptRoot 'Coop-Repair.ps1')
+ # 26.11.: download mark off the own package files once, before they are copied (Coop-StarterMigration.ps1)
+ $migration=Join-Path $PSScriptRoot 'Coop-StarterMigration.ps1'
+ if(Test-Path -LiteralPath $migration -PathType Leaf){. $migration;try{[void](Unblock-CoopPackageFiles $PSScriptRoot)}catch{Write-Warning $_.Exception.Message}}
  Write-CoopSetupResult $result @{Status='working';Phase='checking'}
  if(@(Get-Process -Name 'Need For Speed The Run','NFSTR_Server' -ErrorAction SilentlyContinue).Count){throw 'Close the game and server first / Spiel und Server zuerst schliessen.'}
  $game=[IO.Path]::GetFullPath([string]$request.GameDirectory).TrimEnd('\')
@@ -65,7 +68,10 @@ try{
  if($request.DesktopShortcut){
   $shell=New-Object -ComObject WScript.Shell
   $link=$shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'The Run Co-op.lnk'))
-  $link.TargetPath=Join-Path $env:WINDIR 'System32\wscript.exe';$link.Arguments='"'+(Join-Path $package 'Launch-Coop.vbs')+'"';$link.WorkingDirectory=$package;$link.Description='The Run Co-op';$link.Save()
+  # 26.11.: the shortcut starts Launch-Coop.cmd minimized (no wscript/.vbs), icon of the game
+  $link.TargetPath=Join-Path $package 'Launch-Coop.cmd';$link.Arguments='';$link.WorkingDirectory=$package;$link.WindowStyle=7;$link.Description='The Run Co-op'
+  $icon=Join-Path $game 'Need For Speed The Run.exe';if(Test-Path -LiteralPath $icon -PathType Leaf){$link.IconLocation=$icon+',0'}
+  $link.Save()
  }
  Write-CoopSetupResult $result @{Status='installed';Version=$manifest.version;PackageDirectory=$package;SavedFiles=$saveBackup.Count;BackupDirectory=[IO.Path]::GetDirectoryName($result);SaveRestore=$false}
 }catch{

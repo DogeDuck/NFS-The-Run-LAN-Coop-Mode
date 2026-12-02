@@ -56,15 +56,20 @@ def make_code(base,data):
 
 def initial():return bytes(SIZE)
 
-def make_combined(base,data,ghost=False):
+def make_combined(base,data,ghost=False,control=False,control_lease_ms=0,async_ai=False,pause_owner=None,human_mode=False):
     """Offline candidate: resets context on level/entity change, elapsed-time failsafe.
     Still needs leased live controller; same-level Retry is not a verified scene edge.
     ghost (Claude 14.11.): optional native vehicle ghost, default False keeps the bytes unchanged.
     """
     import cutscene_ai_adapter as original
     ant_data=data+original.DATA_SIZE
-    code,entries=original.make_code(base,data,ant_count=ant_data+COUNT,ghost=ghost)
+    lease=ant_data+SIZE if control_lease_ms else None
+    ack=ant_data+SIZE+(16 if lease is not None else 0) if async_ai else None
+    if human_mode and not async_ai:raise ValueError('Human mode cleanup requires asynchronous ownership tracking')
+    mode=ack+4 if human_mode else None
+    code,entries=original.make_code(base,data,ant_count=ant_data+COUNT,ghost=ghost,control=control,
+                                  control_lease=lease,control_lease_ms=control_lease_ms or 30000,ai_ack=ack,pause_owner=pause_owner,human_mode=mode)
     camera_entry=base+len(code)
     code+=make_code(camera_entry,ant_data)
     entries['camera']=camera_entry
-    return code,entries,original.data_init()+initial()
+    return code,entries,original.data_init()+initial()+(bytes(16) if lease is not None else b'')+(bytes(4) if async_ai else b'')+(struct.pack('<3I',1,0,0) if human_mode else b'')

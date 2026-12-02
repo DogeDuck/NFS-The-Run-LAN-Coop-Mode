@@ -1,3 +1,6 @@
+> Historische Notiz zu einem früheren internen Testkandidaten, beschreibt nicht v0.7.15-TEST. Aktuell: PATCH-NOTES-DE.md.
+> Historical note about an earlier internal test candidate, it does not describe v0.7.15-TEST. Current: PATCH-NOTES-EN.md.
+
 # Internal integrated candidate / Gemeinsamer interner Kandidat
 
 DE: Aktuelle R2-Basis + Garage-Favoriten/Sets, Sitzungsübersicht, Versionsprüfung,

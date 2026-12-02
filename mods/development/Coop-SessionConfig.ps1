@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 # Keep personal helper options; change only the keys required by this session.
 function Set-CoopSessionIniValue {
  param([string]$Text,[string]$Section,[string]$Key,[string]$Value)

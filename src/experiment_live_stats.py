@@ -1,0 +1,324 @@
+"""Read-only live counters for the INSTALLED 0.7.15-EXPERIMENT package (Claude 18.11.2026, topic H). Never writes.
+
+The RAM helpers of tonight (gridalias, jackparent, takeover151, scenegate) refuse this build on purpose (they expect
+the native slots). This reader only opens read handles (coop_diagnostics.Reader) and finds every section by name in
+the EXE on disk, so it needs no hard-coded addresses:
+  per client: switch flags (letters actually off in THERUN_FIX_OFF), per wrapper fix/off counters (.expswd),
+              F1 .gridals (hero/swap/keep/human/near_start/role), T .gridtrs (matched/redirect/far/no_own),
+              U .tkgates (matched/passed/deferred + camera), J .jkpard (pawn_found/redirected/declined),
+              K .scamd (begins/skipped/role/handover)
+              E .stgendd (mode/quit_skipped/fe_skipped/quit_native/fe_native)          (task I)
+              G .rs151d (track: calls/redirect/s7_guest/own_swallow/own_native/host_wait/static/track_far/outzone/
+                         no_own/latch, lanes: teleports/kept/last_rank, role)        (task I)
+              25.11. rebuild: B .hlgates (hilltop matched/passed/deferred), Z .slhldd (per row reports/held/released/
+              init_lost), Y .v352md (fallbacks/armed/reshown/gave_up), W .tkgtas (calls/wrong_chal, per row
+              matched/passed/deferred summed), X .trksls (matched/redirect/not_host/releases); M has only its
+              wrapper counters
+              review fixes 25.11.: Z per row stale (held entity unreadable/changed before the send) and sub_out
+              (StreamOut cleared the stored sublevel), Y stale (mesh/spawner memory unreadable on retry) and replaced
+              (newer fallback Show replaced the pending mesh), X rearms (new intro run after >= 8 s, host car grabbed
+              again)
+  server:     switch flags, H and V counters (.expsvd), milestone gate .racestat (fired/duplicates/fallback),
+              H stub .heliod (native_114 = 11.4 native outro, group = .sctele in every other race),
+              25.11.: I .ipld (switched/wrong_chal/no_ctx), N .wrpd (skipped/native), O .exalltd (per row armed/ejected)
+              26.11.: C .csgd (mode/calls/native/waiting/released/no_sender/single/too_many/epochs/mask/humans, hits
+              per row 1.3 3.53 11.C 12.C), L .teamfst (forced = 1.2/11.4 ended for all, native = passed on to
+              .racefin), racefin .racefst (the shipped 1.51 .racefin, always on: forced/native; 26.11. renamed from R,
+              which is the switch letter of the 13.41 rival leash)
+              26.11. early: code 1 .cpfind (checkpoint team finish: forced = ForceEndRace, native = passed on to the L
+              wrapper, inherited = time bank taken from a teammate, bank_native = own bank kept)
+              26.11. day: code 4 .csdld (deadline for C: calls = GameMode::update frames, armed, stale, timeout,
+              gated, elapsed_ms, busy, deadline_ms), code 5 .cvstat (convoy start slots: selections, matrix per
+              human ordinal 0..3, fallback, reserved); client code 2 .ac26td (own_skips = foreign record skipped,
+              no_own = Codex' .cooptmr), code 3 .btlrgd (dropped = START of the running rival, passed, calls)
+              27.11. (section 15): client code 7 .t41cud (13.41 catch-up per player: phases/out/in/teleports/aborts/
+              skips/retries/clamps/lead/..., own switch routine: switch_ready, switch_off = codes 7/9 off), server C
+              garage .csgcd (garage cars hold: held/all_in/merged/fired/late/lost/drop_*/unknown/native_roster/
+              pending/foreign/stale/not_row, visits). Both sections are optional: a build without them (the superseded
+              41745363 / 7ff97db8) is read as before, without these rows.
+              27.11. abends (section 16): client code 6 .gunlkd (garage unlock in the client: calls/checks/passes/unlocked/
+              last_written/offline/not_ready/same/disabled/bad_type/bad_flags/bad_index, own switch routine:
+              switch_ready, switch_off = code 6 off). Optional as well (missing in 8e4fd973 and older).
+              29.11. (VERDRAHTUNG-2026-11-29.md, all optional, missing in f9c78023/e3e77294 and older):
+              client code 6 menu link: the row '6' also carries m_sw_on/m_sw_off/m_passes/m_unlocked/m_fe_calls/
+              m_nolevel_calls/m_first_state/m_first_level (spare .gunlkd bytes +100..+11F, only when the EXE has .gunlkm);
+              client code 8 .qteshmd (QTE mirror over the game's page: calls/state/reason/open_tries/recv_copies/
+              send_copies/busy/torn/last_error, own switch routine: switch_ready, switch_off = code 8 off);
+              server code 0 .v352td (3.52 traffic hold: t_calls/t_armed/calls/other/single/no_sender/too_many/sw_*/
+              tsw_*, per row 'end' 98c1af74 and 'tag' 87b1506a: state/held/waiting/released/timeouts/lost/late/dup/
+              revisit/stale/native/elapsed/humans, own switch routine: switch_ready, switch_off = code 0 off).
+              29.11. late (GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md, optional, missing in 458ebe3c and older):
+              server code F .garsrvd (garage car keys from the window's page: calls/overrides/debug/helper/no_page/
+              bad_offset/no_slot/ai/not_set/invalid/torn/last_slot/last_key/last_site/report_calls/reported/site_s1..s3/
+              state/reason/open_tries/last_error/existed, own switch routine: switch_ready, switch_off = code F off).
+Prints one JSON line whenever a value changes. Usage (after a local 2-client start with the experiment installed):
+  python -I experiment_live_stats.py --session <outputs/local-checkpoint-...> [--seconds 1800]
+"""
+import argparse
+import json
+import struct
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import experiment_switches as x
+import fix_switches as fs
+from pe_image_readonly import PE32
+
+CLIENT_LETTERS = [h[0] for h in x.CLIENT_HOOKS]
+SERVER_LETTERS = [h[0] for h in x.SERVER_HOOKS]
+CLIENT_SECTIONS = ('.expswd', '.gridals', '.gridtrs', '.tkgates', '.jkpard', '.scamd', '.stgendd', '.rs151d',
+                   '.hlgates', '.slhldd', '.v352md', '.tkgtas', '.trksls', '.ac26td', '.btlrgd',
+                   '.t41cud',                                     # 27.11.: code 7 (optional)
+                   '.gunlkd',                                     # 27.11. abends: code 6 (optional)
+                   '.gunlkm',                                     # 29.11.: code 6 menu link (optional, presence only)
+                   '.qteshmd')                                    # 29.11.: code 8 (optional)
+SERVER_SECTIONS = ('.expsvd', '.racesta', '.heliod', '.ipld', '.wrpd', '.exalltd', '.csgd', '.teamfst', '.racefst', '.cpfind',
+                   '.csdld', '.cvstat',                           # 26.11. day: codes 4 and 5
+                   '.csgcd',                                      # 27.11.: garage cars hold, follows C (optional)
+                   '.v352td',                                     # 29.11.: code 0 (optional)
+                   '.garsrvd')                                    # 29.11. late: code F (optional)
+# missing in the superseded 41745363 / 7ff97db8 (.gunlkd: 8e4fd973; .gunlkm/.qteshmd/.v352td: f9c78023 / e3e77294;
+# .garsrvd: 458ebe3c)
+OPTIONAL_SECTIONS = ('.t41cud', '.csgcd', '.gunlkd', '.gunlkm', '.qteshmd', '.v352td', '.garsrvd')
+
+
+def sections(source, wanted):
+    """source = EXE path or image bytes -> {section name: VA}."""
+    pe = PE32(source if isinstance(source, (bytes, bytearray)) else Path(source).read_bytes())
+    found = {s['name']: pe.base + s['rva'] for s in pe.sections}
+    missing = [n for n in wanted if n not in found and n not in OPTIONAL_SECTIONS]
+    if missing: raise SystemExit('not the experiment build (missing %s)' % ', '.join(missing))
+    return {n: found[n] for n in wanted if n in found}
+
+
+def letters_off(flags, bits):
+    return ''.join(k for k, b in bits.items() if flags & b)
+
+
+def switch_row(raw, letters, bits):
+    counters = struct.unpack('<%dI' % (2 * len(letters)), raw[:8 * len(letters)])
+    flags, ready = struct.unpack_from('<II', raw, fs.FLAGS)
+    return dict(ready=ready, off=letters_off(flags, bits) if ready else None,
+                wrappers=['%s:%d/%d' % (letters[i], counters[2 * i], counters[2 * i + 1]) for i in range(len(letters))])
+
+
+def client_row(read, at):
+    sw = switch_row(read(at['.expswd'], x.DATA_SIZE), CLIENT_LETTERS, fs.EXPERIMENT_CLIENT_BITS)
+    f = struct.unpack('<26I', read(at['.gridals'], 0x68))
+    t = struct.unpack('<11I', read(at['.gridtrs'], 0x2C))
+    u = struct.unpack('<20I', read(at['.tkgates'], 0x50))
+    j = struct.unpack('<14I', read(at['.jkpard'], 0x38))
+    k = struct.unpack('<9I', read(at['.scamd'], 0x24))
+    e = struct.unpack('<5I', read(at['.stgendd'], 0x14))
+    g = read(at['.rs151d'], 0x110); gd = lambda off: struct.unpack_from('<I', g, off)[0]
+    return dict(switch=sw,
+                A=dict(hero=f[1], swap=f[2], keep=f[3], human=f[9], near_start=f[22], role=f[7], calls=f[6], stale=f[25]),
+                T=dict(matched=t[2], redirect=t[3], far=t[4], no_own=t[5], unlatch=t[10]),
+                U=dict(matched=u[2], passed=u[3], deferred=u[4], no_car=u[5], cam_matched=u[16], cam_passed=u[17], cam_deferred=u[18]),
+                J=dict(child_queries=j[4], pv_queries=j[5], pawn_found=j[7], redirected=j[9], declined=j[10]),
+                K=dict(begins=k[1], role=k[2], skipped=k[4], match_not_guest=k[6], handover=k[7]),
+                E=dict(mode=e[0], quit_skipped=e[1], fe_skipped=e[2], quit_native=e[3], fe_native=e[4]),
+                G=dict(track_mode=gd(0), calls=gd(4), redirect=gd(8), s7_guest=gd(0xC), own_swallow=gd(0x10),
+                       own_native=gd(0x14), host_wait=gd(0x18), role=gd(0x1C), latch=hex(gd(0x24)), static=gd(0x2C),
+                       track_far=gd(0x44), outzone=gd(0x6C), no_own=gd(0x84), lane_mode=gd(0x100), teleports=gd(0x104),
+                       kept=gd(0x108), last_rank=gd(0x10C), releases=gd(0x94), trail=gd(0x98), regrab=gd(0x9C),
+                       unlatch=gd(0xA0)),
+                **new_client_rows(read, at))
+
+
+def new_client_rows(read, at):
+    """25.11. rebuild letters (offsets from the candidate modules)."""
+    import hill151_gate_adapter as hill, scene_load_hold_adapter as slh, takeover_gate_table as tgt
+    import takeover_gate_table_adapter as tga, track_slots_adapter as ts
+    b = struct.unpack('<10I', read(at['.hlgates'], 0x28))
+    z = read(at['.slhldd'], slh.ROWS_OFF + slh.ROW_SIZE * slh.MAX_ROWS); zd = lambda off: struct.unpack_from('<I', z, off)[0]
+    rows = [dict(reports=zd(o + slh.R_REPORTS), held=zd(o + slh.R_HELD), loaded=zd(o + slh.R_REL_LOADED),
+                 timeout=zd(o + slh.R_REL_TIMEOUT), dropped=zd(o + slh.R_DROPPED), init_lost=zd(o + slh.R_INIT_LOST),
+                 stale=zd(o + slh.R_STALE), sub_out=zd(o + slh.R_SUB_OUT))
+            for o in (slh.row_offset(i) for i in range(min(zd(slh.NROWS), slh.MAX_ROWS)))]
+    import vegas352_rest_mesh_adapter as mesh
+    y = read(at['.v352md'], mesh.DATA_SIZE); yd = lambda off: struct.unpack_from('<I', y, off)[0]
+    n_w = len([r for r in tgt.ROWS if r[0] != '1.51'])
+    w = read(at['.tkgtas'], tga.ROW_STATS + 12 * n_w); wd = lambda off: struct.unpack_from('<I', w, off)[0]
+    per = [struct.unpack_from('<3I', w, tga.ROW_STATS + 12 * i) for i in range(n_w)]
+    xs = read(at['.trksls'], ts.STATS_SIZE); xd = lambda off: struct.unpack_from('<I', xs, off)[0]
+    return dict(B=dict(mode=b[0], calls=b[1], matched=b[2], passed=b[3], deferred=b[4], no_car=b[5],
+                       pb_matched=b[6], pb_passed=b[7], pb_deferred=b[8], pb_fallback=b[9]),
+                Z=dict(mode=zd(slh.MODE), frames=zd(slh.FRAMES), wrong_chal=zd(slh.WRONG_CHAL), rows=rows),
+                Y=dict(mode=yd(mesh.MODE), shows=yd(mesh.SHOWS), fallbacks=yd(mesh.FALLBACKS), armed=yd(mesh.ARMED),
+                       reshown=yd(mesh.RESHOWN), gave_up=yd(mesh.GAVE_UP), dropped=yd(mesh.DROPPED), stale=yd(mesh.STALE),
+                       replaced=yd(mesh.REPLACED)),
+                W=dict(mode=wd(tga.MODE), calls=wd(tga.CALLS), no_car=wd(tga.NO_CAR), wrong_chal=wd(tga.WRONG_CHAL),
+                       matched=sum(r[0] for r in per), passed=sum(r[1] for r in per), deferred=sum(r[2] for r in per)),
+                X=dict(mode=xd(ts.MODE), calls=xd(ts.CALLS), matched=xd(ts.MATCHED), redirect=xd(ts.REDIRECT),
+                       swallowed=xd(ts.SWALLOWED), not_host=xd(ts.NOT_HOST), releases=xd(ts.RELEASES), rearms=xd(ts.REARMS)),
+                **digit_client_rows(read, at))
+
+
+def digit_client_rows(read, at):
+    """26.11. day: client codes 2 (.cooptmr own record) and 3 (Eliminator START filter)."""
+    import altcode26_cooptmr_own_record as ac26, altcode26b_battle_rival_guard as rg
+    t = read(at['.ac26td'], ac26.STATS_SIZE); b = read(at['.btlrgd'], rg.STATS_SIZE)
+    td = lambda off: struct.unpack_from('<I', t, off)[0]; bd = lambda off: struct.unpack_from('<I', b, off)[0]
+    return {'2': dict(own_skips=td(ac26.OWN_SKIPS), no_own=td(ac26.NO_OWN)),
+            '3': dict(dropped=bd(rg.DROPPED), passed=bd(rg.PASSED), calls=bd(rg.CALLS)), **tunnel_row(read, at),
+            **garage_unlock_row(read, at), **qte_shm_row(read, at)}
+
+
+def tunnel_row(read, at):
+    """27.11.: code 7 (tunnel1341_catchup_adapter, .t41cud). Its own switch routine: switch_off = codes 7/9 off."""
+    if '.t41cud' not in at: return {}
+    import tunnel1341_catchup_adapter as tc
+    raw = read(at['.t41cud'], tc.DATA_SIZE)
+    d = tc.decode(raw); flags = d.pop('flags')
+    ready = struct.unpack_from('<I', raw, fs.READY)[0]
+    d['lead'] = struct.unpack_from('<i', raw, tc.LEAD)[0]          # -1 = no leader
+    d['own_idx'] = struct.unpack_from('<i', raw, tc.OWN_IDX)[0]
+    d.update(forced=raw[tc.FORCED], req=raw[tc.REQ], speed=round(struct.unpack_from('<f', raw, tc.SPEED)[0], 2),
+             switch_ready=ready, switch_off=letters_off(flags, fs.EXPERIMENT_CLIENT_OWN_BITS) if ready else None)
+    return {'7': d}
+
+
+def garage_unlock_row(read, at):
+    """27.11. abends: code 6 (garage_unlock_native_adapter, .gunlkd). Its own switch routine: switch_off = code 6 off."""
+    if '.gunlkd' not in at: return {}
+    import garage_unlock_native_adapter as gu
+    raw = read(at['.gunlkd'], gu.DATA_SIZE)
+    d = gu.decode(raw); flags, ready = d.pop('flags'), d.pop('ready')
+    d.update(last_array=hex(d['last_array']), switch_ready=ready,
+             switch_off=letters_off(flags, fs.EXPERIMENT_CLIENT_GARAGE_BITS) if ready else None)
+    if '.gunlkm' in at:                                          # 29.11.: menu link E6073A (counters in spare .gunlkd bytes)
+        import garage_unlock_menu_adapter as gm
+        d.update(gm.decode(raw))
+    return {'6': d}
+
+
+def qte_shm_row(read, at):
+    """29.11.: code 8 (qte_shm_adapter, .qteshmd). Its own switch routine: switch_off = code 8 off."""
+    if '.qteshmd' not in at: return {}
+    import qte_shm_adapter as qs
+    d = qs.decode(read(at['.qteshmd'], qs.DATA_SIZE)); flags, ready = d.pop('flags'), d.pop('ready')
+    d.update(switch_ready=ready, switch_off=letters_off(flags, x.QTE_SHM_BITS) if ready else None)
+    return {'8': d}
+
+
+def server_row(read, at):
+    sw = switch_row(read(at['.expsvd'], x.DATA_SIZE), SERVER_LETTERS, fs.EXPERIMENT_SERVER_BITS)
+    v = struct.unpack('<8I', read(at['.racesta'], 32))
+    h = struct.unpack('<2I', read(at['.heliod'], 8))                 # H stub: 11.4 native / other races .sctele
+    return dict(switch=sw, racemile=dict(calls=v[0], native=v[1], fired=v[3], duplicates=v[4], fallback=v[5], retries=v[6]),
+                H=dict(native_114=h[0], group=h[1]), **new_server_rows(read, at))
+
+
+def new_server_rows(read, at):
+    """25.11. rebuild: I (belongs to W), N, O."""
+    import exit_all_table_adapter as exa
+    i = struct.unpack('<5I', read(at['.ipld'], 0x14))
+    n = struct.unpack('<4I', read(at['.wrpd'], 0x10))
+    o = read(at['.exalltd'], exa.ROWS_OFF + exa.ROW_SIZE * len(exa.ROWS)); od = lambda off: struct.unpack_from('<I', o, off)[0]
+    rows = [dict(armed=od(exa.ROWS_OFF + exa.ROW_SIZE * k + exa.R_ARMED), ejected=od(exa.ROWS_OFF + exa.ROW_SIZE * k + exa.R_EJECTED))
+            for k in range(len(exa.ROWS))]
+    return dict(I=dict(mode=i[0], calls=i[1], switched=i[2], wrong_chal=i[3], no_ctx=i[4]),
+                N=dict(mode=n[0], native=n[1], skipped=n[2], wrong_chal=n[3]),
+                O=dict(mode=od(exa.MODE), calls=od(exa.CALLS), no_row=od(exa.NO_ROW), no_vehicle=od(exa.NO_VEHICLE), rows=rows),
+                **team_rows(read, at))
+
+
+def team_rows(read, at):
+    """26.11.: C (car select for every human), L (team finish 1.2/11.4) and the shipped .racefin (key racefin, 1.51; not the switch letter R)."""
+    import carselect_all_humans_gate as csg, race_first_human_finish as rf
+    c = read(at['.csgd'], csg.STATS_SIZE); cd = lambda off: struct.unpack_from('<I', c, off)[0]
+    ends = lambda raw: dict(forced=struct.unpack_from('<I', raw, rf.FORCED)[0], native=struct.unpack_from('<I', raw, rf.NATIVE)[0])
+    return dict(C=dict(mode=cd(csg.MODE), calls=cd(csg.CALLS), native=cd(csg.NATIVE), waiting=cd(csg.WAITING),
+                       released=cd(csg.RELEASED), no_sender=cd(csg.NO_SENDER), single=cd(csg.SINGLE), too_many=cd(csg.TOO_MANY),
+                       epochs=cd(csg.EPOCHS), mask=cd(csg.MASK), humans=cd(csg.HUMANS),
+                       shrink=cd(csg.SHRINK), revisit=cd(csg.REVISIT),            # 26.11. part 2 (REVIEW-2026-11-26-NEUBAU 3)
+                       wait_ms=(cd(csg.LAST_TICK) - cd(csg.START_TICK)) & 0xFFFFFFFF if cd(csg.START_TICK) else 0,
+                       hits=[cd(csg.HITS + 4 * k) for k in range(len(csg.CHALLENGES))], **garage_row(read, at)),
+                L=ends(read(at['.teamfst'], 8)), racefin=ends(read(at['.racefst'], 8)), **checkpoint_row(read, at))
+
+
+def garage_row(read, at):
+    """27.11.: garage cars hold (carselect_garage_cars_hold, .csgcd 0xA0), part of the C row (no own code)."""
+    if '.csgcd' not in at: return {}
+    import carselect_garage_cars_hold as gh
+    g = read(at['.csgcd'], gh.STATS_SIZE); gd = lambda off: struct.unpack_from('<I', g, off)[0]
+    names = ('CALLS', 'C_OFF', 'OTHER', 'GARAGE', 'HELD', 'ALL_IN', 'MERGED', 'FIRED', 'LATE', 'LOST', 'UNKNOWN',
+             'NATIVE_ROSTER', 'R_CALLS', 'DROP_VISIT', 'DROP_ABORT', 'DROP_CHAL', 'PENDING', 'PHASE_STATE', 'HUMANS',
+             'MISSING', 'VISITS', 'FOREIGN', 'STALE', 'NOT_ROW')
+    return dict(garage={n.lower(): gd(getattr(gh, n)) for n in names})
+
+
+def checkpoint_row(read, at):
+    """26.11. early: code 1 (checkpoint_coop_finish), the four .cpfind counters."""
+    import checkpoint_coop_finish as cpf, race_first_human_finish as rf
+    d = read(at['.cpfind'], 0x10); dd = lambda off: struct.unpack_from('<I', d, off)[0]
+    return {'1': dict(forced=dd(rf.FORCED), native=dd(rf.NATIVE), inherited=dd(cpf.INHERITED), bank_native=dd(cpf.BANK_NATIVE)),
+            **digit_server_rows(read, at)}
+
+
+def digit_server_rows(read, at):
+    """26.11. day: code 4 (.csdld, deadline for C) and code 5 (.cvstat, convoy start slots)."""
+    import carselect_deadline_adapter as dl, convoy_spawn_adapter as cv
+    d = read(at['.csdld'], dl.STATS_SIZE); dd = lambda off: struct.unpack_from('<I', d, off)[0]
+    v = read(at['.cvstat'], x.CONVOY_STATS_SIZE); vd = lambda off: struct.unpack_from('<I', v, off)[0]
+    return {'4': dict(calls=dd(dl.CALLS), armed=dd(dl.ARMED), stale=dd(dl.STALE), timeout=dd(dl.TIMEOUT), gated=dd(dl.GATED),
+                      elapsed_ms=dd(dl.ELAPSED), busy=dd(dl.BUSY), deadline_ms=dd(dl.DEADLINE)),
+            '5': dict(selections=vd(cv.SELECT_COUNT), matrix=[vd(cv.MATRIX_COUNTS + 4 * k) for k in range(4)],
+                      fallback=vd(cv.FALLBACK), reserved=vd(cv.RESERVED), enabled=vd(cv.ENABLED)),
+            **traffic_hold_row(read, at), **garage_server_row(read, at)}
+
+
+def traffic_hold_row(read, at):
+    """29.11.: server code 0 (vegas352_traffic_hold_adapter, .v352td). Its own switch routine: switch_off = code 0 off."""
+    if '.v352td' not in at: return {}
+    import vegas352_traffic_hold_adapter as vh
+    raw = read(at['.v352td'], vh.DATA_SIZE)
+    d = vh.decode(raw); flags = d.pop('flags')
+    ready = struct.unpack_from('<I', raw, fs.READY)[0]
+    d.update(switch_ready=ready, switch_off=letters_off(flags, x.VEGAS_TRAFFIC_BITS) if ready else None)
+    return {'0': d}
+
+
+def garage_server_row(read, at):
+    """29.11. late: server code F (garage_server_shm_adapter, .garsrvd). Its own switch routine: switch_off = code F off.
+    The slot records live on the page, not in .garsrvd: the garage window shows them (Get-GarageServerSlots)."""
+    if '.garsrvd' not in at: return {}
+    import garage_server_shm_adapter as gs
+    d = gs.decode(read(at['.garsrvd'], gs.DATA_SIZE)); flags, ready = d.pop('flags'), d.pop('ready')
+    for key in ('view', 'handle', 'cur_tick'): d.pop(key, None)       # addresses / tick: no information, only noise
+    d.update(last_key=hex(d['last_key']), last_site=hex(d['last_site']), switch_ready=ready,
+             switch_off=letters_off(flags, x.GARAGE_SERVER_BITS) if ready else None)
+    return {'F': d}
+
+
+def main():
+    from coop_diagnostics import Reader
+    from coop_runtime_session import read_targets, DOTNET_FILETIME_EPOCH
+    p = argparse.ArgumentParser(); p.add_argument('--session', type=Path, required=True)
+    p.add_argument('--seconds', type=int, default=1800)
+    a = p.parse_args()
+    opened = []
+    try:
+        for file, wanted in (('host-session.json', ('HOST', 'SERVER')), ('guest-session.json', ('GAST',))):
+            for t in read_targets(a.session / file):
+                if t['role'] not in wanted: continue
+                at = sections(t['path'], SERVER_SECTIONS if t['role'] == 'SERVER' else CLIENT_SECTIONS)
+                r = Reader(t['pid'], Path(t['path']))
+                if r.creation_time() + DOTNET_FILETIME_EPOCH != t['start_ticks']:
+                    r.close(); raise SystemExit(t['role'] + ': PID changed')
+                opened.append((t['role'], r, at)); print('# %s pid %d' % (t['role'], t['pid']), flush=True)
+        last, end = None, time.monotonic() + a.seconds
+        while time.monotonic() < end:
+            rows = {role: (server_row if role == 'SERVER' else client_row)(r.read, at) for role, r, at in opened}
+            key = json.dumps(rows)
+            if key != last: print(time.strftime('%H:%M:%S'), key, flush=True); last = key
+            time.sleep(1)
+    finally:
+        for _, r, _ in opened: r.close()
+
+
+if __name__ == '__main__':
+    main()

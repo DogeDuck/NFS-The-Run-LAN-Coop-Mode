@@ -1,0 +1,138 @@
+# v0.7.15-TEST: Story-Koop 1.51 bis zum Ende, Team-Ziel, Autowahl, Tunnel 13.41
+
+**Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.
+
+Getestet am 02.12.2026 mit zwei lokalen Clients auf einem PC: 1.51 komplett, 1.2, Checkpoint-Rennen, Vegas-QTE mit
+Autowahl, 13.41 bis zum Ende. Zwei getrennte PCs sind mit dieser Version nicht neu geprüft.
+
+## Neu gegenüber v0.7.10-TEST
+
+### Story
+- **1.51:**
+  - Der Rennstart läuft wie im Solo: Ausfahrt aus der Garage, dann die Bergkuppe.
+  - Bergkuppen-Szene, KI-Übernahme und Sprung-Kamera gelten nur für den Spieler, der sie auslöst. Der andere fährt
+    normal weiter.
+  - Die Brücke stürzt nicht mehr ab.
+  - Ein Unfall startet das Rennen für beide neu.
+- **Checkpoint-Rennen** (2.1, 2.3B, 4.1, 6.22, 9.22, 12.32): Der Erste im Ziel beendet das Rennen für alle. Jeder sieht im
+  HUD seine eigene Zeit. Live getestet in 2.1.
+- **Team-Ziel 1.2 und 11.4:** Der Erste im Ziel beendet das Rennen für alle; der Zweite bleibt nicht hängen. Live gesehen:
+  1.2 mit beiden im Ziel; das erzwungene Ende ist noch nicht live geprüft.
+- **Nach dem Ziel** halten alle an, statt weiterzurollen. Der Ghost blinkt nicht mehr.
+- **13.41 (U-Bahn-Tunnel):**
+  - Keine KI-Übernahme mehr im Tunnel.
+  - Wer zurückliegt, wird zum Führenden nachgeholt, auch nach einem Retry. Höchstens einmal pro Durchlauf, nie rückwärts.
+- **13.4x:** Im Intro fahren beide mit.
+- **QTEs:**
+  - 10.4 → 10.5 geht ohne Select weiter.
+  - Das Vegas-QTE kommt beim Partner richtig an.
+
+### Autos
+- **Autowahl** (1.3, 3.53, 11.C, 12.C):
+  - Jeder wählt und fährt sein eigenes Auto.
+  - Es geht erst weiter, wenn alle bestätigt haben, spätestens 90 s nach der ersten Bestätigung. Die Frist selbst ist
+    noch nicht live abgelaufen.
+  - Die Garagenautos verschwinden erst nach der letzten Bestätigung.
+- **Garage-Fenster:** Das gewählte Auto bleibt nach Retry und Checkpoint erhalten.
+
+### Launcher und Installation
+- **„Experimentelle Fixes …“** (links oben im Launcher): Jeder neue Fix hat einen Haken und lässt sich einzeln abschalten,
+  falls er stört. Die Vorauswahl ist die getestete Einstellung.
+- **Virenschutz:**
+  - Keine verdeckt gestarteten PowerShell-Fenster und keine `.vbs`-Starter mehr.
+  - „ExecutionPolicy Bypass“ gibt es nur noch an einer zentralen Stelle; die Setup.exe kommt ohne aus.
+  - Die Hilfsskripte öffnen das Spiel nur noch mit den Rechten, die sie brauchen.
+  - Das soll Fehlalarme seltener machen. Gemessen ist es nicht.
+
+### Experimentell, in der Vorauswahl aus
+Zum Ausprobieren über den Haken im Launcher:
+- `6`: Garagenautos im Spiel freischalten statt über ein Skript.
+- `8`: QTE-Übertragung über eine eigene Speicherseite.
+- `0`: In 3.52 wartet das Verkehrs-Ende auf alle.
+- `F`: Garagenautos über den Server statt per Prozesszugriff.
+
+Diese vier sind noch nicht live getestet. Ebenfalls aus sind in der Vorauswahl Q, E, H und O (ältere Versuche).
+
+## Bekannte Probleme
+- **1.51-Zwischensequenzen:** In Intro und Ende ist der Held ein KI-Auto statt eines Spielerautos. Fix ist in Arbeit.
+- **13.41:**
+  - Die Szene „One Last Shot“ kurz vor dem Tunnel nimmt nur das Auto des Auslösers mit an die Tunneleinfahrt. Der andere
+    bleibt, wo er war, bis ihn das Nachholen einige Sekunden später in den Tunnel holt.
+  - Steht ein Spieler im Pausenmenü, kann das Nachholen ausbleiben. Ein falscher Teleport kam im Test nicht vor.
+- **Zwischensequenz nach dem letzten Rennen:** Jack ist unsichtbar, die Tiefenschärfe liegt falsch.
+- **Server-Absturz nach 60 s Warten:** Melden nach einem Level-Wechsel nicht alle Spieler binnen 60 s „bereit“, stürzt der
+  Server ab. Gesehen nach der Rückkehr ins Menü mit Start eines Events über das Debug-Menü und während der Credits am
+  Spielende. Zwischen normalen Events trat es nicht auf. Fix ist in Arbeit.
+- **Pausenmenü:** Im Koop pausiert das Spiel nicht, die KI fährt weiter. Steht ein Spieler im Pausenmenü, kann ein
+  Checkpoint-Rennen mit „Try Again“ enden.
+- **Zwei getrennte PCs:** Das Schwarzbild aus v0.7.10 ist nicht neu geprüft.
+- **Züge** werden auf jedem Client einzeln berechnet und stehen deshalb nicht überall gleich. Das ist so im Original.
+
+# Release-Kandidat 0.7.14
+
+Live mit zwei lokalen Clients getestet (16.–18.11.): 10.4-QTE → 10.5 ohne Select, Intro-Mitfahrt in 13.4x und 13.41,
+kein KI-Fahrverhalten nach KI-Phasen, 1.51-Brücke ohne Absturz, Halt nach dem Ziel, Ghost ohne Blinken.
+Noch nicht mit zwei echten PCs.
+
+## Neu in 0.7.14
+- **Nach dem Ziel anhalten (live bestätigt):** Wer zuerst durchs Ziel fährt, bremst und bleibt stehen, bis das Rennen
+  endet. Bisher fuhr die KI mit Renntempo weiter bis ans Kartenende und konnte verunfallen. Gilt für Sprint-, Checkpoint-
+  und Battle-Rennen im Koop; Solo bleibt unverändert.
+- **Kollisionsschutz ohne Blinken, 7 s (live bestätigt):** Nach einem Straßen-Reset, Teleport oder der Intro-Mitfahrt
+  fährst du 7 s lang durch den anderen Spieler hindurch, ohne den nervigen Flash-Effekt und ohne Gas-Drosselung
+  (bisher 3 s mit Blinken).
+
+## Aus 0.7.13
+- **Gemeinsam weiter nach Renn-Intros (live bestätigt):** Wer im Intro stehen bleibt, statt mit dem Szenen-Auto
+  mitzufahren, wird am Ende hinter das Szenen-Auto gesetzt, mit dessen Tempo und 7 s Kollisionsschutz. Das gilt
+  nur, wenn er mindestens 60 m dahinter steht. Wer vorne liegt, wird nie versetzt. Springt der Teleport zurück,
+  folgt genau ein zweiter Versuch.
+- **13.41 Zug-Tunnel wieder fahrbar (live bestätigt):** Eine ältere Koop-Regel („Steuerung kurz weg → KI fährt“) hat im
+  U-Bahn-Tunnel die Steuerung an die KI gegeben, die dann in den Zug fuhr. Diese Regel ist entfernt.
+- **Pause-KI in 1.51 (Ursache live gefunden, Fix noch nicht live geprüft):** Die 1.51-Startkorrektur hat die KI aus dem Pausemenü nach jeder
+  Zwischen-Cutscene sofort wieder abgeschaltet. Sie lässt die KI jetzt in Ruhe, solange Pausemenü oder Cutscene sie steuern.
+- **1.51 kein versehentlicher Team-Neustart mehr (Code-Review, noch nicht live geprüft):** Ein automatischer Straßen-Reset, zum Beispiel nach
+  dem Abkommen von der Strecke, hat das ganze Rennen für alle neu gestartet. Jetzt setzt er nur dich zurück auf die Straße.
+  Select startet in 1.51 weiterhin den gemeinsamen Neustart.
+- **13.41 ohne Rivalen-Leine (noch nicht live geprüft):** Im letzten Rennen kommen „Rival is getting away“ und das Aus wegen zu großem Abstand
+  zum Rivalen nicht mehr. Alle anderen Rivalenrennen bleiben unverändert.
+- **Auto zurückgeben nach Cutscenes:** Schaltet eine Szene die KI für alle Spieler ein, schaltet sie aber nur beim
+  Story-Spieler wieder aus (z. B. 10.5), bekam der Gast bisher sein Auto nicht zurück. Er stand still oder fuhr
+  selbst weiter, bis Pause/Select. Jetzt gibt das Spiel dem eigenen Auto die Steuerung 6 Sekunden nach dem Ende
+  aller Szenen auf genau dem Weg zurück, den das Spiel selbst benutzt.
+- **Festgehaltene Bremse gelöst:** Ein Szenen-Stopp („Bremse fest, kein Gas“), der nie aufgehoben wird, wird nach
+  1,5 Sekunden ohne Szene, ohne KI und mit Steuerung freigegeben.
+- **QTE-Übertragung (Codex):** zwei Fehler behoben (falscher Adressvergleich, gelöschte manuelle Mitspieler-IP).
+- Start-Lobby, erwartete Spielerzahl, Versionsprüfung, Host-Name an Gäste, lustige KI-Namen als Host-Option (aus 0.7.12/MEME2).
+- 1.2-Zugszene: zwei Host-Fortschrittspunkte (Codex).
+- **Host im LAN/VPN suchen (noch nicht live geprüft):** Neuer Knopf „Host suchen“ neben der Host-IP. Er findet einen laufenden Host im selben
+  Netz und trägt dessen Adresse ein, aber nur bei gleichem Modpaket. Die Versionsprüfung läuft wie bisher. Der Host
+  braucht dafür UDP 25215, Enable-HostFirewall.ps1 legt die Regel an.
+- **Taste „Zum Partner“ (F6, noch nicht live geprüft):** Setzt dich 12 m hinter deinen Mitspieler, mit dessen Tempo
+  und 7 s Kollisionsschutz. Geht nur, wenn du Steuerung hast und kein Pausemenü offen ist, höchstens alle 3 s. Andere
+  Taste: links im Launcher wählbar (F1–F12 oder Aus), gilt ab dem nächsten Spielstart.
+- **Partner-Anzeige (noch nicht live geprüft):** Der Knopf „Partner-Anzeige“ im Launcher (oder Partner-Fenster.cmd) öffnet ein kleines Fenster, das immer oben bleibt
+  und dem Spiel nie den Fokus nimmt. Es zeigt Abstand und Richtung zu jedem Mitspieler (Pfeil, z. B. „85 m · vorne rechts“).
+  Es liest nur und ändert nichts am Spiel. Sichtbar nur im Fenster- oder Rahmenlos-Modus.
+- **1.2 Zug: Weiter nach der Zugszene (noch nicht live geprüft):** Wer den Bahnübergang zuerst schafft, startet nach
+  der Zugszene für alle die nächste Cutscene. Bisher wartete das Spiel auf jeden Spieler und blieb hängen.
+- **1.51 Brücke: kein Absturz mehr an der Polizeisperre (live mit Testhelfer bestätigt, als Paket noch nicht):** Die vom Server
+  geschickten Sperren-Objekte bekommen den Brückenabschnitt als Besitzer.
+- **1.51: Rennende mit Sprung zur Nachbarbrücke (noch nicht live geprüft):** Der Server wartete mit dem Rennende, bis
+  jeder Spieler im Ziel ist. Das Ziel löst aber nur einmal aus, der zweite Spieler kam nie an und alle hingen fest.
+  Jetzt beendet in 1.51 der erste Spieler im Ziel das Rennen für alle, danach kommen Outro und Sprung.
+- **1.51: Unfall startet neu wie überall (noch nicht live geprüft):** Wer in 1.51 verunfallt, startet das Rennen jetzt
+  für alle neu, wie in den anderen Story-Rennen. Bisher blieb der Verunfallte mit schwarzem Bild stehen, bis alle verunfallt waren.
+- **Vorbereitung für 3–4 Spieler (Code-Review):** KI-Gegner gibt es jetzt auch bei 3–4 Menschen im Story-Rennen. Der
+  automatische Neustart, wenn in 1.51 alle Spieler ausgeschieden sind, gilt für 2–4 Spieler. Mit 3–4 PCs noch nicht getestet.
+- **Kleinigkeiten (Code-Review):** Die QTE-Übertragung läuft nach einem Neustart des Hosts wieder an. Ein Gast mit
+  dem Namen des Hosts bekommt jetzt die richtige Meldung „Name bereits belegt“.
+- **Lustige KI-Namen:** neu sind Insolvenz-Audi-Ibo, Yeetus-SmellyFeetus-Yasin und Burgy-Bergen.
+
+## Bekannt offen
+- Jack fehlt am Steuer in Renn-Intros. Die Ursache ist eingegrenzt: Die Szene blendet den Fahrer eines nicht lokalen Spielers aus. Der Fix wird getestet.
+- Im Intro zeigt die Kamera beim nicht beteiligten Spieler dessen eigenes Auto.
+- Zug-QTE braucht beim ersten Versuch teils ein Retry (Kamera unter der Strecke).
+- 13.41: Im Zug-Tunnel 30-fps-Begrenzung im Koop.
+- 1.51: Ob der zweite Spieler nach dem Rennende als „nicht angekommen“ zählt, ist noch nicht geprüft.
+- Nur mit 2 Spielern getestet. Alle Spieler brauchen dasselbe Paket. Spielstände vorher sichern, nie zurückspielen.

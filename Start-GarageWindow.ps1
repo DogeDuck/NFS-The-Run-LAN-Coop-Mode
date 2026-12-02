@@ -7,10 +7,10 @@ $info=[Diagnostics.ProcessStartInfo]::new()
 $info.FileName=Join-Path $PSHOME 'pwsh.exe'
 $info.WorkingDirectory=$PSScriptRoot
 $info.UseShellExecute=$false
-# CREATE_NO_WINDOW suppresses only the console. SW_HIDE / WindowStyle Hidden
-# also affects the first GUI window and can hide the WinForms garage itself.
+# CREATE_NO_WINDOW: no console for this UI process (a hidden or minimized start would also apply to the first
+# GUI window). The start console (Garage-Fenster.cmd) stays minimized; the execution policy is inherited.
 $info.CreateNoWindow=$true
-foreach($argument in @('-NoProfile','-STA','-ExecutionPolicy','Bypass','-File',$garage)){
+foreach($argument in @('-NoProfile','-STA','-File',$garage)){
     $info.ArgumentList.Add($argument)
 }
 if($GamePid -gt 0){$info.ArgumentList.Add('-GamePid');$info.ArgumentList.Add([string]$GamePid)}

@@ -1,7 +1,11 @@
 ﻿#requires -Version 7.0
 # Koop-Garage: Auto, Style-Pack und Variante fuer das EIGENE laufende Spiel waehlen.
 # Wirkung beim naechsten Fahrzeug-Spawn (naechstes Rennen / Retry). -SelfTest baut nur das Fenster.
-param([switch]$SelfTest,[string]$Screenshot,[int]$GamePid=0,[switch]$RelayOnly,[ValidateSet('auto','de','en')][string]$Language='auto',[switch]$JsonSelfTest)
+param([switch]$SelfTest,[string]$Screenshot,[int]$GamePid=0,[switch]$RelayOnly,[ValidateSet('auto','de','en')][string]$Language='auto',[switch]$JsonSelfTest,
+      [string]$ServerGarageShm=[string]$env:THERUN_COOP_SERVER_GARAGE_SHM,[string]$SessionDirectory=[string]$env:THERUN_COOP_SESSION_DIRECTORY)
+# 29.11.2026 spaet (Code F, GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md): mit F an gibt Start-Coop.ps1 dem Host-Fenster den Seitennamen
+# (THERUN_COOP_SERVER_GARAGE_SHM) und den Sitzungsordner (launcher.log). Der Host schreibt die Wuensche dann in die Seite statt per
+# WriteProcessMemory; Rueckfall automatisch (Garage-ServerWrite.ps1, Step-GarageServerShm). Der Gast (-RelayOnly) ignoriert beides.
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-GarageLanguage.ps1')
 $script:CoopLanguage=Get-CoopLanguage $Language
@@ -11,13 +15,16 @@ trap {
     throw $message
 }
 . (Join-Path $PSScriptRoot 'Garage-Core.ps1')
+. (Join-Path $PSScriptRoot 'Garage-PhotoDownload.ps1')
+# 29.11.2026: Schreibteil fuer den Server nur ohne -RelayOnly (Host); der Gast kompiliert keine Schreibdeklaration.
+if(!$RelayOnly){. (Join-Path $PSScriptRoot 'Garage-ServerWrite.ps1')}
 . (Join-Path $PSScriptRoot 'Coop-GarageProfiles.ps1')
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 
 $catalog=Get-GarageCatalog
 foreach($car in $catalog.Cars){$label=if($car.Category -eq 'fun'){'★ Spaß · '+$car.Name}elseif($car.Tier){'Tier '+$car.Tier+' · '+$car.Name}else{$car.Name};$car|Add-Member -NotePropertyName Label -NotePropertyValue $label -Force}
-$state=[ordered]@{Car=$null;Pack=$null;Variant=$null;GamePid=$GamePid;Slot=$null;HostIp=$null;LocalServer=$null;Listener=$null;Desired=@{};Current='';Fetching=@{}}
+$state=[ordered]@{Car=$null;Pack=$null;Variant=$null;GamePid=$GamePid;Slot=$null;HostIp=$null;LocalServer=$null;Listener=$null;Desired=@{};Current='';Fetching=@{};ServerShm=$null}
 $C=@{Bg=[Drawing.Color]::FromArgb(24,24,27);Panel=[Drawing.Color]::FromArgb(36,36,40);Text=[Drawing.Color]::FromArgb(235,235,235)
      Muted=[Drawing.Color]::FromArgb(150,150,155);Accent=[Drawing.Color]::FromArgb(230,120,30);Ok=[Drawing.Color]::FromArgb(90,190,110);Bad=[Drawing.Color]::FromArgb(230,90,80)}
 $font=New-Object Drawing.Font('Segoe UI',10)
@@ -165,26 +172,37 @@ function Update-Identity{
     $state.Slot=$slot
     # A local guest must use the same host relay as a guest on another PC.
     $sp=if(!$RelayOnly){@(Get-GarageServerProcesses)[0]}else{$null}
+    # 29.11. (REVIEW-2026-11-29.md B3): Server binnen eines Takts neu gestartet (andere PID) -> von der alten PID loesen
+    # (Relay-Listener stoppen, gehaltenes Handle schliessen), dann wie beim ersten Server an die neue binden.
+    if($sp -and $state.LocalServer -and $sp.Id -ne $state.LocalServer){
+        if($state.Listener){$state.Listener.Stop();$state.Listener=$null};Close-GarageServerSession;$state.LocalServer=$null
+    }
     if($sp -and !$state.LocalServer){try{$state.LocalServer=$sp.Id;$state.Listener=Start-GarageRelayListener}catch{Set-Status ('Gast-Anfragen nicht moeglich: '+$_.Exception.Message) $C.Bad}}
-    if(!$sp -and $state.LocalServer){$state.LocalServer=$null;if($state.Listener){$state.Listener.Stop();$state.Listener=$null}}
+    # 29.11. spaet (REVIEW-2026-11-29.md N4): scheiterte der Listener-Start (Port noch belegt), im naechsten Takt erneut versuchen
+    elseif($sp -and $state.LocalServer -and !$state.Listener){try{$state.Listener=Start-GarageRelayListener}catch{}}
+    if(!$sp -and $state.LocalServer){$state.LocalServer=$null;if($state.Listener){$state.Listener.Stop();$state.Listener=$null};Close-GarageServerSession}
     $role=if($state.LocalServer){'Host'}else{'Gast'}
     if($slot -eq $null){Set-GarageWho ('Dein Auto ({0}) – warte, bis du im Rennen bist ...' -f $role);return}
     $cur=''
     if($state.LocalServer){
-        try{$srv=Open-GarageServer $state.LocalServer;try{$pl=@(Get-GarageServerPlayers $srv $catalog|Where-Object Slot -eq $slot)[0];if($pl){$cur=$pl.Current}}finally{Close-GarageHelper $srv}}catch{}
+        if($state.ServerShm -and ($state.ServerShm.Mode -eq 'shm' -or $state.ServerShm.Mode -eq 'pending')){$cur=Get-GarageServerShmCurrent $state.ServerShm $slot $catalog}   # 29.11. spaet (Code F)
+        else{try{$srv=Get-GarageServerSession $state.LocalServer;$pl=@(Get-GarageServerPlayers $srv $catalog|Where-Object Slot -eq $slot)[0];if($pl){$cur=$pl.Current}}catch{}}
     }elseif($state.Current){$cur=$state.Current}
     $hold=if($state.Desired.ContainsKey($slot)){' · wird gehalten'}else{''}
     Set-GarageWho ('Dein Auto · Spieler {0} ({1}){2}{3}' -f $slot,$role,$(if($cur){' · aktuell '+$cur}else{''}),$hold)
 }
 
 function Set-ServerSlot([int]$Slot,[uint32]$Key){
-    $srv=Open-GarageServer $state.LocalServer
-    try{
+    # 29.11. spaet (Code F): ohne Seitenweg oder nach dem Rueckfall wie bisher per WriteProcessMemory (zuerst, damit ein Fehler
+    # nichts auf der Seite hinterlaesst); die Seite bekommt jeden Wunsch, damit Seite und Rueckfall dasselbe Auto halten.
+    if(Test-GarageServerWpm $state.ServerShm){
+        $srv=Get-GarageServerSession $state.LocalServer   # 29.11.: gehaltenes Handle (Garage-ServerWrite.ps1) statt jedes Mal neu
         $pl=@(Get-GarageServerPlayers $srv $catalog|Where-Object Slot -eq $Slot)[0]
         if(!$pl){throw ('Spieler {0} ist gerade nicht im Rennen.' -f $Slot)}
         if($pl.Key -ne $Key){[void](Set-GarageServerPlayerCar $srv $pl $Key $catalog)}
-        $state.Desired[$Slot]=$Key
-    }finally{Close-GarageHelper $srv}
+    }
+    if($state.ServerShm -and $state.ServerShm.Page){Set-GarageServerWish $state.ServerShm.Page $Slot $Key $catalog}
+    $state.Desired[$Slot]=$Key
 }
 
 function Apply-Key([uint32]$Key,[string]$Label){
@@ -192,7 +210,7 @@ function Apply-Key([uint32]$Key,[string]$Label){
         Update-Identity
         if($state.Slot -eq $null){throw 'Dein Spieler ist noch nicht im Rennen.'}
         if($Key -eq 0){
-            if($state.LocalServer){$state.Desired.Remove($state.Slot);Set-Status 'Auto wird nicht mehr gehalten – die Story wählt wieder selbst.' $C.Ok}
+            if($state.LocalServer){$state.Desired.Remove($state.Slot);if($state.ServerShm){Clear-GarageServerWish $state.ServerShm.Page ([int]$state.Slot)};Set-Status 'Auto wird nicht mehr gehalten – die Story wählt wieder selbst.' $C.Ok}
             else{Set-Status 'Story-Auto: nur der Host kann das Halten beenden (oder einfach ein anderes Auto wählen).' $C.Muted}
             return
         }
@@ -235,7 +253,7 @@ $dragDrop={param($s,$e)
         if($state.Car -and $file){[void](Save-GaragePreview $file $state.Car.Id);Remove-Item -LiteralPath (Join-Path (Join-Path (Get-GarageDataDirectory) 'previews') ($state.Car.Id+'.credit.txt')) -ErrorAction SilentlyContinue;Show-Preview;Set-Status 'Eigenes Vorschaubild gespeichert.' $C.Ok}
     }catch{Set-Status $_.Exception.Message $C.Bad}}
 $form.Add_DragEnter($dragEnter);$form.Add_DragDrop($dragDrop);$pic.Add_DragEnter($dragEnter);$pic.Add_DragDrop($dragDrop)
-$form.Add_FormClosed({if($state.Listener){$state.Listener.Stop()};if($pic.Image){$pic.Image.Dispose()}})
+$form.Add_FormClosed({if($state.Listener){$state.Listener.Stop()};if(!$RelayOnly){Close-GarageServerSession};if($state.ServerShm){Close-GarageServerShmState $state.ServerShm};if($pic.Image){$pic.Image.Dispose()}})
 
 
 function Update-GarageLanguage {
@@ -306,11 +324,14 @@ if($SelfTest){
     }
     $form.Dispose();exit 0
 }
+# 29.11. spaet (Code F): Seite anlegen/oeffnen, solange das Fenster offen ist (Wuensche aus der Lobby bleiben bis zum ersten Spawn)
+if(!$RelayOnly -and $ServerGarageShm){$state.ServerShm=New-GarageServerShmState $ServerGarageShm $SessionDirectory}
 $timer=New-Object Windows.Forms.Timer;$timer.Interval=1000
 $timer.Add_Tick({
     try{
         $script:tick=1+[int]$script:tick
         if($script:tick % 3 -eq 1){Update-Identity}
+        if($state.ServerShm){Step-GarageServerShm $state.ServerShm ([int]$state.LocalServer) $state.Slot}   # 29.11. spaet (Code F): shm/Rueckfall
         if($state.LocalServer){
             if($state.Listener){
                 $own=if($state.Slot -ne $null){[int]$state.Slot}else{-1}
@@ -319,9 +340,8 @@ $timer.Add_Tick({
                     try{Set-ServerSlot $slot $key;Set-Status ('Gast (Spieler '+$slot+') hat ein Auto gewählt.') $C.Ok;'OK'}catch{$_.Exception.Message}
                 })
             }
-            if($state.Desired.Count){
-                $srv=Open-GarageServer $state.LocalServer
-                try{$fix=Sync-GarageServerDesired $srv $state.Desired $catalog}finally{Close-GarageHelper $srv}
+            if($state.Desired.Count -and (Test-GarageServerWpm $state.ServerShm)){   # 29.11. spaet: mit der Seite haelt der Server selbst
+                $fix=Sync-GarageServerDesired (Get-GarageServerSession $state.LocalServer) $state.Desired $catalog
                 if($fix.Count){Set-Status ('Auto für Spieler '+($fix -join ', ')+' erneut gesetzt (Retry/Checkpoint).') $C.Ok}
             }
         }

@@ -7,10 +7,10 @@ $info=[Diagnostics.ProcessStartInfo]::new()
 $info.FileName=Join-Path $PSHOME 'pwsh.exe'
 $info.WorkingDirectory=$PSScriptRoot
 $info.UseShellExecute=$false
-# Do not inherit the VBS bootstrap's SW_HIDE for the first WinForms window.
-# CREATE_NO_WINDOW suppresses only the console of this separate UI process.
+# Separate UI process: the start console (Launch-Coop.cmd) stays minimized and closes, the launcher window opens
+# normally. CREATE_NO_WINDOW: no console for this UI process; the execution policy of the start is inherited.
 $info.CreateNoWindow=$true
-foreach($argument in @('-NoProfile','-STA','-ExecutionPolicy','Bypass','-File',$launcher)){
+foreach($argument in @('-NoProfile','-STA','-File',$launcher)){
     $info.ArgumentList.Add($argument)
 }
 $launcherProcess=[Diagnostics.Process]::Start($info)

@@ -42,6 +42,7 @@ ACTOR_OF, SET_CONTROLLER, SET_AI = 0x9995A0, 0x5872B0, 0xF29820
 # +E8 691C70 setTimedGhost(bool) -> [V+AE2]=1, [V+B00]=3.0 s ([23FFDFC]); +F0 691CC0 setGhost(bool) -> [V+AE3].
 # Per-frame vehicle update 6917A0 picks layer 8/0x17 while AE3||AE2 (else 2/0x16) and counts B00 down itself.
 SET_GHOST, SET_TIMED_GHOST, GHOST_FLAG = 0x691CC0, 0x691C70, 0xAE3
+SET_AI_INPUT_MODE = 0x69DE40  # Vehicle VT+D0(bool): input buffer+40 bit20 only
 ONLINE, PLAYERS = 0x2888F7C, 0x2888F78
 ENTITY_VT, VEHICLE_VT, AIPLAYER_VT = 0x254D220, 0x2400150, 0x258F018
 MAX_TRACKS, MAX_SEQS = 8, 8
@@ -57,6 +58,12 @@ RING, ENTRIES, ENTRY = 0x100, 128, 32
 DATA_SIZE = RING + ENTRIES * ENTRY
 CFG_AI, CFG_RESTORE, CFG_GHOST = 1, 2, 4
 CFG_DRAIN = 0x80000000  # leased helpers request native AI release before unhooking
+# Optional control-loss scene input (Claude 15.11.2026). PlayerHasVehicleControl = byte [[CONTROL_OBJ]+4]
+# (7F6D05 passes ECX=[2880A0C] to 7F6C70, which tests [esi+4]; DE's ASI hooks 7F6C73, so we only READ the
+# byte, fresh every frame, never cache the object). Lost for >= NOCTRL_MS (GetTickCount) counts as one running
+# scene. Helicopter finale scenes are neither AnimationSequence nor ANT-camera, but take control away.
+CFG_CONTROL, CONTROL_OBJ, NOCTRL_SINCE, NOCTRL_MS = 8, 0x2880A0C, 0xFC, 1500
+CTL_GETTICK_IAT = 0x2A8B8E4
 TYPES = {1: 'sequence-running', 2: 'ai-on', 3: 'skip-owned', 4: 'skip-ai-active', 5: 'ai-cleared-by-other',
          6: 'ai-off', 7: 'stop-track', 8: 'controller-restored', 9: 'ghost-on', 10: 'ghost-off-timed'}
 EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI = range(8)
@@ -157,7 +164,14 @@ def clear_ant_scope(c,ant_count,context=False):
     c.emit('b940000000f3ab5f59')
 
 
-def frame_code(c, ant_count=None, ghost=False):
+def reset_control_lease(c, lease):
+    """Candidate-only state; never dereference the previous control object."""
+    c.seti(NOCTRL_SINCE, 0)
+    for off in (0, 8):
+        c.emit('c705'); c.imm(lease + off); c.imm(0)
+
+
+def frame_code(c, ant_count=None, ghost=False, control=False, control_lease=None, control_lease_ms=30000, ai_ack=None, pause_owner=None, human_mode=None):
     c.label('frame')
     c.emit('9c60fc'); c.inc(FRAMES)
     lan_and_local(c, 'noent')
@@ -169,6 +183,9 @@ def frame_code(c, ant_count=None, ghost=False):
         c.mov(EAX, EDI); c.emit('3b05'); c.imm(ant_count+0x10)
         c.branch('0f84', 'ant_context_ok')
         c.label('ant_context_reset')
+        if control_lease is not None: reset_control_lease(c, control_lease)
+        if human_mode is not None:
+            c.emit('c705');c.imm(human_mode+8);c.imm(0)
         c.ldg(EAX,ant_count+0x0C);c.test(EAX);c.branch('0f84','ant_context_init')
         clear_ant_scope(c,ant_count)
         c.label('ant_context_init')
@@ -205,6 +222,11 @@ def frame_code(c, ant_count=None, ghost=False):
     # "already switched" latch or actor membership across a respawn/Retry.
     # Old pawn pointers are deliberately not dereferenced during cleanup.
     for off in (ENGAGED,SCENE_LATCH,SEEN_N,PREV):c.seti(off,0)
+    if ai_ack is not None:
+        c.emit('c705');c.imm(ai_ack);c.imm(0)
+    if human_mode is not None:
+        c.emit('c705');c.imm(human_mode+8);c.imm(0)
+    if control_lease is not None: reset_control_lease(c, control_lease)
     c.label('scan')
     if ghost:
         # Replaced vehicle: forget ghost ownership, never touch the new one's flag on its behalf.
@@ -271,6 +293,40 @@ def frame_code(c, ant_count=None, ghost=False):
         c.emit('83f840'); c.branch('0f87', 'ant_done')
         c.emit('01c3')  # add ebx,eax (running count); preserve local actor flags in edx
         c.label('ant_done')
+    if control:
+        # Config bit 8 and no drain; object read fresh each frame; edx (actor flags) preserved around the import.
+        c.emit('f705'); c.imm(c.d + CONFIG); c.imm(CFG_CONTROL); c.branch('0f84', 'ctl_reset' if control_lease is not None else 'ctl_done')
+        c.emit('f705'); c.imm(c.d + CONFIG); c.imm(CFG_DRAIN); c.branch('0f85', 'ctl_reset')
+        c.ldg(EAX, CONTROL_OBJ); c.test(EAX); c.branch('0f84', 'ctl_reset')
+        if control_lease is not None:
+            # A new input object must start a new loss episode, even if it has
+            # the same control byte. Do not inherit elapsed time from its predecessor.
+            c.emit('3b05'); c.imm(control_lease + 8); c.branch('0f84', 'ctl_object_same')
+            reset_control_lease(c, control_lease)
+            c.emit('a3'); c.imm(control_lease + 8)
+            c.label('ctl_object_same')
+        c.emit('80780400'); c.branch('0f85', 'ctl_reset')          # cmp byte [eax+4],0 -> has control
+        if control_lease is not None:
+            c.emit('833d'); c.imm(control_lease); c.emit('00'); c.branch('0f85', 'ctl_done')
+        c.emit('52'); c.emit('ff15'); c.imm(CTL_GETTICK_IAT); c.emit('5a')
+        c.lda(ECX, NOCTRL_SINCE); c.test(ECX); c.branch('0f85', 'ctl_have')
+        c.emit('83c801'); c.sta(NOCTRL_SINCE, EAX); c.branch('e9', 'ctl_done')   # never store 0
+        c.label('ctl_have')
+        c.emit('2bc1')
+        if control_lease is not None:
+            # Only the weak input-loss source expires. Authored sequences and
+            # native ANT cameras remain in EBX and continue owning the scene.
+            c.emit('3d'); c.imm(control_lease_ms); c.branch('0f82', 'ctl_lease_ok')
+            c.emit('c705'); c.imm(control_lease); c.imm(1)
+            c.emit('ff05'); c.imm(control_lease + 4)
+            c.seti(NOCTRL_SINCE, 0); c.branch('e9', 'ctl_done')
+            c.label('ctl_lease_ok')
+        c.emit('3d'); c.imm(NOCTRL_MS); c.branch('0f82', 'ctl_done')
+        c.emit('43'); c.branch('e9', 'ctl_done')                    # one more running scene
+        c.label('ctl_reset')
+        if control_lease is not None: reset_control_lease(c, control_lease)
+        else: c.seti(NOCTRL_SINCE, 0)
+        c.label('ctl_done')
     c.lda(EAX, RUNNING); c.sta(PREV, EAX); c.sta(RUNNING, EBX)
     c.test(EBX); c.branch('0f84', 'no_scene')
     c.seti(QUIET, 0)
@@ -293,6 +349,17 @@ def frame_code(c, ant_count=None, ghost=False):
     c.cmpb(ESI, 0xA7D, 0); c.branch('0f85', 'skip_owned')
     c.branch('e8', 'ai_active'); c.test(EAX); c.branch('0f85', 'skip_ai')
     c.sta(ENGAGED, EDI); c.inc(AI_ON); c.seti(SCENE_LATCH, 1)
+    if ai_ack is not None:
+        # F29820 queues NetworkPlayerGivesAIControlMessage. AIPlayer+20
+        # need not reflect the request in this or the following frame.
+        c.emit('c705');c.imm(ai_ack);c.imm(0)
+    if human_mode is not None:
+        # Remember the original mode, so a foreign preexisting AI mode is not
+        # cleared on our behalf. Never tune car stats, grip or power directly.
+        c.emit('c705');c.imm(human_mode);c.imm(1)
+        c.ld(EAX,ESI,0x134);c.test(EAX);c.branch('0f84','human_mode_saved')
+        c.emit('0fb64040c1e80583e001a3');c.imm(human_mode)
+        c.label('human_mode_saved');c.emit('893d');c.imm(human_mode+8)
     c.sta(TMP, EDI); c.sta(TMP + 4, ESI); c.sta(TMP + 8, EBX); c.lda(EAX, CUR); c.sta(TMP + 12, EAX)
     c.seti(TMP + 16, 0); c.seti(TMP + 20, 0)
     c.movi(EAX, 2); c.branch('e8', 'log')
@@ -309,8 +376,26 @@ def frame_code(c, ant_count=None, ghost=False):
     c.seti(TMP + 8, 0); c.seti(TMP + 12, 0); c.seti(TMP + 16, 0); c.seti(TMP + 20, 0)
     c.movi(EAX, 4); c.branch('e8', 'log'); c.branch('e9', 'done')
     c.label('check_cleared')
-    c.branch('e8', 'ai_active'); c.test(EAX); c.branch('0f85', 'done')
+    c.branch('e8', 'ai_active'); c.test(EAX)
+    if ai_ack is None:
+        c.branch('0f85', 'done')
+    else:
+        c.branch('0f84','ai_maybe_pending')
+        c.emit('c705');c.imm(ai_ack);c.imm(1);c.branch('e9','done')
+        c.label('ai_maybe_pending')
+        # An observed 1 need not acknowledge OUR enable: an earlier pause
+        # request may still be ahead of it in the ordered network queue.
+        # A following 0 can likewise belong to that older pause disable.
+        # Keep the final cancel duty until scene end; never re-enable here.
+        # State2 records a zero-after-one without logging it every frame.
+        c.emit('833d');c.imm(ai_ack);c.emit('01');c.branch('0f85','done')
+        c.emit('c705');c.imm(ai_ack);c.imm(2)
+        c.inc(CLEARED);c.sta(TMP,EDI)
+        for k in range(1,6):c.seti(TMP+4*k,0)
+        c.movi(EAX,5);c.branch('e8','log');c.branch('e9','done')
     c.inc(CLEARED); c.seti(ENGAGED, 0); c.sta(TMP, EDI)
+    if ai_ack is not None:
+        c.emit('c705');c.imm(ai_ack);c.imm(0)
     for k in range(1, 6): c.seti(TMP + 4 * k, 0)
     c.movi(EAX, 5); c.branch('e8', 'log'); c.branch('e9', 'done')
     c.label('no_scene')
@@ -331,19 +416,61 @@ def frame_code(c, ant_count=None, ghost=False):
         c.label('g_off_done')
     c.cmpi(ENGAGED, 0); c.branch('0f84', 'done')
     c.lda(EAX, QUIET); c.emit('3b05'); c.imm(c.d + QUIET_LIMIT); c.branch('0f82', 'done')
+    if pause_owner is not None:
+        # The existing pause adapter has taken responsibility for this same
+        # pawn. Transfer our lease without disabling its still-needed AI.
+        c.emit('833d');c.imm(pause_owner);c.emit('00');c.branch('0f84','pause_not_owner')
+        c.emit('3b3d');c.imm(pause_owner+4);c.branch('0f85','pause_not_owner')
+        c.seti(ENGAGED,0);c.inc(CLEARED)
+        if ai_ack is not None:
+            c.emit('c705');c.imm(ai_ack);c.imm(0)
+        c.branch('e9','done');c.label('pause_not_owner')
     c.seti(ENGAGED, 0); c.inc(AI_OFF)
+    if ai_ack is not None:
+        c.emit('c705');c.imm(ai_ack);c.imm(0)
     c.branch('e8', 'ai_active')
     c.sta(TMP, EDI); c.sta(TMP + 4, EAX)
     for k in range(2, 6): c.seti(TMP + 4 * k, 0)
     c.emit('50'); c.movi(EAX, 6); c.branch('e8', 'log'); c.emit('58')
-    c.test(EAX); c.branch('0f84', 'done')                 # already off: nothing to give back
+    if ai_ack is None:
+        c.test(EAX); c.branch('0f84', 'done')             # historical synchronous assumption
+    # With ack tracking, cancel even an unacknowledged request. Otherwise
+    # its delayed enable can arrive after the scene, leaving no owner to undo it.
     c.emit('6a006a006a00'); c.mov(ECX, EDI); c.branch('e8', SET_AI)
     c.branch('e9', 'done')
     c.label('noent')
+    if human_mode is not None:
+        c.emit('c705');c.imm(human_mode+8);c.imm(0)
+    if ai_ack is not None:
+        c.emit('c705');c.imm(ai_ack);c.imm(0)
+    if control_lease is not None: reset_control_lease(c, control_lease)
     for off in (ENGAGED,SCENE_LATCH,SEEN_N,CUR_N,RUNNING,LOCAL_ACTOR,QUIET):c.seti(off,0)
     if ghost: c.seti(GHOST_VEH, 0)
     if ant_count is not None:clear_ant_scope(c,ant_count,context=True)
     c.label('done')
+    if human_mode is not None:
+        c.emit('833d');c.imm(human_mode+8);c.emit('00');c.branch('0f84','human_cleanup_done')
+        c.emit('3b3d');c.imm(human_mode+8);c.branch('0f85','human_cleanup_forget')
+        c.cmpi(RUNNING,0);c.branch('0f85','human_cleanup_done')
+        c.lda(EAX,QUIET);c.emit('3b05');c.imm(c.d+QUIET_LIMIT);c.branch('0f82','human_cleanup_done')
+        c.emit('833d');c.imm(human_mode);c.emit('00');c.branch('0f85','human_cleanup_forget')
+        if pause_owner is not None:
+            c.emit('833d');c.imm(pause_owner);c.emit('00');c.branch('0f84','human_pause_clear')
+            c.emit('3b3d');c.imm(pause_owner+4);c.branch('0f84','human_cleanup_done')
+            c.label('human_pause_clear')
+        c.branch('e8','ai_active');c.test(EAX);c.branch('0f85','human_cleanup_done')
+        c.cmpb(ESI,0xA7C,0);c.branch('0f85','human_cleanup_done')
+        c.cmpb(ESI,0xA7D,0);c.branch('0f85','human_cleanup_done')
+        c.ldg(EAX,CONTROL_OBJ);c.test(EAX);c.branch('0f84','human_cleanup_done')
+        c.cmpb(EAX,4,1);c.branch('0f85','human_cleanup_done')
+        c.ld(EAX,ESI,0x134);c.test(EAX);c.branch('0f84','human_cleanup_done')
+        c.emit('f6404020');c.branch('0f84','human_cleanup_forget')
+        c.emit('c705');c.imm(human_mode+8);c.imm(0)
+        c.emit('ff05');c.imm(human_mode+4)
+        c.emit('6a00');c.mov(ECX,ESI);c.branch('e8',SET_AI_INPUT_MODE)
+        c.branch('e9','human_cleanup_done')
+        c.label('human_cleanup_forget');c.emit('c705');c.imm(human_mode+8);c.imm(0)
+        c.label('human_cleanup_done')
     c.emit('619d'); c.branch('e9', FRAME_TARGET)
 
 
@@ -404,10 +531,12 @@ def stop_code(c):
     c.emit('83c44c619dc3')
 
 
-def make_code(base, data, ant_count=None, ghost=False):
+def make_code(base, data, ant_count=None, ghost=False, control=False, control_lease=None, control_lease_ms=30000, ai_ack=None, pause_owner=None, human_mode=None):
     """Returns (code, {'frame': entry, 'stop': entry}). ghost=False keeps the earlier bytes exactly."""
+    if control_lease is not None and (not control or not 5000 <= control_lease_ms <= 120000):
+        raise ValueError('Control lease requires control source and a bounded 5–120 second duration')
     c = Asm(base, data)
-    frame_code(c, ant_count, ghost); stop_code(c); subroutines(c)
+    frame_code(c, ant_count, ghost, control, control_lease, control_lease_ms, ai_ack, pause_owner, human_mode); stop_code(c); subroutines(c)
     code = c.finish()
     return code, {'frame': c.labels['frame'], 'stop': c.labels['stop']}
 

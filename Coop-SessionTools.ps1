@@ -1,4 +1,4 @@
-﻿#requires -Version 7.0
+#requires -Version 7.0
 # Small launcher control channel. No game memory, injection, input or remote commands.
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')
 $script:CoopPeerPort=25212
@@ -37,7 +37,7 @@ function Invoke-CoopPeerQuery {
 function New-CoopPeerState {
  param([Parameter(Mandatory)][System.Collections.IDictionary]$Compatibility,[Parameter(Mandatory)][string]$Nickname,[ValidateRange(1,4)][int]$MaxPlayers=2,[ValidateRange(0,3)][int]$Difficulty=1)
  if($Nickname -notmatch '^[A-Za-z0-9_-]{1,16}$'){throw 'Invalid nickname / Ungueltiger Spielername.'}
- return [ordered]@{Protocol=1;Version=$Compatibility.Version;Compatibility=$Compatibility.Compatibility;Nickname=$Nickname;MaxPlayers=$MaxPlayers;Difficulty=$Difficulty;Peers=@{};Session=[Guid]::NewGuid().ToString('N')}
+ return [ordered]@{Protocol=1;Version=$Compatibility.Version;Compatibility=$Compatibility.Compatibility;Nickname=$Nickname;MaxPlayers=$MaxPlayers;Difficulty=$Difficulty;Peers=@{};Phase='waiting';Session=[Guid]::NewGuid().ToString('N')}
 }
 function Invoke-CoopPeerRequest {
  param([Parameter(Mandatory)][System.Collections.IDictionary]$State,[Parameter(Mandatory)]$Request,[Parameter(Mandatory)][string]$RemoteAddress,[datetime]$Now=[datetime]::UtcNow)
@@ -48,13 +48,17 @@ function Invoke-CoopPeerRequest {
  $status=if($matches){'compatible'}else{'mismatch'}
  if($matches -and $Request.Kind -eq 'hello'){
   $key=$RemoteAddress+'/'+[string]$Request.Nickname
-  if([string]$Request.Nickname -ieq $State.Nickname -or (!$State.Peers.ContainsKey($key) -and $State.Peers.Count -ge ($State.MaxPlayers-1))){$status='full'}
+  # Review 17.11.: Gastname gleich Hostname ist ein Namenskonflikt, keine volle Sitzung.
+  if([string]$Request.Nickname -ieq $State.Nickname){$status='duplicate-name'}
+  elseif(!$State.Peers.ContainsKey($key) -and $State.Peers.Count -ge ($State.MaxPlayers-1)){$status='full'}
   elseif($State.Peers.Values|Where-Object {$_.Nickname -ieq $Request.Nickname -and $_.Address -ne $RemoteAddress}){$status='duplicate-name'}
   else{$State.Peers[$key]=@{Nickname=[string]$Request.Nickname;Address=$RemoteAddress;Seen=$Now;Version=[string]$Request.Version}}
  }
- $peers=@([ordered]@{Nickname=$State.Nickname;Role='Host';Version=$State.Version})
- foreach($peer in $State.Peers.Values){$peers+= [ordered]@{Nickname=$peer.Nickname;Role='Guest';Version=$peer.Version;Address=$peer.Address}}
- return [ordered]@{Protocol=1;Status=$status;Version=$State.Version;Compatibility=$State.Compatibility;Session=$State.Session;MaxPlayers=$State.MaxPlayers;Difficulty=$State.Difficulty;Players=$peers;Source='launcher-heartbeats-not-native-race-state'}
+ $peers=@([ordered]@{Nickname=$State.Nickname;Role='Host';Version=$State.Version;SeenAt=$Now.ToString('o')})
+ foreach($peer in $State.Peers.Values){$peers+= [ordered]@{Nickname=$peer.Nickname;Role='Guest';Version=$peer.Version;Address=$peer.Address;SeenAt=$peer.Seen.ToString('o')}}
+ $peerReply=[ordered]@{Protocol=1;Status=$status;Version=$State.Version;Compatibility=$State.Compatibility;Session=$State.Session;MaxPlayers=$State.MaxPlayers;Difficulty=$State.Difficulty;HostNickname=$State.Nickname;Phase=$State.Phase;Players=$peers;Source='launcher-heartbeats-not-native-race-state'}
+ if($State.Contains('FixServer')){$peerReply['FixServer']=[string]$State['FixServer']}   # 25.11.: Server-Buchstaben des Host-Servers (W braucht I)
+ return $peerReply
 }
 function Receive-CoopPeerRequests {
  param([Parameter(Mandatory)]$Listener,[Parameter(Mandatory)][System.Collections.IDictionary]$State)
@@ -98,4 +102,51 @@ function Write-CoopDiagnosticEvent {
   Move-Item -LiteralPath $path -Destination $previous
  }
  [IO.File]::AppendAllText($path,($Event|ConvertTo-Json -Compress -Depth 6)+"`n",[Text.UTF8Encoding]::new($false))
+}
+
+# LAN host search (Claude 17.11.2026): guests broadcast one small UDP 'discover' datagram, a running host helper answers
+# with nickname, package version and compatibility hash. Replies are untrusted: only an IPv4 sender address and bounded
+# fields are used; the guest still runs the normal TCP version check before starting.
+$script:CoopDiscoveryPort=25215
+function New-CoopDiscoveryReply {
+ param([Parameter(Mandatory)][System.Collections.IDictionary]$State)
+ $players=1+@($State.Peers.Values).Count
+ return [ordered]@{Protocol=1;Kind='host';Nickname=[string]$State.Nickname;Version=[string]$State.Version;Compatibility=[string]$State.Compatibility;Players=$players;MaxPlayers=[int]$State.MaxPlayers}
+}
+function Receive-CoopDiscovery {
+ param([Parameter(Mandatory)]$Udp,[Parameter(Mandatory)][System.Collections.IDictionary]$State)
+ $count=0
+ while($count -lt 8 -and $Udp.Available -gt 0){
+  $count++;$remote=[Net.IPEndPoint]::new([Net.IPAddress]::Any,0)
+  try{
+   $data=$Udp.Receive([ref]$remote)
+   if($data.Length -gt 512){continue}
+   $request=ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString($data)) -AsHashtable -Depth 3
+   if($request.Protocol -ne 1 -or $request.Kind -ne 'discover'){continue}
+   $reply=[Text.Encoding]::UTF8.GetBytes((New-CoopDiscoveryReply $State|ConvertTo-Json -Compress -Depth 3))
+   [void]$Udp.Send($reply,$reply.Length,$remote)
+  }catch{}
+ }
+}
+function Find-CoopHosts {
+ param([string]$PackageDirectory,[string]$Target='255.255.255.255',[int]$Port=$script:CoopDiscoveryPort,[int]$TimeoutMs=1500)
+ $local=if($PackageDirectory){(Get-CoopCompatibility $PackageDirectory).Compatibility}else{$null}
+ $udp=[Net.Sockets.UdpClient]::new(0);$udp.EnableBroadcast=$true;$found=[ordered]@{}
+ try{
+  $request=[Text.Encoding]::UTF8.GetBytes((@{Protocol=1;Kind='discover'}|ConvertTo-Json -Compress))
+  [void]$udp.Send($request,$request.Length,$Target,$Port)
+  $end=[datetime]::UtcNow.AddMilliseconds($TimeoutMs)
+  while([datetime]::UtcNow -lt $end){
+   if($udp.Available -le 0){Start-Sleep -Milliseconds 30;continue}
+   $remote=[Net.IPEndPoint]::new([Net.IPAddress]::Any,0)
+   try{$data=$udp.Receive([ref]$remote)}catch{continue}
+   if($data.Length -gt 1024 -or $remote.Address.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork){continue}
+   try{$r=ConvertFrom-Json -InputObject ([Text.Encoding]::UTF8.GetString($data)) -AsHashtable -Depth 3}catch{continue}
+   if($r.Protocol -ne 1 -or $r.Kind -ne 'host' -or [string]$r.Nickname -notmatch '^[A-Za-z0-9_-]{1,16}$'){continue}
+   $address=$remote.Address.ToString()
+   $found[$address]=[ordered]@{Address=$address;Nickname=[string]$r.Nickname;Version=([string]$r.Version).Substring(0,[Math]::Min(64,([string]$r.Version).Length));
+    Compatible=($null -ne $local -and [string]$r.Compatibility -eq $local);Players=[int]$r.Players;MaxPlayers=[int]$r.MaxPlayers}
+  }
+ }finally{$udp.Dispose()}
+ return @($found.Values)
 }

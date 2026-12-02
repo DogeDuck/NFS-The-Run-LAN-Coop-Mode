@@ -11,16 +11,43 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')
 . (Join-Path $PSScriptRoot 'Coop-LaunchPreflight.ps1')
 . (Join-Path $PSScriptRoot 'Coop-RepairDialog.ps1')
+. (Join-Path $PSScriptRoot 'Coop-SessionTools.ps1')
 $stateRoot=if($StateDirectory){[IO.Path]::GetFullPath($StateDirectory)}else{Get-CoopPersonalStateRoot}
 $script:CoopLanguage=Get-CoopLanguage $Language $stateRoot
 $starter=Join-Path $PSScriptRoot 'Start-Coop.ps1'
 if(!(Test-Path -LiteralPath $starter)){throw (Get-CoopText MissingStarter)}
+# 26.11.2026 (Virenschutz): the session starts with -File Start-CoopFromLauncher.ps1 and single arguments instead of
+# an encoded command. The start command below is still assembled as text; here it is only parsed, never run: after the
+# starter path every element must be a parameter name or a constant. Values go as -Name:value (a nickname may start with -).
+function ConvertTo-CoopLaunchArguments([string]$Command,[string]$Starter){
+    $tokens=$null;$errors=$null
+    $ast=[Management.Automation.Language.Parser]::ParseInput($Command,[ref]$tokens,[ref]$errors)
+    $commands=@($ast.FindAll({param($node)$node -is [Management.Automation.Language.CommandAst]},$true))
+    if($errors.Count -or $commands.Count -ne 1){throw 'Start command unreadable / Startbefehl unlesbar.'}
+    $elements=@($commands[0].CommandElements)
+    if($commands[0].InvocationOperator -ne 'Ampersand' -or $elements.Count -lt 1 -or $elements[0] -isnot [Management.Automation.Language.StringConstantExpressionAst] -or $elements[0].Value -ne $Starter){throw 'Start command unreadable / Startbefehl unlesbar.'}
+    $result=New-Object 'System.Collections.Generic.List[string]'
+    for($i=1;$i -lt $elements.Count;$i++){
+        $element=$elements[$i]
+        if($element -isnot [Management.Automation.Language.CommandParameterAst] -or $element.Argument){throw 'Start command unreadable / Startbefehl unlesbar.'}
+        $next=if($i+1 -lt $elements.Count){$elements[$i+1]}else{$null}
+        if($next -and $next -isnot [Management.Automation.Language.CommandParameterAst]){
+            if($next -isnot [Management.Automation.Language.ConstantExpressionAst]){throw 'Start command unreadable / Startbefehl unlesbar.'}
+            $result.Add('-'+$element.ParameterName+':'+[string]$next.Value);$i++
+        }else{$result.Add('-'+$element.ParameterName)}
+    }
+    return ,$result.ToArray()
+}
 $launcherFile=Join-Path $stateRoot 'launcher.json'
+# 25.11.2026: Experimentelle Fixes (THERUN_FIX_OFF) und Diagnose-Testpaket (fix_switch_launcher_edits)
+. (Join-Path $PSScriptRoot 'Coop-FixSwitch.ps1')
+. (Join-Path $PSScriptRoot 'Coop-FixSwitchDialog.ps1')
+$script:PartnerKeyChoices=@('F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','OFF')   # THERUN_PARTNER_KEY (B1)
 
 
 
 function Read-LauncherState{
-    $s=[ordered]@{Role='Host';Nickname='CoopHost';HostIp='';GameDirectory='';MaxPlayers=2;Difficulty=1;AutoUpdate=$true;ShowServerWindow=$false;MusicMix=$true;MusicMixApplied='';HudAlpha='Original';HudAlphaApplied='';DiagnosticsEnabled=$false}
+    $s=[ordered]@{Role='Host';Nickname='CoopHost';HostIp='';GameDirectory='';MaxPlayers=2;Difficulty=1;MemeNames=$true;AutoUpdate=$true;ShowServerWindow=$false;MusicMix=$true;MusicMixApplied='';HudAlpha='Original';HudAlphaApplied='';DiagnosticsEnabled=$false;PartnerKey='F6'}
     foreach($key in $script:CoopGraphicsKeys){$s[$key]=$script:CoopGraphicsDefaults[$key]}
     try{
         if(Test-Path -LiteralPath $launcherFile){
@@ -32,6 +59,7 @@ function Read-LauncherState{
             $limit=0
             if([int]::TryParse([string]$j.MaxPlayers,[ref]$limit) -and $limit -ge 1 -and $limit -le 4){$s.MaxPlayers=$limit}
             if($j.ShowServerWindow -is [bool]){$s.ShowServerWindow=$j.ShowServerWindow}
+            if($j.PSObject.Properties.Name -contains 'MemeNames' -and $j.MemeNames -is [bool]){$s.MemeNames=$j.MemeNames}
             if($j.PSObject.Properties.Name -contains 'Difficulty'){
                 $level=0;if([int]::TryParse([string]$j.Difficulty,[ref]$level) -and $level -ge 0 -and $level -le 3){$s.Difficulty=$level}
             }
@@ -41,6 +69,7 @@ function Read-LauncherState{
             if($j.MusicMixApplied -in @('Target','Original')){$s.MusicMixApplied=[string]$j.MusicMixApplied}
             if($j.HudAlpha -in @('Original','Dim','Clear')){$s.HudAlpha=[string]$j.HudAlpha}
             if($j.HudAlphaApplied -in @('Original','Dim','Clear')){$s.HudAlphaApplied=[string]$j.HudAlphaApplied}
+            if([string]$j.PartnerKey -cin $script:PartnerKeyChoices){$s.PartnerKey=[string]$j.PartnerKey}
             $graphics=ConvertTo-CoopGraphicsSettings $j
             foreach($key in $script:CoopGraphicsKeys){$s[$key]=$graphics[$key]}
         }
@@ -53,6 +82,7 @@ function Save-LauncherState($s){
     if($s -is [System.Collections.IDictionary]){foreach($key in $s.Keys){$copy[$key]=$s[$key]}}else{foreach($property in $s.PSObject.Properties){$copy[$property.Name]=$property.Value}}
     $s=$copy
     if($null -ne $difficultyBox){$s['Difficulty']=[int]$difficultyBox.SelectedIndex}
+    if($null -ne $memeNames){$s['MemeNames']=[bool]$memeNames.Checked}
     if($null -ne $autoUpdates){$s['AutoUpdate']=[bool]$autoUpdates.Checked}
     if($null -ne $diagnosticsBox){$s['DiagnosticsEnabled']=[bool]$diagnosticsBox.Checked}
     # Persoenlich: Musik-Mix an/aus und der zuletzt vom Launcher gesetzte Audiozustand.
@@ -61,6 +91,10 @@ function Save-LauncherState($s){
     # Persoenlich: HUD-Tacho-Hintergrund (Original/Dim/Clear) und der zuletzt vom Launcher gesetzte UI.sb-Zustand.
     if($script:HudAlpha -in @('Original','Dim','Clear')){$s['HudAlpha']=[string]$script:HudAlpha}
     if($script:HudAlphaApplied -in @('Original','Dim','Clear','')){$s['HudAlphaApplied']=[string]$script:HudAlphaApplied}
+    # Persoenlich: Taste "Zum Partner" (B1), geht beim Start als THERUN_PARTNER_KEY an das Spiel.
+    if($script:PartnerKey -cin $script:PartnerKeyChoices){$s['PartnerKey']=[string]$script:PartnerKey}
+    # Persoenlich (25.11.): abgeschaltete experimentelle Fixes und die dabei bekannten Buchstaben (neue bekommen die Empfehlung).
+    if($script:CoopFixSwitchesEnabled){$s['FixOff']=[string]$script:CoopFixOff;$s['FixKnown']=Get-CoopFixSwitchLetters}
     # Persoenlich: Grafik-Werte fuer die Definitive-Edition-INI.
     if($null -ne $script:Graphics){foreach($key in $script:CoopGraphicsKeys){$s[$key]=[int]$script:Graphics[$key]}}
     if(!(Test-Path -LiteralPath $stateRoot)){[void](New-Item -ItemType Directory -Path $stateRoot)}
@@ -138,7 +172,8 @@ $btnSolo=New-FlatButton '' 270 111 115 35
 [void](New-Label 'Nickname' 20 157)
 $nickname=New-Box 20 181 365
 $lblIp=New-Label 'HostIp' 20 218
-$ip=New-Box 20 242 365
+$ip=New-Box 20 242 263
+$findHost=New-FlatButton '' 290 241 95 28
 [void](New-Label 'GameDirectory' 20 279)
 $directory=New-Box 20 303 263
 $browse=New-FlatButton '' 290 302 95 28
@@ -148,7 +183,9 @@ $maxPlayers=New-Object Windows.Forms.NumericUpDown;$maxPlayers.Location=New-Obje
 $maxPlayers.Minimum=1;$maxPlayers.Maximum=4;$maxPlayers.BackColor=$C.Field;$maxPlayers.ForeColor=$C.Text;$card.Controls.Add($maxPlayers)
 $showServer=New-Object Windows.Forms.CheckBox;$showServer.Text='Serverfenster anzeigen';$showServer.Location=New-Object Drawing.Point(200,369);$showServer.Size=New-Object Drawing.Size(190,26)
 $showServer.ForeColor=$C.Text;$showServer.BackColor=[Drawing.Color]::Transparent;$card.Controls.Add($showServer)
-$hint=New-Label '' 20 443 365 $C.Muted 8.5;$hint.Size=New-Object Drawing.Size(365,58)
+$memeNames=New-Object Windows.Forms.CheckBox;$memeNames.Location=New-Object Drawing.Point(20,433);$memeNames.Size=New-Object Drawing.Size(365,24)
+$memeNames.ForeColor=$C.Text;$memeNames.BackColor=[Drawing.Color]::Transparent;$card.Controls.Add($memeNames)
+$hint=New-Label '' 20 458 365 $C.Muted 8.5;$hint.Size=New-Object Drawing.Size(365,48)
 $start=New-FlatButton '' 20 510 270 35;$start.BackColor=$C.Accent;$start.ForeColor=[Drawing.Color]::Black;$start.Font=New-Object Drawing.Font('Segoe UI',10.5,[Drawing.FontStyle]::Bold)
 $bgButton=New-FlatButton '' 300 510 85 35
 $form.AcceptButton=$start
@@ -157,6 +194,7 @@ $difficultyBox=New-Object Windows.Forms.ComboBox
 $difficultyBox.DropDownStyle='DropDownList';$difficultyBox.Location=New-Object Drawing.Point(130,404);$difficultyBox.Size=New-Object Drawing.Size(255,28)
 $difficultyBox.BackColor=$C.Field;$difficultyBox.ForeColor=$C.Text;$difficultyBox.FlatStyle='Flat';$card.Controls.Add($difficultyBox)
 [void]$difficultyBox.Items.AddRange(@('Easy','Normal','Hard','Extreme'));$difficultyBox.SelectedIndex=[int]$state.Difficulty
+$memeNames.Checked=[bool]$state.MemeNames
 
 $nickname.Text=$state.Nickname;$ip.Text=[string]$state.HostIp;$directory.Text=[string]$state.GameDirectory
 $maxPlayers.Value=[Math]::Min(4,[Math]::Max(1,[int]$state.MaxPlayers));$showServer.Checked=[bool]$state.ShowServerWindow
@@ -181,6 +219,26 @@ function Update-HudChoices{$index=[Math]::Max(0,[Array]::IndexOf([string[]]@('Or
 Update-HudChoices
 $hudBox.Add_SelectedIndexChanged({if($hudBox.SelectedIndex -ge 0){$script:HudAlpha=@('Original','Dim','Clear')[$hudBox.SelectedIndex];Update-HudPreview}})
 Update-HudPreview
+# Persoenlich (17.11.2026): Taste "Zum Partner" (B1) und Knopf fuer die Partner-Anzeige (B2), links ueber der Sitzungsuebersicht.
+$script:PartnerKey=[string]$state.PartnerKey
+$partnerWindowButton=[Windows.Forms.Button]::new();$partnerWindowButton.Location='20,160';$partnerWindowButton.Size='340,31';$partnerWindowButton.FlatStyle='Flat';$partnerWindowButton.FlatAppearance.BorderColor=$C.Edge;$partnerWindowButton.BackColor=$C.Field;$partnerWindowButton.ForeColor=$C.Text;$form.Controls.Add($partnerWindowButton)
+$partnerKeyLabel=New-Object Windows.Forms.Label;$partnerKeyLabel.Location=New-Object Drawing.Point(20,201);$partnerKeyLabel.Size=New-Object Drawing.Size(150,24);$partnerKeyLabel.ForeColor=$C.Text;$partnerKeyLabel.BackColor=[Drawing.Color]::Transparent;$form.Controls.Add($partnerKeyLabel)
+$partnerKeyBox=New-Object Windows.Forms.ComboBox;$partnerKeyBox.DropDownStyle='DropDownList';$partnerKeyBox.Location=New-Object Drawing.Point(170,198);$partnerKeyBox.Size=New-Object Drawing.Size(190,28)
+$partnerKeyBox.BackColor=$C.Field;$partnerKeyBox.ForeColor=$C.Text;$partnerKeyBox.FlatStyle='Flat';$form.Controls.Add($partnerKeyBox)
+function Update-PartnerKeyChoices{$index=[Math]::Max(0,[Array]::IndexOf([string[]]$script:PartnerKeyChoices,[string]$script:PartnerKey));$partnerKeyBox.Items.Clear();foreach($choice in $script:PartnerKeyChoices){[void]$partnerKeyBox.Items.Add($(if($choice -eq 'OFF'){Get-CoopText PartnerKeyOff}else{$choice}))};$partnerKeyBox.SelectedIndex=$index;$partnerKeyLabel.Text=Get-CoopText PartnerKey;$partnerWindowButton.Text=Get-CoopText PartnerWindow}
+Update-PartnerKeyChoices
+$partnerKeyBox.Add_SelectedIndexChanged({if($partnerKeyBox.SelectedIndex -ge 0){$script:PartnerKey=$script:PartnerKeyChoices[$partnerKeyBox.SelectedIndex]}})
+$partnerWindowButton.Add_Click({
+    # Read-only partner display (Partner-Fenster.ps1); never touches the game's memory for writing.
+    try{
+        $partnerScript=Join-Path $PSScriptRoot 'Partner-Fenster.ps1'
+        if(!(Test-Path -LiteralPath $partnerScript)){throw (Get-CoopText PartnerWindowMissing)}
+        $partnerInfo=[Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'));$partnerInfo.UseShellExecute=$false;$partnerInfo.CreateNoWindow=$true
+        foreach($arg in @('-NoProfile','-STA','-File',$partnerScript,'-Language',$script:CoopLanguage)){$partnerInfo.ArgumentList.Add($arg)}   # policy of the start is inherited (PowerShell7.cmd)
+        [void][Diagnostics.Process]::Start($partnerInfo)
+    }catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText Title))}
+})
+Initialize-CoopFixSwitchControls -Form $form -PackageDirectory $PSScriptRoot -LauncherFile $launcherFile -StateRoot $stateRoot   # 25.11.: Experimentelle Fixes + Diagnose-Knopf, links oben
 $graphicsButton=New-Object Windows.Forms.Button;$graphicsButton.Location=New-Object Drawing.Point(20,374);$graphicsButton.Size=New-Object Drawing.Size(340,32)
 $graphicsButton.FlatStyle='Flat';$graphicsButton.FlatAppearance.BorderColor=$C.Edge;$graphicsButton.BackColor=$C.Field;$graphicsButton.ForeColor=$C.Text;$form.Controls.Add($graphicsButton)
 function Get-GraphicsChoiceText([string]$Key,[int]$Value){
@@ -235,8 +293,8 @@ $nickname.Add_TextChanged({if(!$script:UpdatingNickname){$script:AutomaticNickna
 function Update-Role{
     $script:IsHost=($script:Mode -eq 'Host');$solo=($script:Mode -eq 'Solo')
     Set-On $btnHost ($script:Mode -eq 'Host');Set-On $btnJoin ($script:Mode -eq 'Guest');Set-On $btnSolo $solo
-    $ip.Enabled=($script:Mode -eq 'Guest');$lblIp.Enabled=$ip.Enabled
-    foreach($c in $lblOptions,$lblMax,$maxPlayers,$showServer,$difficulty,$difficultyBox){$c.Visible=$script:IsHost}
+    $ip.Enabled=($script:Mode -eq 'Guest');$lblIp.Enabled=$ip.Enabled;$findHost.Enabled=$ip.Enabled
+    foreach($c in $lblOptions,$lblMax,$maxPlayers,$showServer,$difficulty,$difficultyBox,$memeNames){$c.Visible=$script:IsHost}
     $nickname.Enabled=!$solo
     if(!$solo -and $script:AutomaticNickname){
         $script:UpdatingNickname=$true
@@ -245,13 +303,15 @@ function Update-Role{
     $start.Text=Get-CoopText $(if($solo){'StartSolo'}elseif($script:IsHost){'StartHost'}else{'StartGuest'})
     $hint.Text=Get-CoopText $(if($solo){'SoloHint'}elseif($script:IsHost){'HostHint'}else{'GuestHint'})
     $difficulty.Text=Get-CoopText Difficulty
+    $memeNames.Text=Get-CoopText MemeNames
+    Update-CoopFixSwitchSummary
 }
 function Update-Language {
     $form.Text=Get-CoopText Title
     $sessionButton.Text=Get-CoopText SessionOverview;$repairButton.Text=Get-CoopText RepairFiles;$diagnosticsBox.Text=Get-CoopText DiagnosticsEnabled
     foreach($key in $script:Labels.Keys){$script:Labels[$key].Text=Get-CoopText $key}
     $btnHost.Text=Get-CoopText Host;$btnJoin.Text=Get-CoopText Guest;$btnSolo.Text=Get-CoopText Solo
-    $browse.Text=Get-CoopText Browse;$showServer.Text=Get-CoopText ShowServer;$bgButton.Text=Get-CoopText Background;$musicMix.Text=Get-CoopText MusicMix;Update-HudChoices;Update-GraphicsButton
+    $browse.Text=Get-CoopText Browse;$findHost.Text=Get-CoopText FindHost;$showServer.Text=Get-CoopText ShowServer;$bgButton.Text=Get-CoopText Background;$musicMix.Text=Get-CoopText MusicMix;Update-HudChoices;Update-PartnerKeyChoices;Update-GraphicsButton
     $selectedDifficulty=$difficultyBox.SelectedIndex
     $difficultyBox.Items.Clear()
     [void]$difficultyBox.Items.AddRange(@((Get-CoopText DifficultyEasy),(Get-CoopText DifficultyNormal),(Get-CoopText DifficultyHard),(Get-CoopText DifficultyExtreme)))
@@ -267,6 +327,18 @@ $languageBox.Add_SelectedIndexChanged({
 $btnHost.Add_Click({$script:Mode='Host';Update-Role})
 $btnJoin.Add_Click({$script:Mode='Guest';Update-Role})
 $btnSolo.Add_Click({$script:Mode='Solo';Update-Role})
+$findHost.Add_Click({
+    # LAN/VPN host search (17.11.2026): fills the address only with a host that has the same mod package.
+    try{
+        $form.Cursor='WaitCursor'
+        $hosts=@(Find-CoopHosts -PackageDirectory $PSScriptRoot)
+        $ok=@($hosts|Where-Object {$_.Compatible})
+        $list={param($items)($items|ForEach-Object{$_.Nickname+' ('+$_.Address+', '+$_.Players+'/'+$_.MaxPlayers+', '+$_.Version+')'}) -join ' | '}
+        if($ok.Count -ge 1){$ip.Text=$ok[0].Address;[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostFound -Values @(& $list $ok)),(Get-CoopText FindHost))}
+        elseif($hosts.Count -ge 1){[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostMismatch -Values @(& $list $hosts)),(Get-CoopText FindHost))}
+        else{[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostNone),(Get-CoopText FindHost))}
+    }catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText FindHost))}finally{$form.Cursor='Default'}
+})
 $browse.Add_Click({
     $dialog=New-Object Windows.Forms.OpenFileDialog
     try{$dialog.Title=Get-CoopText ChooseExe;$dialog.Filter=Get-CoopText ExeFilter;if($dialog.ShowDialog() -eq 'OK'){$directory.Text=[IO.Path]::GetDirectoryName($dialog.FileName)}}finally{$dialog.Dispose()}
@@ -406,7 +478,7 @@ $start.Add_Click({
             $solo=Join-Path $PSScriptRoot 'Start-Solo.ps1'
             $info=New-Object Diagnostics.ProcessStartInfo
             $info.FileName=Join-Path $PSHOME 'pwsh.exe';$info.UseShellExecute=$false;$info.CreateNoWindow=$true
-            foreach($argument in @('-NoProfile','-ExecutionPolicy','Bypass','-File',$solo,'-GameDirectory',$game,'-Language',$script:CoopLanguage,'-ShowErrorDialog')){[void]$info.ArgumentList.Add($argument)}
+            foreach($argument in @('-NoProfile','-File',$solo,'-GameDirectory',$game,'-Language',$script:CoopLanguage,'-ShowErrorDialog')){[void]$info.ArgumentList.Add($argument)}   # policy of the start is inherited (PowerShell7.cmd)
             if($diagnosticsBox.Checked){$info.ArgumentList.Add('-DiagnosticsEnabled')}
             if($nickname.Text -match '^[A-Za-z0-9_-]{1,16}$'){$info.ArgumentList.Add('-Nickname');$info.ArgumentList.Add($nickname.Text)}
             [void][Diagnostics.Process]::Start($info)
@@ -425,12 +497,16 @@ $start.Add_Click({
         Save-LauncherState ([ordered]@{Role=$role;Nickname=$nickname.Text;HostIp=$ip.Text.Trim();GameDirectory=$game;MaxPlayers=[int]$maxPlayers.Value;ShowServerWindow=$showServer.Checked})
         $command='& {0} -Role {1} -GameDirectory {2} -HostAddress {3} -Nickname {4} -MaxPlayers {5} -Language {6}' -f (Quote-CoopLiteral $starter),(Quote-CoopLiteral $role),(Quote-CoopLiteral $game),(Quote-CoopLiteral $address),(Quote-CoopLiteral $nickname.Text),[int]$maxPlayers.Value,(Quote-CoopLiteral $script:CoopLanguage)
         if($script:IsHost){$command+=' -Difficulty '+[int]$difficultyBox.SelectedIndex}
+        if($script:IsHost -and $memeNames.Checked){$command+=' -MemeNames'}
         if($script:IsHost -and $showServer.Checked){$command+=' -ShowServerWindow'}
         if($diagnosticsBox.Checked){$command+=' -DiagnosticsEnabled'}
-        $command='try { '+$command+' } catch { Write-Host $_.Exception.Message; Read-Host '+(Quote-CoopLiteral (Get-CoopText StartFailed))+' | Out-Null; exit 1 }'
-        $encoded=[Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
-        # Konsole bleibt sichtbar: der Host bestaetigt dort, wenn der Gast bereit ist.
-        Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$encoded) | Out-Null
+        if($script:CoopFixSwitchesEnabled){$command+=' -FixOff '+(Quote-CoopLiteral (ConvertTo-CoopFixOffArgument $script:CoopFixOff))}   # 25.11.: THERUN_FIX_OFF
+        if($script:PartnerKey -cin $script:PartnerKeyChoices){$command+=' -PartnerKey '+$script:PartnerKey}
+        # 26.11.2026: -File plus single arguments (ConvertTo-CoopLaunchArguments); Start-CoopFromLauncher.ps1 runs Start-Coop.ps1
+        # and shows a failure as a message box, as the try/catch around the old encoded command did. The lobby is a window.
+        $launchInfo=[Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'));$launchInfo.UseShellExecute=$false;$launchInfo.CreateNoWindow=$true
+        foreach($arg in @('-NoProfile','-STA','-File',(Join-Path $PSScriptRoot 'Start-CoopFromLauncher.ps1'))+(ConvertTo-CoopLaunchArguments $command $starter)){$launchInfo.ArgumentList.Add($arg)}
+        [void][Diagnostics.Process]::Start($launchInfo)
         $form.Close()
     }catch{[Windows.Forms.MessageBox]::Show((ConvertTo-CoopUserError $_.Exception.Message),(Get-CoopText ConnectionTitle))|Out-Null}
 })
@@ -465,7 +541,7 @@ try{
             $roleStates[$role]=[ordered]@{StartText=$start.Text;IpEnabled=$ip.Enabled;NicknameEnabled=$nickname.Enabled;HostOptionsAvailable=$script:IsHost;Hint=$hint.Text;Difficulty=$difficulty.Text}
         }
         $script:Mode=$originalMode;Update-Role
-        [ordered]@{Status='form-constructed';Language=$script:CoopLanguage;SelectedLanguage=$languageBox.Text;LanguageStates=$languageStates;Controls=$card.Controls.Count;HostSelected=$script:IsHost;Background=[bool]$form.BackgroundImage;Roles=$roleStates;DifficultyIndex=$difficultyBox.SelectedIndex;DifficultyOptions=@($difficultyBox.Items);AutoUpdate=$autoUpdates.Checked;MusicMix=$musicMix.Checked;Graphics=$script:Graphics;GraphicsDialog=$(try{$probe=New-GraphicsDialog 144;[ordered]@{Boxes=$probe.Boxes.Count;Selected=[ordered]@{FPSLimit=$probe.Boxes.FPSLimit.Text;ForceFov=$probe.Boxes.ForceFov.Text};Hint=$probe.Hint.Text;VsyncHint=$probe.VsyncHint.Text}}finally{if($probe){$probe.Form.Dispose()}});UpdateWorkerStarted=($null -ne $script:UpdateProcess);StartsGame=$false}|ConvertTo-Json -Depth 5
+        [ordered]@{Status='form-constructed';Language=$script:CoopLanguage;SelectedLanguage=$languageBox.Text;LanguageStates=$languageStates;Controls=$card.Controls.Count;HostSelected=$script:IsHost;Background=[bool]$form.BackgroundImage;Roles=$roleStates;DifficultyIndex=$difficultyBox.SelectedIndex;DifficultyOptions=@($difficultyBox.Items);AutoUpdate=$autoUpdates.Checked;MusicMix=$musicMix.Checked;PartnerKey=$script:PartnerKey;PartnerKeyOptions=@($partnerKeyBox.Items);PartnerKeyLabel=$partnerKeyLabel.Text;PartnerWindow=$partnerWindowButton.Text;FixSwitches=(Get-CoopFixSwitchFormState);Graphics=$script:Graphics;GraphicsDialog=$(try{$probe=New-GraphicsDialog 144;[ordered]@{Boxes=$probe.Boxes.Count;Selected=[ordered]@{FPSLimit=$probe.Boxes.FPSLimit.Text;ForceFov=$probe.Boxes.ForceFov.Text};Hint=$probe.Hint.Text;VsyncHint=$probe.VsyncHint.Text}}finally{if($probe){$probe.Form.Dispose()}});UpdateWorkerStarted=($null -ne $script:UpdateProcess);StartsGame=$false}|ConvertTo-Json -Depth 5
         if($Screenshot){
             # Materialize child handles off-screen. ValidateForm suppresses all workers.
             $form.ShowInTaskbar=$false;$form.StartPosition='Manual';$form.Location=[Drawing.Point]::new(-20000,-20000)

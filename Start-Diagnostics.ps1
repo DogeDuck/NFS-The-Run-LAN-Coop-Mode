@@ -1,7 +1,8 @@
 ﻿param(
  [ValidateSet('Record','Mark','Export')][string]$Action='Record',
  [string]$PythonPath,[string]$Label,[ValidateRange(1,1800)][int]$Seconds=1800,
- [switch]$CheckOnly
+ [switch]$CheckOnly,
+ [ValidateSet('Ask','Include','Skip')][string]$CrashDumps='Ask'
 )
 $ErrorActionPreference='Stop'
 $state=Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop'
@@ -17,6 +18,28 @@ $pythonReady=$PythonPath -and (Test-Path -LiteralPath $PythonPath -PathType Leaf
 if($CheckOnly){
  [ordered]@{Status='configuration-check-only';PythonFound=[bool]$pythonReady;Action=$Action;ToolPresent=$true;SessionFilePresent=(Test-Path -LiteralPath (Join-Path $state 'active-session.json'));StartsGame=$false;OpensProcesses=$false}|ConvertTo-Json
  return
+}
+# 25.11.2026 (fix_switch_launcher_edits): Export = lokales Testpaket fuer 2-PC-Tests, auch ohne Python
+# (Coop-FixSwitchExport.ps1: Version, Hashes, THERUN_FIX_OFF, Launcher-Protokolle, Dumps nur mit Zustimmung).
+# Mit Python und vorhandener Aufnahme entsteht vorher wie bisher das Aufnahme-ZIP.
+if($Action -eq 'Export'){
+ $testBundle=Join-Path $PSScriptRoot 'Coop-FixSwitchExport.ps1'
+ if(Test-Path -LiteralPath $testBundle -PathType Leaf){
+  $captureNote='no-capture'
+  if(!$pythonReady){$captureNote='python-missing'}
+  elseif(Test-Path -LiteralPath $latest){
+   $capture=[IO.Path]::GetFullPath(([IO.File]::ReadAllText($latest)).Trim())
+   $prefix=[IO.Path]::GetFullPath($root).TrimEnd('\')+'\'
+   if($capture.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)){
+    $archive=Join-Path $root ((Split-Path -Leaf $capture)+'-'+(Get-Date -Format 'HHmmss')+'.zip')
+    & $PythonPath $tool export $capture $archive
+    if($LASTEXITCODE -eq 0){Write-Host ('Lokales Diagnosepaket: '+$archive);$captureNote='python-export'}else{$captureNote='python-export-failed'}
+   }else{$captureNote='invalid-capture-path'}
+  }
+  $global:LASTEXITCODE=0
+  [void](& $testBundle -CrashDumps $CrashDumps -CaptureNote $captureNote)
+  return
+ }
 }
 if(!$pythonReady){throw 'Python 3.10+ erforderlich. Alternativ -PythonPath mit dem vollstaendigen Pfad zu python.exe angeben. Das Spiel wird nicht veraendert.'}
 if($Action -eq 'Record'){

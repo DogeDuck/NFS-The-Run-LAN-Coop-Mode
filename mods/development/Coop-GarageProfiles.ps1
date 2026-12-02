@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')
 function Get-CoopGarageProfilesPath {
  param([string]$StateDirectory=(Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop'))

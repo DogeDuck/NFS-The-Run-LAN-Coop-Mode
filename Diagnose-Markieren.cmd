@@ -1,3 +1,3 @@
 @echo off
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Start-Diagnostics.ps1" -Action Mark %*
+call "%~dp0WindowsPowerShell.cmd" -File "%~dp0Start-Diagnostics.ps1" -Action Mark %*
 pause

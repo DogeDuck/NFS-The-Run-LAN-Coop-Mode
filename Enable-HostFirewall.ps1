@@ -26,4 +26,8 @@ $qteRule='TheRunStoryCoop-QTE-UDP25214-'+$FriendVpnAddress.Replace('.','-')
 if(!(Get-NetFirewallRule -Name $qteRule -ErrorAction SilentlyContinue)){
  New-NetFirewallRule -Name $qteRule -DisplayName "The Run Host QTE: $FriendVpnAddress" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 25214 -Program (Join-Path $PSHOME 'pwsh.exe') -RemoteAddress $FriendVpnAddress -Profile Any|Out-Null
 }
-Write-Output "Remove / Entfernen: Remove-NetFirewallRule -Name '$rule','$garageRule','$sessionRule','$qteRule'"
+$lanRule='TheRunStoryCoop-LanSearch-UDP25215-'+$FriendVpnAddress.Replace('.','-')
+if(!(Get-NetFirewallRule -Name $lanRule -ErrorAction SilentlyContinue)){
+ New-NetFirewallRule -Name $lanRule -DisplayName "The Run Host search: $FriendVpnAddress" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 25215 -Program (Join-Path $PSHOME 'pwsh.exe') -RemoteAddress $FriendVpnAddress -Profile Any|Out-Null
+}
+Write-Output "Remove / Entfernen: Remove-NetFirewallRule -Name '$rule','$garageRule','$sessionRule','$qteRule','$lanRule'"

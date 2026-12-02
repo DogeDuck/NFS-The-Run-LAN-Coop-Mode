@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 # Personal JSON only. Invalid existing data is never silently overwritten.
 function Read-CoopJsonObject {
  param([Parameter(Mandatory)][string]$Path,[int]$MaxBytes=262144)

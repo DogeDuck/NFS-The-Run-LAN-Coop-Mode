@@ -20,8 +20,8 @@ zu 500 Zustandswechsel. Gewöhnliche Positionsänderungen füllen die Zustandsli
 nicht. Ein Fehler, der länger zurückliegt, kann aus dem begrenzten Puffer fallen.
 
 Speicherort: `%LOCALAPPDATA%\TheRunStoryCoop\Diagnostics`.
-Der Export enthält nur ausgewählte Logs und Berichte, keine Saves oder Dumps.
-Ein Crashdump kann separat erforderlich sein.
+Der Export enthält nur ausgewählte Logs und Berichte, keine Saves. Absturz-Dumps kommen nur nach
+ausdrücklicher Zustimmung in das Testpaket (siehe unten), sonst kann ein Crashdump separat erforderlich sein.
 
 Wird Python nicht gefunden, kann der Entwickler `Start-Diagnostics.ps1` mit
 `-PythonPath "C:\Pfad\zu\python.exe"` starten. Die Windows-Store-Verknüpfung wird
@@ -75,3 +75,33 @@ Die Entwickler können ein `exception-1.json` später mit
 `python diagnostics_tool/record_bridge_exception.py --replay "C:\Pfad\exception-1.json"`
 ohne laufendes Spiel erneut auswerten. Der native Fehler wird durch dieses
 Diagnosewerkzeug nicht repariert oder als Erfolg umgedeutet.
+
+## Testpaket für 2-PC-Tests (0.7.15-EXPERIMENT)
+
+`Diagnose-Exportieren.cmd` und der Launcher-Knopf **Diagnose für den Test exportieren** erstellen zusätzlich ein
+lokales Testpaket unter `%LOCALAPPDATA%\TheRunStoryCoop\Diagnostics\Testpakete`. Python ist dafür nicht nötig.
+
+Inhalt: Paketversion, Client- und Server-Hash (Paket und installierte EXE), die Schalter `THERUN_FIX_OFF`
+(gespeicherte Auswahl, Werte für Host und Gast, zuletzt gestartete Sitzung), `launcher.json`, die Launcher-Protokolle
+der letzten drei Sitzungen (`session.json`, `session-status.json`, `launcher.log`, `garage-unlock.log`, `events*.jsonl`)
+und eine beendete Diagnoseaufnahme mit derselben Dateiliste wie oben.
+
+- Keine Spielstände: `SaveBeforeStart`, `save-manifest.json` und `Dokumente\NFSTR` werden nie gelesen.
+- In allen Textdateien und im Bericht werden IPv4-, IPv6- und MAC-Adressen, Spielernamen, der Rechnername und
+  Benutzerpfade ersetzt, auch in UTF-16-Dateien. Der ZIP-Name enthält nur die Rolle.
+- Absturz-Dumps (`%LOCALAPPDATA%\CrashDumps`, nur Spiel und Server, höchstens vier aus 14 Tagen) und das letzte
+  Absturzdiagnose-ZIP kommen **nur nach Zustimmung** dazu. Dumps enthalten Speicherinhalte (z. B. Namen, IP-Adressen).
+  Ohne Rückfrage: `Diagnose-Exportieren.cmd -CrashDumps Include` bzw. `-CrashDumps Skip`.
+- Kein Upload. Ihr entscheidet, wem ihr das ZIP gebt.
+
+## Experimentelle Fixes im Launcher
+
+In Paketen mit `-EXPERIMENT` hat der Launcher links oben **Experimentelle Fixes …**. Haken = Fix aktiv. Die Auswahl
+wird pro Windows-Benutzer in `launcher.json` gespeichert und beim Start als `THERUN_FIX_OFF` an das Spiel und beim
+Host an den Server übergeben. Server-Fixes legt nur der Host fest. Eine von Hand gesetzte Variable gilt weiter für
+direkte Starts (`Start-Host.cmd`); beim Start aus dem Launcher gilt für die angezeigten Buchstaben die Auswahl dort.
+Von Hand nur Buchstaben eintragen, `-` heißt „alles an“. Wörter wie `none` oder `keine` werden mit Warnung ignoriert
+(sie würden sonst N, O, E bzw. K, E, I, N abschalten).
+
+**W gehört zu I:** W (KI-Übernahme nur am Auslöser) wirkt nur zusammen mit dem Server-Fix I des Hosts. Ist I beim
+Host aus, schaltet der Start W bei allen Spielern ab. Der Gast erfährt die Server-Auswahl bei der Versionsprüfung.

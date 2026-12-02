@@ -8,7 +8,7 @@ try{
  exit $LASTEXITCODE
 }catch{
  $message='Launcher setup failed / Launcher-Vorbereitung fehlgeschlagen: '+$_.Exception.Message
- if(($launchArguments -join ' ') -match 'Start-(Coop|Garage)Window.ps1'){
+ if(($launchArguments -join ' ') -match 'Start-(Coop|Garage|Partner)Window.ps1'){
   Add-Type -AssemblyName System.Windows.Forms
   [void][Windows.Forms.MessageBox]::Show($message,'The Run Co-op / Koop')
  }

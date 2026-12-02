@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 # Small launcher control channel. No game memory, injection, input or remote commands.
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')
 $script:CoopPeerPort=25212

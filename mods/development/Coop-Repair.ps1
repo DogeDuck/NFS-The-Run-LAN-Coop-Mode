@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 # Reconstruct known mod targets from verified package data / own install backups.
 # Personal INIs, launcher data and game saves are never repair targets.
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')

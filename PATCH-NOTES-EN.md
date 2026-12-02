@@ -1,0 +1,137 @@
+# v0.7.15-TEST: story co-op 1.51 to the end, team finish, car select, tunnel 13.41
+
+**Both players need exactly this version.** Otherwise the launcher reports "incompatible".
+
+Tested on 2 Dec 2026 with two local clients on one PC: 1.51 complete, 1.2, checkpoint races, Vegas QTE with car select,
+13.41 to the end. Two separate PCs have not been re-tested with this version.
+
+## New since v0.7.10-TEST
+
+### Story
+- **1.51:**
+  - The race starts like in single player: drive out of the garage, then the hilltop.
+  - Hilltop scene, AI takeover and jump camera only apply to the player who triggers them. The other player keeps
+    driving.
+  - The bridge no longer crashes.
+  - A crash restarts the race for both.
+- **Checkpoint races** (2.1, 2.3B, 4.1, 6.22, 9.22, 12.32): the first player across the line ends the race for everybody.
+  Everyone sees their own time in the HUD. Live-tested in 2.1.
+- **Team finish 1.2 and 11.4:** the first player across the line ends the race for everybody; the second player no longer
+  gets stuck. Seen live: 1.2 with both finishing; the forced end itself is not live-tested yet.
+- **After the finish** everyone stops instead of rolling on. The ghost no longer blinks.
+- **13.41 (subway tunnel):**
+  - No more AI takeover in the tunnel.
+  - Whoever is behind is brought up to the leader, also after a retry. At most once per run, never backwards.
+- **13.4x:** Both players ride along in the intro.
+- **QTEs:**
+  - 10.4 → 10.5 continues without Select.
+  - The Vegas QTE reaches the partner correctly.
+
+### Cars
+- **Car select** (1.3, 3.53, 11.C, 12.C):
+  - Everyone picks and drives their own car.
+  - The game continues once everybody has confirmed, at the latest 90 s after the first confirmation. The deadline itself
+    has not yet run out in a live test.
+  - The garage cars disappear only after the last confirmation.
+- **Garage window:** the chosen car is kept after a retry and at checkpoints.
+
+### Launcher and installation
+- **"Experimental fixes …"** (top left in the launcher): every new fix has a tick box and can be switched off on its own
+  if it gets in the way. The preset is the tested setting.
+- **Antivirus:**
+  - No more hidden PowerShell windows and no `.vbs` starters.
+  - "ExecutionPolicy Bypass" remains in one central place only; the Setup.exe does without it.
+  - The helper scripts open the game only with the rights they need.
+  - This should make false alarms rarer. It has not been measured.
+
+### Experimental, off in the preset
+To try them, tick the box in the launcher:
+- `6`: unlock the garage cars inside the game instead of by a script.
+- `8`: QTE transfer through a memory page of the game's own.
+- `0`: in 3.52 the traffic end waits for everybody.
+- `F`: garage cars through the server instead of process access.
+
+These four are not live-tested yet. Q, E, H and O are off in the preset as well (older attempts).
+
+## Known issues
+- **1.51 cutscenes:** in the intro and at the end the hero car is an AI car instead of a player car. A fix is in progress.
+- **13.41:**
+  - The "One Last Shot" scene just before the tunnel takes only the triggering player's car to the tunnel entrance. The
+    other player stays where he was until the catch-up brings him into the tunnel a few seconds later.
+  - If a player is in the pause menu, the catch-up can fail to happen. No wrong teleport happened in the test.
+- **Cutscene after the last race:** Jack is invisible and the depth of field is wrong.
+- **Server crash after waiting 60 s:** if not every player reports "ready" within 60 s after a level change, the server
+  crashes. Seen after going back to the menu and starting an event from the debug menu, and during the credits at the end
+  of the game. It did not happen between normal events. A fix is in progress.
+- **Pause menu:** in co-op the game does not pause and the AI keeps driving. If a player is in the pause menu, a
+  checkpoint race can end with "Try Again".
+- **Two separate PCs:** the black screen from v0.7.10 has not been re-tested.
+- **Trains** are calculated on each client separately, so they are not in the same place for everyone. That is how the
+  original game works.
+
+# Release candidate 0.7.14
+
+Live-tested with two local clients (16–18 Nov): 10.4 QTE → 10.5 without Select, intro ride-along in 13.4x and 13.41,
+no AI driving behaviour after AI phases, 1.51 bridge without crash, stop after the finish, ghost without blinking.
+Not yet with two real PCs.
+
+## New in 0.7.14
+- **Stop after the finish (live-confirmed):** whoever crosses the finish first brakes and stays put until the race ends.
+  Before, the AI kept racing to the end of the map and could crash. Applies to sprint, checkpoint and battle races in
+  co-op; single player is unchanged.
+- **Collision shield without blinking, 7 s (live-confirmed):** after a road reset, a teleport or the intro ride-along you
+  drive through the other player for 7 s, without the annoying flash effect and without the throttle cut (was 3 s with
+  blinking).
+
+## From 0.7.13
+- **Together after race intros (live-confirmed):** a player left standing during the intro instead of riding along with
+  the scene car is placed behind the scene car at its end, with its speed and a 7 s collision shield. This only applies
+  if the player is at least 60 m behind. A player ahead is never moved. If the teleport snaps back, exactly one second
+  attempt follows.
+- **13.41 subway tunnel drivable again (live-confirmed):** an older co-op rule ('control briefly lost → AI drives') handed
+  the car to the AI in the subway tunnel, which then drove into the train. That rule is removed.
+- **Pause-menu AI in 1.51 (cause found live, fix not yet live-tested):** the 1.51 start correction switched the pause-menu AI off again after every
+  mid-race cutscene. It now leaves the AI alone while the pause menu or a cutscene is driving.
+- **1.51 no more accidental team restart (code review, not yet live-tested):** an automatic road reset, e.g. after leaving the track,
+  restarted the whole race for everyone. Now it only puts you back on the road. Select still starts the shared restart in 1.51.
+- **13.41 without the rival leash (not yet live-tested):** in the final race 'Rival is getting away' and the fail for falling too far behind
+  the rival no longer happen. All other rival races are unchanged.
+- **Car handback after cutscenes:** when a scene switches AI on for every player but only switches it off for the story
+  player (e.g. 10.5), the guest did not get the car back (stood still or drove on its own until Pause/Select). Now the
+  local car gets control back 6 seconds after all scenes ended, through the game's own switch-off path.
+- **Stuck brake released:** a scene stop ('brake on, no throttle') that is never lifted is released after 1.5 seconds
+  without scene, without AI and with player control.
+- **QTE transport (Codex):** two bugs fixed (wrong address comparison, manual peer IP discarded).
+- Startup lobby, expected player count, version check, host name for guests, funny AI names as host option (from 0.7.12/MEME2).
+- 1.2 train scene: two host progress milestones (Codex).
+- **Find host on the LAN/VPN (not yet live-tested):** new 'Find host' button next to the host IP. It finds a running host on the same
+  network and enters its address, only if the mod package matches. The version check runs as before. The host needs
+  UDP 25215, Enable-HostFirewall.ps1 adds the rule.
+- **'Zum Partner' key (F6, not yet live-tested):** puts you 12 m behind your teammate with their speed and a 7 s
+  collision shield. Only with control and no pause menu, at most every 3 s. Other key: choose it on the left in the
+  launcher (F1–F12 or Off), applies from the next game start.
+- **Partner display (not yet live-tested):** the 'Partner display' button in the launcher (or Partner-Fenster.cmd) opens a small window that stays on top and never takes
+  the focus from the game. It shows distance and direction to every teammate (arrow, e.g. '85 m · ahead right'). It only
+  reads and changes nothing in the game. Visible only in windowed or borderless mode.
+- **1.2 train: continue after the train scene (not yet live-tested):** whoever makes the crossing first now starts the
+  next cutscene for everybody after the train scene. Before, the game waited for every player and got stuck.
+- **1.51 bridge: no more crash at the police roadblock (confirmed live with a test helper, not yet as a package):** the roadblock
+  objects sent by the server get the bridge section as owner.
+- **1.51: race end with the jump to the next bridge (not yet live-tested):** the server only ended the race once every
+  player had finished. The finish only triggers once, so the second player never arrived and everybody got stuck.
+  Now in 1.51 the first player at the finish ends the race for everyone, then the outro and the jump follow.
+- **1.51: a wreck restarts like everywhere else (not yet live-tested):** a wreck in 1.51 now restarts the race for
+  everybody, as in the other story races. Before, the wrecked player stayed on a black screen until everybody had crashed.
+- **Preparation for 3–4 players (code review):** AI opponents now also with 3–4 humans in story races. The automatic
+  restart in 1.51 when all players are out works for 2–4 players. Not yet tested with 3–4 PCs.
+- **Small fixes (code review):** the QTE transport works again after the host restarts. A guest using the host's name
+  now gets the correct 'name already taken' message.
+- **Funny AI names:** new are Insolvenz-Audi-Ibo, Yeetus-SmellyFeetus-Yasin and Burgy-Bergen.
+
+## Known open
+- Jack missing at the wheel in race intros. Cause narrowed down: the scene hides the driver of a non-local player. A fix is being tested.
+- During an intro the camera of the player who is not in the scene shows their own car.
+- Train QTE sometimes needs one Retry on the first attempt (camera below the track).
+- 13.41: 30 fps cap in the subway tunnel in co-op.
+- 1.51: not yet checked whether the second player counts as 'did not finish' after the race end.
+- Only tested with 2 players. Everyone needs the same package. Back up saves first, never restore old saves.

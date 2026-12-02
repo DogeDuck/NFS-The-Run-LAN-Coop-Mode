@@ -1,4 +1,4 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 param([ValidateSet('auto','de','en')][string]$Language='auto',[switch]$SelfTest,[string]$StateDirectory)
 . (Join-Path $PSScriptRoot 'Coop-Language.ps1')
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')

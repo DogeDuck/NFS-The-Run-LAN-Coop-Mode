@@ -36,7 +36,7 @@ def absolute(c, op, address):
     c.data += struct.pack('<I', address)
 
 
-def make_code(base, stats, guard_ai_state=True, hud_state=False):
+def make_code(base, stats, guard_ai_state=True, hud_state=False, scene_owner=None):
     """guard_ai_state: skip when entity+D0 != 0. Meaning of D0 is unproven (set to 1 at F3845A after a
     data copy, reset at F35780, written by F29820 on enable); if live SKIPPED_AI keeps rising, build with False."""
     c = Code(base)
@@ -80,6 +80,10 @@ def make_code(base, stats, guard_ai_state=True, hud_state=False):
     c.label('resume')
     absolute(c, '833d', stats + ACTIVE); c.emit('00'); c.branch('0f84', 'native')
     absolute(c, '3b3d', stats + ENTITY); c.branch('0f85', 'drop')  # different entity: just forget
+    if scene_owner is not None:
+        # Cutscene AI owns this pawn independently of this pause menu.
+        # Closing pause must not revoke its request; the scene will release it.
+        absolute(c,'3b3d',scene_owner);c.branch('0f84','drop')
     c.emit('6a006a006a0089f9'); c.branch('e8', SET_AI_CONTROL)    # F29820(entity,0,0,0)
     absolute(c, 'ff05', stats + RESTORED)
     c.label('drop')
