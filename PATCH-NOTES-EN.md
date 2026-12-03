@@ -1,3 +1,70 @@
+# v0.7.16-TEST: server crash guard, hero 1.51, catch-up 13.41, new launcher
+
+**Both players need exactly this version.** Otherwise the launcher reports "incompatible".
+
+**Not live-tested yet.** This version is v0.7.15-TEST plus three fixes and a new look for the launcher and the garage. The fixes are checked offline (package check, emulation
+on the real program files), but have not run in a game yet. Two separate PCs have not been re-tested.
+
+## New since v0.7.15-TEST
+
+### Server
+- **Crash guard after a level change** (code `D`, on in the preset, not live-tested yet):
+  - After every level change the server waits until every player reports "ready". This covers going back to the menu,
+    "Continue The Run" and the end credits.
+  - If that report did not come for 60 s, the server tried to remove the stragglers through EA's online service and
+    crashed in LAN. Now it simply keeps waiting.
+  - If a player never reports "ready", the game stops at that point instead of the server crashing. Then end the session
+    and start again.
+- **1.51: the host's car is the hero of the cutscenes** (part of code `5`, on in the preset, not live-tested yet):
+  - The host starts on the hero's slot (#7) like in single player, the guest on #1.
+  - So the intro, the hilltop and the final jump show the host's car on both screens instead of an AI car.
+  - The host is recognised by his nickname. If it does not match, the first player of the list becomes the hero.
+  - Belongs to `G` (1.51 race start). If the host switches `G` off, their start switches `5` off as well; the guest only gets a warning.
+  - With `5` off, 1.51 starts exactly as in v0.7.15-TEST.
+
+### Client
+- **13.41 tunnel: more exact catch-up** (code `7`, on in the preset as before, not live-tested yet):
+  - The landing of your own catch-up teleport arrives through the server a few frames later. Until now `7` took it for an
+    unexplained jump, and the check after it came only after 10 s instead of 1.5 s. Now the landing counts as expected.
+  - New is a watch: if your own car lands at its old place again after the catch-up, it is moved up once more. It only
+    goes forward, and there are at most two teleports per run.
+
+### Launcher
+- **New look:**
+  - Side bar with "Play", "Garage", "Settings", "Fixes (test)" and "Help and repair".
+  - At the top: the version and whether the game folder was found.
+  - At the bottom: the update status, the test fixes that are off, and the start button, always in the same place.
+  - Dark title bar and drop-down lists. Esc closes, Enter starts.
+- Your own background picture ("Image…") is now the header picture of the "Play" page.
+- The "Garage" page has an "Open garage" button. The "Fixes (test)" page explains its two status lines.
+- The preset stays `QEHO680F`. `D` is new and on.
+- A selection saved in the launcher before gets `D` switched on in addition.
+
+### Garage
+- **Car list:** grouped by tier 1–6 and "Fun (experimental)", favourites with a star.
+- **Car view:** tier chip next to the name, packs as a toggle.
+- **Vehicle presets:** their own row with symbol buttons. Dark title bar and drop-down lists.
+- Name fixed: "Hennessey Venom GT" (was "Heynessey"). Favourites and saved presets are kept.
+
+### Unchanged from v0.7.15-TEST
+Everything from v0.7.15-TEST stays; the list is in PATCH-NOTES-EN.md right below this entry. Experimental and off in the
+preset stay `6`, `8`, `0` and `F` (not live-tested yet) as well as Q, E, H and O (older attempts).
+
+## Known issues
+- **1.51 with the new start slot:** if the guest is the first to reach the takeover before the jump, his AI can slow down
+  there until it is redirected. This is an assumption from the code review, it has not been seen yet. If it
+  happens, switch `5` off.
+- **13.41:**
+  - The "One Last Shot" scene just before the tunnel takes only the triggering player's car to the tunnel entrance. The
+    other player stays where he was until the catch-up brings him into the tunnel.
+  - If a player is in the pause menu, the catch-up can fail to happen.
+- **Cutscene after the last race:** Jack is invisible and the depth of field is wrong.
+- **Pause menu:** in co-op the game does not pause and the AI keeps driving. If a player is in the pause menu, a
+  checkpoint race can end with "Try Again".
+- **Two separate PCs:** the black screen from v0.7.10 has not been re-tested.
+- **Trains** are calculated on each client separately, so they are not in the same place for everyone. That is how the
+  original game works.
+
 # v0.7.15-TEST: story co-op 1.51 to the end, team finish, car select, tunnel 13.41
 
 **Both players need exactly this version.** Otherwise the launcher reports "incompatible".

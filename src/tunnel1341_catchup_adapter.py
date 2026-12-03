@@ -70,6 +70,34 @@ Part 3 - retry (29.11., OFFLINE ONLY, TUNNEL-1341-RETRY-MERGE-2026-11-29.md): th
   OWN_JUMPS and SUSPENDS are unchanged. Same data, same INIT_OFFSET 0x1400 (S2 grows by 0x36 bytes and ends at
   0x139D), so .t41cu stays 0x1482 and .t41cud 0x600.
 
+Part 4 - 02.12. (OFFLINE ONLY, TUNNEL-1341-ZUGSZENE-2026-12-02.md), same codes, sites and sections:
+  (L) Landing: F1A850 goes over the server; live 18:29:10 the own teleport (757.6 m) arrived after the observation that
+  followed the TELEPORTS change, counted as an unexplained own jump (own_jumps 4, suspends 2) and moved the 1.5-s
+  snapback check to 10 s. Now a teleport of 7 / intro_catchup stays 'explained' until the first own jump after it (its
+  landing, LANDS) or LAND_MS.
+  (W) Snapback watch: after the FIRST own teleport (TRIES 1) for WATCH_MS, an unexplained own jump that lands within
+  JUMP_M of the place the car was teleported from (TP_POS; a scene end or the server restoring the old pose), not on
+  CP0, re-opens the catch-up once (SNAPS, RELEASED 0, re-check RETRY_MS later; released or not). S2's rules decide
+  (>= 60 m behind the leader along his progress, every wait as before); never a third teleport, never backwards. Other
+  jumps (crash resets elsewhere, restarts) keep the old path. The phase end (UnhideAll after the release) ends the watch.
+  S2 ends at 0x1525: INIT_OFFSET 0x1400 -> 0x1600, .t41cu 0x1482 -> 0x1682 (still within its 0x2000 span), .t41cud
+  stays 0x600 (new fields +560..+57F, zero at start).
+
+Part 5 - 03.12. 'One Last Shot' (OFFLINE ONLY, OLS-TEIL5-2026-12-03.md; cause and rules: ONE-LAST-SHOT-1341-2026-12-02.md),
+  same codes, sites and sections: the candidate ols1341_catchup_adapter (S3, own sections, superseded) as the subroutine
+  ols_check of S2 (_ols), called right after retry_check, acting only from 2BA1BFA. SM_13_41_NIS_ONELASTSHOT carries only
+  start-grid #2 (human 1) to the portal; a follower in the pause menu is not caught up by intro_catchup (SAW_PAUSE), only
+  by 7 in the tunnel. Part 5: 1 s after that scene (a 4-12 s HUD hide before any tunnel phase of the run) a human >= 60 m
+  behind the leader (nearest to the entry, <= 350 m from the NIS locator dc9aca90) is put 8 m * rank behind him, once
+  per run, not if intro_catchup teleported meanwhile; landing check 1.5 s later -> PASSED (7: IN), back at the old place
+  -> 7 stays armed. Details: _ols.
+  MODE (.t41cud+658) from the ONE constant OLS_MODE: OLS_OBSERVE (preset since 03.12.: count only, 7 / intro_catchup
+  behave as in 4a1c4a6f register for register, test_tunnel1341_ols_part5.ObserveIsRegisterEqual), OLS_ON (teleport; to
+  switch on in a build set OLS_MODE = OLS_ON, or write 1 to .t41cud+658 in RAM), OLS_OFF (nothing, counts OFF only).
+  Codes 7 and 9 switch Part 5 off as well. Own fields .t41cud +600..+6FF (decode_ols, ols_layout_ok); +000..+5FF stay
+  the 4a1c4a6f layout. S2 ends at 0x1E1E: INIT_OFFSET 0x1600 -> 0x1F00, .t41cu 0x1682 -> 0x1F82 (CODE_SPAN 0x2000, so
+  .t41cud stays at code + 0x2000), .t41cud 0x600 -> 0x700 (same page, .gunlk does not move).
+
 Own switch routine copy (fix_switches.init_code, digits 7 = bit 1, 9 = bit 2, own flags word, ready_last), so the
 candidate does not depend on the Experiment's .expsw flags word. Nothing here installs, starts or writes anything
 outside the returned bytes.
@@ -123,7 +151,10 @@ HOLD_MS = 12000                                                      # >= CATCH_
 LEAD_NONE, LEAD_ENTRY, LEAD_SPEED = 0, 1, 2                          # LEADBY: no leader / entry order / speed fallback
 CODE_OFF, SUB_CODE = '7', '9'
 BITS = {CODE_OFF: 1, SUB_CODE: 2}
-S1_OFFSET, S2_OFFSET, INIT_OFFSET = 0x000, 0x040, 0x1400           # 29.11. B1 (v2: 0xD00; merge 27edae25: 0x1300)
+S1_OFFSET, S2_OFFSET, INIT_OFFSET = 0x000, 0x040, 0x1F00           # 03.12. Part 5 (v2: 0xD00; 27edae25: 0x1300; B1: 0x1400; 02.12.: 0x1600)
+# 02.12. (TUNNEL-1341-ZUGSZENE-2026-12-02.md): landing of the own teleports, snapback watch after the first own teleport
+LAND_MS = 2000                       # a 7 / intro_catchup teleport counts as 'explained' until its landing, at most 2 s
+WATCH_MS = 20000                     # after the first own teleport: a return to the old place (within JUMP_M) -> re-check
 # Retry (merged 29.11. from tunnel1341_retry_candidate, TUNNEL-1341-RETRY-2026-11-27.md option 1)
 JUMP_M = 100.0                       # m: a jump at all (own release delay SUSPENDS); more than a frame of driving
 # 29.11. B1 (REVIEW-2026-11-29.md): a jump counts for the RETRY only if it is a restart: >= RETRY_M (+ V_MAX * dt) or it
@@ -165,9 +196,38 @@ RETRYF = RETRY_BASE + 0x60                                           # B1: float
 OWN_D2, ARM_UPD, REARM, REARMS, NEAR, FAR2, FAR_JUMPS = range(RETRY_BASE + 0x64, RETRY_BASE + 0x80, 4)   # B1: +478/+47C
 JT, R_HV, R_POS = RETRY_BASE + 0x80, RETRY_BASE + 0xA0, RETRY_BASE + 0xC0   # per player index < 8: last RESTART jump tick
 START_POS, START_R2F = RETRY_BASE + 0x140, RETRY_BASE + 0x150        # B1: CP0 (16 bytes), float START_R ** 2
-DATA_SIZE = 0x600                                                    # (0 none), tracked V (0 none), position (16 bytes)
+# 02.12.: own position before the first own teleport (16 bytes); landing tick (0 none), watch tick (0 none), counters.
+# All zero at start, so +400..+5FF stays the standalone .t41rtd image outside its B1 slots (RetryPatch).
+TP_POS = RETRY_BASE + 0x160
+LAND_T, WATCH_T, SNAPS, LANDS = range(RETRY_BASE + 0x170, RETRY_BASE + 0x180, 4)
+# 03.12. Part 5 'One Last Shot' (OLS-TEIL5-2026-12-03.md): own fields .t41cud +600..+6FF, zero / constants at start.
+# +000..+5FF stay the 4a1c4a6f data byte for byte (Part 5 shares only 7's gather scratch NUM/HV/SPD/POS/FWD/VEL and, in
+# mode ON, the teleport scratch MATRIX/VELOUT; constants ZEROF/VMIN/VMAX/GAPF/ONEF/SIGN/ZEROV/ENTRY_POS are read only).
+OLS_BASE = 0x600
+O_CALLS, O_OFF, O_RUNS, O_HIDES, O_ARMS, O_SHORT, O_LONG, O_PHASE_SKIP = range(OLS_BASE + 0x00, OLS_BASE + 0x20, 4)
+O_AGAIN, O_IC_DONE, O_NO_LEAD, O_NOT_OLS, O_LEAD_SELF, O_NEAR, O_OBSERVED, O_TELEPORTS = range(OLS_BASE + 0x20, OLS_BASE + 0x40, 4)
+O_CLAMPS, O_LANDED, O_SNAPPED, O_V_LOST, O_LATE, O_WAITS, O_MODE, O_INGATE = range(OLS_BASE + 0x40, OLS_BASE + 0x60, 4)
+O_LRESETS, O_NOW, O_HIDDEN, O_H_T0, O_IC_TP0, O_DUR, O_PENDING, O_P_T0 = range(OLS_BASE + 0x60, OLS_BASE + 0x80, 4)
+O_DONE, O_SEEN_PHASE, O_VERIFY, O_V_T0, O_VOWN, O_OWNE, O_LEAD, O_OWN = range(OLS_BASE + 0x80, OLS_BASE + 0xA0, 4)
+O_RANK, O_SPEED, O_ALONG, O_ENTRY_GAP, O_LEAD_LOC2, O_ENTRYD, O_DEC_MS, O_BESTD = range(OLS_BASE + 0xA0, OLS_BASE + 0xC0, 4)
+O_DIR, O_TP_FROM, O_LOC = OLS_BASE + 0xC0, OLS_BASE + 0xD0, OLS_BASE + 0xE0    # 16 bytes each
+O_LOC_R2F, O_BEHINDF, O_JUMP2F, O_LEADER_R2F = range(OLS_BASE + 0xF0, OLS_BASE + 0x100, 4)   # float constants
+DATA_SIZE = 0x700                                                    # 02.12.: 0x600; 03.12. (Part 5): 0x700
+CODE_SPAN = 0x2000                                                   # .t41cu: .t41cud must stay one 0x2000 span behind it
 assert fs.FLAGS == 0x1C0 and fs.NAME + len(fs.ENV_NAME) <= HV and VEL + 8 * 16 <= RETRY_BASE and MATRIX + 64 <= ENTRY_POS
-assert BESTD + 4 <= fs.FLAGS and PASSED + 4 <= BEHIND2 and R_POS + 8 * 16 <= START_POS and START_R2F + 4 <= DATA_SIZE
+assert BESTD + 4 <= fs.FLAGS and PASSED + 4 <= BEHIND2 and R_POS + 8 * 16 <= START_POS and START_R2F + 4 <= TP_POS
+assert LANDS + 4 <= OLS_BASE and O_LEADER_R2F + 4 <= DATA_SIZE and O_DIR % 16 == 0
+# Part 5 rule constants (from the candidate ols1341_catchup_adapter, ONE-LAST-SHOT-1341-2026-12-02.md section 4)
+OLS_OFF, OLS_ON, OLS_OBSERVE = 0, 1, 2                               # .t41cud+658 MODE
+OLS_MODE = OLS_OBSERVE               # <- THE switch of Part 5 in a build: OLS_ON = catch up, OLS_OBSERVE = count only
+OLS_LOCATOR = (2026.668, 65.45, 1082.698)       # NISLocatorData dc9aca90 of SM_13_41_NIS_ONELASTSHOT, 486.6 m before the entry
+OLS_R = 350.0                        # m: the leader at the scene end (portal ~ 62f449b2, 85 m from the locator) + 1 s
+OLS_LEADER_R = 2000.0                # m: leader = the human nearest to the entry b94ee9d7 within this radius
+OLS_MIN_HIDE_MS, OLS_MAX_HIDE_MS = 4000, 12000  # OLS shots 1200 + 1333 + 3266 = 5799 ms; live REQ 0 for 6 s
+OLS_GRACE_MS, OLS_DEADLINE_MS = 1000, 8000      # after the hide end: intro_catchup first; give up (tunnel ~6 s later)
+OLS_VERIFY_MS = RETRY_MS             # 1.5 s: landing check of the own Part 5 teleport
+OLS_BEHIND_M = BEHIND_M              # 60 m: both 'behind' tests (along his travel direction, farther from the entry)
+OLS_JUMP_M = JUMP_M                  # 100 m: 'back at the old place' radius of the landing check
 CLASS_NONE, CLASS_IN, CLASS_OUT = 0, 1, 2
 COUNTERS = (('updates', UPDATES), ('calls', CALLS), ('zero', ZERO_N), ('one', ONE_N), ('phases', PHASES),
             ('out', OUT_N), ('in', IN_N), ('releases', RELEASES), ('phase', PHASE), ('class', CLASS),
@@ -179,12 +239,23 @@ COUNTERS = (('updates', UPDATES), ('calls', CALLS), ('zero', ZERO_N), ('one', ON
             ('r_calls', R_CALLS), ('tracks', TRACKS), ('resets', RESETS), ('rs_jump', RS_JUMP), ('rs_epoch', RS_EPOCH),
             ('rs_gate', RS_GATE), ('why', WHY), ('own_jumps', OWN_JUMPS), ('suspends', SUSPENDS),
             ('respawns', RESPAWNS), ('ingate', INGATE), ('rearm', REARM), ('rearms', REARMS),
-            ('far_jumps', FAR_JUMPS))                                # B1: jumps that count for the retry
+            ('far_jumps', FAR_JUMPS),                                # B1: jumps that count for the retry
+            ('snaps', SNAPS), ('lands', LANDS))                      # 02.12.: snapback re-checks, own landings seen
 COUNTERS_V2 = tuple((name, off) for name, off in COUNTERS if off < RETRY_BASE)   # the fields of v2 (before 29.11.)
 RESET_ZERO = (PHASE, CLASS, RELEASED, HELD, TRIES, PASSED)            # 7 state that a retry reset clears
+# 03.12. Part 5 (decode_ols; the candidate's names): calls = ols_check runs (2BA1BFA read, 13.41, 7/9 not set, MODE not 0)
+OLS_COUNTERS = (('calls', O_CALLS), ('off', O_OFF), ('runs', O_RUNS), ('hides', O_HIDES), ('arms', O_ARMS),
+                ('short', O_SHORT), ('long', O_LONG), ('phase_skip', O_PHASE_SKIP), ('again', O_AGAIN),
+                ('ic_done', O_IC_DONE), ('no_lead', O_NO_LEAD), ('not_ols', O_NOT_OLS), ('lead_self', O_LEAD_SELF),
+                ('near', O_NEAR), ('observed', O_OBSERVED), ('teleports', O_TELEPORTS), ('clamps', O_CLAMPS),
+                ('landed', O_LANDED), ('snapped', O_SNAPPED), ('v_lost', O_V_LOST), ('late', O_LATE), ('waits', O_WAITS),
+                ('mode', O_MODE), ('ingate', O_INGATE), ('hidden', O_HIDDEN), ('dur', O_DUR), ('pending', O_PENDING),
+                ('done', O_DONE), ('seen_phase', O_SEEN_PHASE), ('verify', O_VERIFY), ('rank', O_RANK),
+                ('dec_ms', O_DEC_MS))
 
 
-def data_init():
+def data_init(ols_mode=None):
+    """.t41cud at start. ols_mode: Part 5 MODE (None = the module constant OLS_MODE); only the dword at +658 differs."""
     raw = bytearray(DATA_SIZE)
     raw[REQ] = 1                                                     # nothing seen yet: 'visible, not hidden'
     struct.pack_into('<I', raw, ONE_OBJ + 4, 1)
@@ -199,6 +270,10 @@ def data_init():
     struct.pack_into('<i', raw, OWNSLOT, -1)
     struct.pack_into('<f', raw, RETRYF, RETRY_M)                     # 29.11. B1: restart jump, level start CP0
     struct.pack_into('<4ff', raw, START_POS, *START_1341, 0.0, START_R ** 2)
+    struct.pack_into('<I', raw, O_MODE, OLS_MODE if ols_mode is None else ols_mode)   # 03.12. Part 5
+    struct.pack_into('<ii', raw, O_LEAD, -1, -1)                                       # O_LEAD, O_OWN: none yet
+    struct.pack_into('<4f', raw, O_LOC, *OLS_LOCATOR, 0.0)
+    struct.pack_into('<4f', raw, O_LOC_R2F, OLS_R ** 2, OLS_BEHIND_M, OLS_JUMP_M ** 2, OLS_LEADER_R ** 2)
     return bytes(raw)
 
 
@@ -411,7 +486,19 @@ def _retry(c, x):
     c.seti(EXPL, 1)
     c.label('rt_tp2'); c.sta(LITP, EAX)
     c.emit('ff15'); c.imm(GETTICK_IAT); c.emit('85c0' '7501' '40')   # now (never 0)
-    c.sta(NOW, EAX); c.mov(ECX, EAX); c.emit('2b0d'); c.imm(d + LTICK); c.sta(LTICK, EAX)   # ecx = dt
+    c.sta(NOW, EAX)
+    # 02.12. (live 18:29:10, own_jumps 4 / own_d 757.6 m = the own teleport): F1A850 goes over the server, the position
+    # arrives some frames after the TELEPORTS change. The landing stays 'explained' until the first own jump after the
+    # teleport (that jump, LANDS) or LAND_MS; before, only the very next observation was explained.
+    c.cmpi(EXPL, 0); c.branch('0f84', 'rt_l1'); c.sta(LAND_T, EAX)  # a teleport of 7 / intro_catchup: landing pending
+    c.label('rt_l1')
+    c.cmpi(LAND_T, 0); c.branch('0f84', 'rt_l3')
+    c.mov(EDX, EAX); c.emit('2b15'); c.imm(d + LAND_T)               # edx = now - LAND_T
+    c.emit('81fa'); c.imm(LAND_MS); c.branch('0f86', 'rt_l2')
+    c.seti(LAND_T, 0); c.branch('e9', 'rt_l3')                       # not seen within LAND_MS: expired
+    c.label('rt_l2'); c.seti(EXPL, 1)
+    c.label('rt_l3')
+    c.mov(ECX, EAX); c.emit('2b0d'); c.imm(d + LTICK); c.sta(LTICK, EAX)   # ecx = dt
     c.emit('81f9'); c.imm(DT_CAP_MS); c.emit('7605'); c.movi(ECX, DT_CAP_MS)
     _fx_enter(c)
     x.rr('f30f2a', 2, ECX); x.ra('f30f59', 2, VMS); x.mov(3, 2)      # xmm2 = xmm3 = V_MAX * dt
@@ -436,11 +523,25 @@ def _retry(c, x):
     x.sub(0, 1); x.mov(1, 0); x.dot(0, 1)                            # xmm0 = d^2 (xmm7 scratch)
     x.cmp(0, ALLOW2); c.branch('0f86', 'rt_short')                   # within the allowance (or NaN): no jump (N1: CP0?)
     c.emit('3b35'); c.imm(d + R_OWNV); c.branch('0f85', 'rt_jump')   # another human jumped
-    c.cmpi(EXPL, 0); c.branch('0f85', 'rt_next')                     # own car: teleport of 7 / intro_catchup
+    c.cmpi(EXPL, 0); c.branch('0f85', 'rt_landed')                   # own car: landing of a 7 / intro_catchup teleport
     c.inc(OWN_JUMPS); x.ra('f30f11', 0, OWN_D2)
-    # pending own catch-up: S2 re-checks only JUMP_WIN_MS after this jump (no compare against stale replicas)
     c.cmpi(PHASE, 0); c.branch('0f84', 'rt_jump')
     c.cmpi(CLASS, CLASS_OUT); c.branch('0f85', 'rt_jump')
+    # 02.12. snapback watch: after the FIRST own teleport (TRIES 1, WATCH_T) the own car lands again within JUMP_M of
+    # the place it was teleported from (a scene end / server that restores the old pose), not on CP0 (restart): one
+    # re-check RETRY_MS later (released or not); S2's rules decide, never a third teleport. Once per teleport.
+    c.cmpi(TRIES, 1); c.branch('0f85', 'rt_susp')
+    c.cmpi(WATCH_T, 0); c.branch('0f84', 'rt_susp')
+    c.lda(EAX, NOW); c.emit('2b05'); c.imm(d + WATCH_T); c.emit('3d'); c.imm(WATCH_MS); c.branch('0f83', 'rt_susp')
+    x.ldi(1, EDI, R_POS); x.ld(2, TP_POS); x.sub(1, 2); x.mov(2, 1); x.dot(1, 2)     # xmm1 = |new - teleported from|^2
+    x.ra('f30f10', 2, JUMPF); x.rr('f30f59', 2, 2)                   # xmm2 = JUMP_M^2
+    x.rr('0f2f', 1, 2); c.branch('0f8a', 'rt_susp'); c.branch('0f83', 'rt_susp')   # NaN / not back at the old place
+    x.ldi(1, EDI, R_POS); x.ld(2, START_POS); x.sub(1, 2); x.mov(2, 1); x.dot(1, 2)
+    x.cmp(1, START_R2F); c.branch('0f82', 'rt_susp')                 # on CP0 (or NaN): a restart, no snap
+    c.inc(SNAPS); c.seti(WATCH_T, 0); c.seti(RELEASED, 0)
+    c.lda(EAX, NOW); c.sta(T0, EAX); c.seti(WAIT, RETRY_MS); c.branch('e9', 'rt_jump')
+    # pending own catch-up: S2 re-checks only JUMP_WIN_MS after this jump (no compare against stale replicas)
+    c.label('rt_susp')
     c.cmpi(RELEASED, 0); c.branch('0f85', 'rt_jump')
     c.lda(EAX, NOW); c.sta(T0, EAX); c.seti(WAIT, JUMP_WIN_MS); c.inc(SUSPENDS)
     # B1: only a restart jump counts for the retry: farther than RETRY_M + V_MAX * dt, or onto the level start CP0
@@ -459,8 +560,9 @@ def _retry(c, x):
     x.ra('f30f10', 1, JUMPF); x.rr('f30f59', 1, 1)                   # xmm1 = JUMP_M^2
     x.rr('0f2f', 0, 1); c.branch('0f86', 'rt_next')                  # comiss xmm0,xmm1: not farther than JUMP_M (or NaN)
     c.emit('3b35'); c.imm(d + R_OWNV); c.branch('0f85', 'rt_cp0')    # another human: only the CP0 test
-    c.cmpi(EXPL, 0); c.branch('0f85', 'rt_next')                     # own car: teleport of 7 / intro_catchup
+    c.cmpi(EXPL, 0); c.branch('0f85', 'rt_landed')                   # own car: teleport of 7 / intro_catchup
     c.branch('e9', 'rt_cp0')
+    c.label('rt_landed'); c.seti(LAND_T, 0); c.inc(LANDS); c.branch('e9', 'rt_next')   # 02.12.: the landing, once
     c.label('rt_respawn'); c.inc(RESPAWNS)                           # new V in the slot: d^2 to the old car
     x.ldi(1, EDI, R_POS); x.sti(EDI, R_POS, 0); x.sub(0, 1); x.mov(1, 0); x.dot(0, 1); c.branch('e9', 'rt_jump')
     c.label('rt_new'); x.sti(EDI, R_POS, 0); c.emit('c7049d'); c.imm(d + JT); c.imm(0); c.branch('e9', 'rt_next')
@@ -543,6 +645,7 @@ def s2(base, data, init):
     for i, word in enumerate(struct.unpack('<4I', GUID_1341.bytes_le)):
         c.cmpm(EAX, -0x10 + 4 * i, word); c.branch('0f85', 'gate_miss')
     c.branch('e8', 'retry_check')                                    # 29.11.: retry / epoch (merged R, not with 9)
+    c.branch('e8', 'ols_check')                                      # 03.12. Part 5 One Last Shot (not with 9, MODE 0)
     # ---- tunnel phase = level-hidden minimap (forced 1) while it is requested (REQ 1) ----
     c.emit('803d'); c.imm(data + FORCED); c.emit('00'); c.branch('0f85', 'forced')
     # forced 0 (an UnhideAll) ends the phase - unless the own catch-up is pending (OUT, not released): then the phase
@@ -562,7 +665,7 @@ def s2(base, data, init):
     c.cmpi(PHASE, 0); c.branch('0f85', 'in_phase')
     # ---- phase start: find the leader and classify the own car once ----
     c.seti(PHASE, 1); c.seti(CLASS, CLASS_NONE); c.seti(RELEASED, 0); c.seti(TRIES, 0); c.inc(PHASES)
-    c.seti(WAIT, CATCH_MS); c.seti(HELD, 0)
+    c.seti(WAIT, CATCH_MS); c.seti(HELD, 0); c.seti(WATCH_T, 0)
     c.emit('ff15'); c.imm(GETTICK_IAT); c.sta(T0, EAX); c.sta(PT0, EAX)
     c.emit('f605'); c.imm(data + fs.FLAGS); c.data.append(BITS[SUB_CODE]); c.branch('0f85', 'in_phase')   # '9': no class
     c.seti(CLASS, CLASS_IN)
@@ -623,6 +726,7 @@ def s2(base, data, init):
     x.ldi(0, EDI, POS); x.ldi(1, EDX, POS); x.sub(0, 1); x.mov(6, 0)
     x.mov(1, 0); x.dot(0, 1); x.cmp(0, BEHIND2); c.branch('0f82', 'r_skip')
     x.mov(0, 6); x.mov(1, 4); x.dot(0, 1); x.cmp(0, ZEROF); c.branch('0f86', 'r_skip')
+    x.ldi(1, EDX, POS); x.st(TP_POS, 1)                              # 02.12.: where the own car is teleported from
     # speed: his speed along d (never backwards), at most V_MAX; implausible (a jump in his samples): own, at most V_MAX
     x.ldi(0, EDI, VEL); x.mov(1, 4); x.dot(0, 1); x.ra('f30f5f', 0, ZEROF)        # maxss xmm0, 0
     x.cmp(0, VMAX); c.branch('0f86', 'r_speed')
@@ -656,28 +760,210 @@ def s2(base, data, init):
     c.label('r_first')
     c.inc(TRIES); c.cmpi(TRIES, 2); c.branch('0f83', 'r_done')       # never a third teleport
     c.seti(WAIT, RETRY_MS); c.emit('ff15'); c.imm(GETTICK_IAT); c.sta(T0, EAX)   # snapback check in 1.5 s
+    c.sta(WATCH_T, EAX)                                              # 02.12.: snapback watch (retry_check, WATCH_MS)
     c.branch('e9', 'r_end')
     c.label('r_skip')
-    c.cmpi(TRIES, 0); c.branch('0f85', 'r_done'); c.inc(SKIPS)        # (after a teleport: he stayed, fine)
+    c.cmpi(TRIES, 0); c.branch('0f85', 'r_stay'); c.inc(SKIPS)        # (after a teleport: he stayed, fine)
     c.branch('e9', 'r_done')
     c.label('r_abort'); c.inc(ABORTS)
-    c.label('r_done'); c.seti(RELEASED, 1)
+    c.label('r_done'); c.seti(WATCH_T, 0)                            # every other end closes the watch
+    c.label('r_stay'); c.seti(RELEASED, 1)                           # stayed after the 1st teleport: watch stays armed
     c.label('r_end')
     _fx_exit(c)
     c.branch('e9', 'one')
-    c.label('abort'); c.inc(ABORTS); c.seti(RELEASED, 1)
+    c.label('abort'); c.inc(ABORTS); c.seti(WATCH_T, 0); c.seti(RELEASED, 1)
     c.label('one'); set_result(data + ONE_OBJ); c.inc(ONE_N); c.branch('e9', 'done')
     c.label('zero'); set_result(data + ZERO_OBJ); c.inc(ZERO_N); c.branch('e9', 'done')
     c.label('off'); c.inc(OFF_N); c.branch('e9', 'done')
     c.label('gate_miss'); c.inc(GATE_MISS); c.seti(PASSED, 0)           # a new 13.41 run starts unpassed
+    c.cmpi(O_INGATE, 0); c.branch('0f84', 'gm_ols')                 # 03.12. Part 5: 13.41 left, its run ends once
+    c.seti(O_INGATE, 0); c.branch('e8', 'o_run_reset')
+    c.label('gm_ols')
     c.cmpi(INGATE, 0); c.branch('0f84', 'not_phase')                # 29.11. GATE: 13.41 left, reset once
     c.seti(INGATE, 0); c.inc(RS_GATE); c.seti(WHY, WHY_GATE); c.branch('e8', 'rt_reset'); c.branch('e8', 'rt_clear')
     c.label('not_phase'); c.seti(PHASE, 0)
     c.label('done')
     c.lda(EAX, RESULT); c.emit('8944241c')                          # mov [esp+1C],eax (pushad eax slot)
     c.emit('619dc3')                                                 # popad; popfd; ret
-    _gather(c, x); _leader(c, x); _own_index(c); _retry(c, x)
+    _gather(c, x); _leader(c, x); _own_index(c); _retry(c, x); _ols(c, x)
     return c.finish()
+
+
+def _ols(c, x):
+    """Subroutine ols_check, Part 5 'One Last Shot' (03.12., OFFLINE ONLY; ONE-LAST-SHOT-1341-2026-12-02.md, the candidate
+    ols1341_catchup_adapter S3 integrated as recommended there, OLS-TEIL5-2026-12-03.md). S2 calls it right after
+    retry_check, inside its 13.41 gate (code 7 not set), its state pushed: every GPR is free here, XMM/x87/MXCSR are kept
+    by an own FXSAVE area. It acts only from the state-machine read 2BA1BFA ([esp+28] = S2's return), never with code 9,
+    never with MODE 0 (OLS_OFF). Each client for its OWN car only:
+      * OLS end = a HUD-state hide of the minimap (REQ 0 -> 1, S1) of OLS_MIN_HIDE_MS..OLS_MAX_HIDE_MS before any tunnel
+        phase of this run (PHASE / FORCED never seen since the run began). Race intro, retry screen, crash cameras and
+        hides after the tunnel do not arm (SHORT / LONG / PHASE_SKIP), a second hide in the same run neither (AGAIN).
+      * decide once OLS_GRACE_MS after the end: intro_catchup teleported since the hide began -> IC_DONE (nothing else);
+        a tunnel phase began or OLS_DEADLINE_MS passed -> LATE (7 decides). Leader = the human nearest to the entry
+        b94ee9d7 within OLS_LEADER_R, his direction from intro_catchup's velocity samples (>= V_MIN) else his nose.
+        He must be within OLS_R of the NIS locator, else NOT_OLS; own car the leader -> LEAD_SELF; own car < 60 m behind
+        him along his direction OR < 60 m farther from the entry than he is -> NEAR; own car missing -> NO_LEAD.
+      * MODE OBSERVE: OBSERVED (and ALONG / ENTRY_GAP / LEAD_LOC / DEC_MS of that decision), nothing else is written.
+        MODE ON: F1A850 as 7's release (leader - dir * 8 m * rank, his rotation, his speed along dir in [0, 90 m/s]),
+        LAND_T of retry_check = now (the landing is an explained own jump), OLS_VERIFY_MS later the landing check:
+        away from the old place (> OLS_JUMP_M) -> LANDED and PASSED = 1 (7: IN at the tunnel, no second catch-up), back
+        there -> SNAPPED (PASSED untouched: 7 catches up once in the tunnel). Never a second Part 5 teleport per run.
+      * a run = RESETS of 7 unchanged and 13.41 not left (gate_miss of S2 ends it); RUNS counts the retries."""
+    d = c.d
+    c.label('ols_check')
+    c.emit('817c2428'); c.imm(INTRO_SITES[1] + 5); c.branch('0f85', 'o_ret')   # only from the state-machine read
+    c.emit('f605'); c.imm(d + fs.FLAGS); c.data.append(BITS[SUB_CODE]); c.branch('0f85', 'o_off')   # '9': off
+    c.cmpi(O_MODE, OLS_OFF); c.branch('0f84', 'o_off')
+    c.inc(O_CALLS)
+    # ---- a new run: entering 13.41, or 7 reset its state (retry / new challenge instance) ----
+    c.lda(EAX, RESETS)
+    c.cmpi(O_INGATE, 0); c.branch('0f85', 'o_in')
+    c.seti(O_INGATE, 1); c.sta(O_LRESETS, EAX); c.branch('e8', 'o_run_reset'); c.branch('e9', 'o_gated')
+    c.label('o_in')
+    c.emit('3b05'); c.imm(d + O_LRESETS); c.branch('0f84', 'o_gated')
+    c.sta(O_LRESETS, EAX); c.inc(O_RUNS); c.branch('e8', 'o_run_reset')
+    c.label('o_gated')
+    c.emit('ff15'); c.imm(GETTICK_IAT); c.emit('85c0' '7501' '40'); c.sta(O_NOW, EAX)   # now (never 0)
+    # a tunnel phase of 7 (also a masked / stale one) in this run: no OLS end afterwards
+    c.cmpi(PHASE, 0); c.branch('0f85', 'o_phase')
+    c.emit('803d'); c.imm(d + FORCED); c.emit('00'); c.branch('0f84', 'o_nophase')
+    c.label('o_phase'); c.seti(O_SEEN_PHASE, 1)
+    c.label('o_nophase')
+    # ---- landing check of the own Part 5 teleport (mode ON only: VERIFY is set by the teleport) ----
+    c.cmpi(O_VERIFY, 0); c.branch('0f84', 'o_v_end')
+    c.lda(EAX, O_NOW); c.emit('2b05'); c.imm(d + O_V_T0); c.emit('3d'); c.imm(OLS_VERIFY_MS); c.branch('0f82', 'o_v_end')
+    c.seti(O_VERIFY, 0)
+    ai.lan_and_local(c, 'o_v_lost')                                  # edi = E, esi = V
+    c.emit('3b35'); c.imm(d + O_VOWN); c.branch('0f85', 'o_v_lost')
+    _fx_enter(c)
+    c.mem('0f10', 0, ESI, 0x10A0); x.ld(1, O_TP_FROM); x.sub(0, 1); x.mov(1, 0); x.dot(0, 1)
+    x.cmp(0, O_JUMP2F); c.branch('0f82', 'o_v_snap')                # within OLS_JUMP_M of the old place (or NaN)
+    c.inc(O_LANDED); c.seti(PASSED, 1)                               # 7: this car is through (IN at the tunnel)
+    c.branch('e9', 'o_v_fx')
+    c.label('o_v_snap'); c.inc(O_SNAPPED)                            # restored: 7 stays armed for the tunnel
+    c.label('o_v_fx'); _fx_exit(c); c.branch('e9', 'o_v_end')
+    c.label('o_v_lost'); c.inc(O_V_LOST)
+    c.label('o_v_end')
+    # ---- HUD-state hide of the minimap (S1: REQ = requested of the latest 9015E0(10)) ----
+    c.emit('803d'); c.imm(d + REQ); c.emit('00'); c.branch('0f85', 'o_req1')
+    c.cmpi(O_HIDDEN, 0); c.branch('0f85', 'o_pend')
+    c.seti(O_HIDDEN, 1); c.lda(EAX, O_NOW); c.sta(O_H_T0, EAX); c.inc(O_HIDES)
+    c.ldg(EAX, INTRO_DATA + intro.TELEPORTS); c.sta(O_IC_TP0, EAX)   # intro_catchup's teleports so far
+    c.branch('e9', 'o_pend')
+    c.label('o_req1')
+    c.cmpi(O_HIDDEN, 0); c.branch('0f84', 'o_pend')
+    c.seti(O_HIDDEN, 0)
+    c.lda(EAX, O_NOW); c.emit('2b05'); c.imm(d + O_H_T0); c.sta(O_DUR, EAX)
+    c.cmpi(O_SEEN_PHASE, 0); c.branch('0f85', 'o_h_phase')
+    c.cmpi(O_DONE, 0); c.branch('0f85', 'o_h_again')
+    c.cmpi(O_PENDING, 0); c.branch('0f85', 'o_pend')
+    c.emit('3d'); c.imm(OLS_MIN_HIDE_MS); c.branch('0f82', 'o_h_short')
+    c.emit('3d'); c.imm(OLS_MAX_HIDE_MS); c.branch('0f87', 'o_h_long')
+    c.seti(O_PENDING, 1); c.lda(EAX, O_NOW); c.sta(O_P_T0, EAX); c.inc(O_ARMS); c.branch('e9', 'o_pend')
+    c.label('o_h_short'); c.inc(O_SHORT); c.branch('e9', 'o_pend')
+    c.label('o_h_long'); c.inc(O_LONG); c.branch('e9', 'o_pend')
+    c.label('o_h_again'); c.inc(O_AGAIN); c.branch('e9', 'o_pend')
+    c.label('o_h_phase'); c.inc(O_PHASE_SKIP)
+    # ---- pending OLS end: decide once ----
+    c.label('o_pend')
+    c.cmpi(O_PENDING, 0); c.branch('0f84', 'o_ret')
+    c.cmpi(O_SEEN_PHASE, 0); c.branch('0f85', 'o_late')              # the tunnel came first: 7 decides
+    c.cmpi(O_HIDDEN, 0); c.branch('0f85', 'o_ret')                   # another HUD hide: wait (deadline runs on)
+    c.lda(EAX, O_NOW); c.emit('2b05'); c.imm(d + O_P_T0)
+    c.emit('3d'); c.imm(OLS_DEADLINE_MS); c.branch('0f87', 'o_late')
+    c.emit('3d'); c.imm(OLS_GRACE_MS); c.branch('0f82', 'o_ret')
+    c.sta(O_DEC_MS, EAX)                                             # ms after the hide end (decision / wait)
+    c.ldg(EAX, INTRO_DATA + intro.TELEPORTS); c.emit('3b05'); c.imm(d + O_IC_TP0); c.branch('0f85', 'o_ic')
+    ai.lan_and_local(c, 'o_wait')                                    # edi = E, esi = V (missing this frame: wait)
+    c.cmpb(ESI, 0xA7C, 0); c.branch('0f85', 'o_wait'); c.cmpb(ESI, 0xA7D, 0); c.branch('0f85', 'o_wait')
+    c.sta(O_VOWN, ESI); c.sta(O_OWNE, EDI)
+    _fx_enter(c)
+    c.branch('e8', 'gather')                                         # 7's scratch NUM/HV/SPD/POS/FWD/VEL (read below)
+    c.seti(O_OWN, 0xFFFFFFFF); c.lda(EBP, NUM); c.xor(EBX); c.lda(EAX, O_VOWN)   # own index (own field, not OWN_IDX)
+    c.label('o_oi')
+    c.cmpr(EBX, EBP); c.branch('0f83', 'o_oi_end')
+    c.idx('3b', EAX, HV); c.branch('0f85', 'o_oi_next')
+    c.sta(O_OWN, EBX); c.branch('e9', 'o_oi_end')
+    c.label('o_oi_next'); c.emit('43'); c.branch('e9', 'o_oi')
+    c.label('o_oi_end')
+    # leader: the human nearest to the entry trigger centre within OLS_LEADER_R (own fields, not LEAD / LEADBY / DIR)
+    c.seti(O_LEAD, 0xFFFFFFFF); c.lda(EAX, O_LEADER_R2F); c.sta(O_BESTD, EAX); c.xor(EBX)
+    c.label('o_e')
+    c.cmpr(EBX, EBP); c.branch('0f83', 'o_e_end')
+    c.emit('833c9d'); c.imm(d + HV); c.emit('00'); c.branch('0f84', 'o_e_next')
+    c.mov(EDI, EBX); c.emit('c1e704')
+    x.ldi(0, EDI, POS); x.ld(1, ENTRY_POS); x.sub(0, 1); x.mov(1, 0); x.dot(0, 1)   # xmm0 = |pos - entry|^2
+    x.cmp(0, O_BESTD); c.branch('0f83', 'o_e_next'); c.branch('0f8a', 'o_e_next')  # not nearer (ties: lower index), NaN
+    x.ra('f30f11', 0, O_BESTD); c.sta(O_LEAD, EBX)
+    c.label('o_e_next'); c.emit('43'); c.branch('e9', 'o_e')
+    c.label('o_e_end')
+    c.lda(EDX, O_OWN); c.test(EDX); c.branch('0f88', 'o_d_nolead')   # own car not in the table
+    c.lda(EBX, O_LEAD); c.test(EBX); c.branch('0f88', 'o_d_notols')  # nobody near the tunnel: not One Last Shot
+    x.ra('f30f10', 0, O_BESTD); x.rr('f30f51', 0, 0); x.ra('f30f11', 0, O_ENTRYD)   # his distance to the entry (m)
+    c.mov(EDI, EBX); c.emit('c1e704')                                # edi = L * 16
+    x.ldi(4, EDI, FWD)                                               # not sampled / standing: his nose
+    c.emit('f30f101c9d'); c.imm(d + SPD); x.cmp(3, VMIN); c.branch('0f82', 'o_dir')
+    x.ldi(4, EDI, VEL); x.mov(5, 3); x.bcast(5); x.rr('0f5e', 4, 5)  # unit travel direction
+    c.label('o_dir'); x.st(O_DIR, 4); c.seti(O_DIR + 12, 0)
+    # the leader stands at the end of One Last Shot (portal), near its NIS locator
+    x.ldi(0, EDI, POS); x.ld(1, O_LOC); x.sub(0, 1); x.mov(1, 0); x.dot(0, 1); x.ra('f30f11', 0, O_LEAD_LOC2)
+    x.cmp(0, O_LOC_R2F); c.branch('0f8a', 'o_d_notols'); c.branch('0f83', 'o_d_notols')
+    c.cmpr(EDX, EBX); c.branch('0f84', 'o_d_self')                   # the own car leads: never moved
+    c.emit('c1e204')                                                 # edx = own * 16
+    # behind him along his travel direction by at least OLS_BEHIND_M (target <= 8 m * rank behind him stays ahead)
+    x.ldi(0, EDI, POS); x.ldi(1, EDX, POS); x.sub(0, 1); x.ld(1, O_DIR); x.dot(0, 1)
+    x.ra('f30f11', 0, O_ALONG); x.cmp(0, O_BEHINDF); c.branch('0f82', 'o_d_near')
+    # and at least OLS_BEHIND_M farther from the tunnel entry than he is (route progress)
+    x.ldi(0, EDX, POS); x.ld(1, ENTRY_POS); x.sub(0, 1); x.mov(1, 0); x.dot(0, 1); x.rr('f30f51', 0, 0)
+    x.ra('f30f5c', 0, O_ENTRYD); x.ra('f30f11', 0, O_ENTRY_GAP); x.cmp(0, O_BEHINDF); c.branch('0f82', 'o_d_near')
+    c.cmpi(O_MODE, OLS_OBSERVE); c.branch('0f84', 'o_d_observe')     # count only: no teleport, nothing of 7 written
+    # ---- teleport (7's release: target, rotation, speed) ----
+    x.ldi(1, EDX, POS); x.st(O_TP_FROM, 1)
+    x.ld(4, O_DIR)
+    x.ldi(0, EDI, VEL); x.mov(1, 4); x.dot(0, 1); x.ra('f30f5f', 0, ZEROF)   # his speed along dir, >= 0
+    x.cmp(0, VMAX); c.branch('0f86', 'o_speed')
+    c.lda(EAX, O_OWN); c.emit('f30f100485'); c.imm(d + SPD); x.ra('f30f5d', 0, VMAX)   # own, <= V_MAX
+    c.inc(O_CLAMPS)
+    c.label('o_speed')
+    x.ra('f30f11', 0, O_SPEED); x.bcast(0); x.mul(0, 4); x.st(VELOUT, 0); c.seti(VELOUT + 12, 0)
+    c.movi(EAX, 1); c.xor(ECX)                                       # rank: 1 + lower humans, the leader not counted
+    c.label('o_rank')
+    c.emit('3b0d'); c.imm(d + O_OWN); c.branch('0f83', 'o_ranked')
+    c.cmpr(ECX, EBX); c.branch('0f84', 'o_rank_next')
+    c.emit('833c8d'); c.imm(d + HV); c.emit('00'); c.branch('0f84', 'o_rank_next')
+    c.emit('40')
+    c.label('o_rank_next'); c.emit('41'); c.branch('e9', 'o_rank')
+    c.label('o_ranked'); c.sta(O_RANK, EAX)
+    c.idx('8b', ESI, HV)                                             # esi = leader V
+    for off in (0, 0x10, 0x20): c.mem('0f10', 0, ESI, 0x1070 + off); x.st(MATRIX + off, 0)
+    x.ldi(0, EDI, FWD); x.mov(1, 4); x.dot(0, 1); x.cmp(0, ZEROF); c.branch('0f83', 'o_face')
+    for off in (0, 0x20): x.ld(0, MATRIX + off); x.ra('0f57', 0, SIGN); x.st(MATRIX + off, 0)
+    c.label('o_face')
+    x.rr('f30f2a', 0, EAX); x.ra('f30f59', 0, GAPF); x.bcast(0); x.mul(0, 4)
+    x.ldi(1, EDI, POS); x.sub(1, 0); x.st(MATRIX + 0x30, 1)
+    c.emit('8b05'); c.imm(d + ONEF); c.emit('a3'); c.imm(d + MATRIX + 0x3C)
+    c.emit('6a00' '6a01'); c.emit('68'); c.imm(d + ZEROV); c.emit('68'); c.imm(d + VELOUT)
+    c.emit('68'); c.imm(d + MATRIX)
+    c.lda(ECX, O_OWNE); c.branch('e8', intro.TELEPORT)               # F1A850(E, matrix, lin, ang 0, timed ghost 1, 0)
+    c.inc(O_TELEPORTS)
+    c.seti(O_VERIFY, 1); c.lda(EAX, O_NOW); c.sta(O_V_T0, EAX)
+    c.sta(LAND_T, EAX)                                               # retry_check: its landing is an explained own jump
+    c.branch('e9', 'o_decided')
+    c.label('o_d_nolead'); c.inc(O_NO_LEAD); c.branch('e9', 'o_decided')
+    c.label('o_d_notols'); c.inc(O_NOT_OLS); c.branch('e9', 'o_decided')
+    c.label('o_d_self'); c.inc(O_LEAD_SELF); c.branch('e9', 'o_decided')
+    c.label('o_d_near'); c.inc(O_NEAR); c.branch('e9', 'o_decided')
+    c.label('o_d_observe'); c.inc(O_OBSERVED)
+    c.label('o_decided'); c.seti(O_DONE, 1); c.seti(O_PENDING, 0)
+    _fx_exit(c); c.emit('c3')
+    c.label('o_ic'); c.inc(O_IC_DONE); c.seti(O_DONE, 1); c.seti(O_PENDING, 0); c.emit('c3')
+    c.label('o_late'); c.inc(O_LATE); c.seti(O_DONE, 1); c.seti(O_PENDING, 0); c.emit('c3')
+    c.label('o_wait'); c.inc(O_WAITS); c.emit('c3')
+    c.label('o_off'); c.inc(O_OFF)
+    c.label('o_ret'); c.emit('c3')
+    c.label('o_run_reset')                                           # keeps every register (also from gate_miss)
+    for off in (O_HIDDEN, O_PENDING, O_DONE, O_SEEN_PHASE, O_VERIFY): c.seti(off, 0)
+    c.emit('c3')
 
 
 def block(code, data):
@@ -686,7 +972,9 @@ def block(code, data):
     if len(a) > S2_OFFSET - S1_OFFSET or len(b) > INIT_OFFSET - S2_OFFSET: raise ValueError('stub overlap')
     out = a + b'\xcc' * (S2_OFFSET - len(a)) + b
     out += b'\xcc' * (INIT_OFFSET - len(out))
-    return out + fs.init_code(code + INIT_OFFSET, data, bits=BITS, ready_last=True)
+    out += fs.init_code(code + INIT_OFFSET, data, bits=BITS, ready_last=True)
+    if len(out) > CODE_SPAN: raise ValueError('.t41cu exceeds its 0x2000 span (.t41cud would move)')
+    return out
 
 
 def intro_sites(read):
@@ -730,11 +1018,13 @@ def check(read):
     raise ValueError('candidate 7 sites in a mixed state')
 
 
-def patch_client(raw):
-    """Return (patched image, info). Input: the 0.7.14 client (with or without M) or the Experiment client."""
+def patch_client(raw, ols_mode=None):
+    """Return (patched image, info). Input: the 0.7.14 client (with or without M) or the Experiment client.
+    ols_mode: Part 5 MODE in .t41cud (None = OLS_MODE); the code is the same for every mode."""
     pe = PE32(bytes(raw))
     if check(pe.read) != 'native': raise ValueError('candidate 7 already applied')
-    out, code, data = append_sections(bytes(raw), block, data_init(), CODE_SECTION, DATA_SECTION)
+    mode = OLS_MODE if ols_mode is None else ols_mode
+    out, code, data = append_sections(bytes(raw), block, data_init(mode), CODE_SECTION, DATA_SECTION)
     out = bytearray(out)
     p = PE32(bytes(out))
     def put(at, value):
@@ -744,15 +1034,38 @@ def patch_client(raw):
     info = dict(code=hex(code), data=hex(data), s1=hex(code + S1_OFFSET), s2=hex(code + S2_OFFSET),
                 init=hex(code + INIT_OFFSET), site=hex(SITE), intro_sites=[hex(s) for s in INTRO_SITES],
                 m=m_state(pe.read), off_code=CODE_OFF, sub_code=SUB_CODE, catch_ms=CATCH_MS,
-                retry=dict(data=hex(data + RETRY_BASE), jump_m=JUMP_M, win_ms=JUMP_WIN_MS))
+                retry=dict(data=hex(data + RETRY_BASE), jump_m=JUMP_M, win_ms=JUMP_WIN_MS),
+                ols=dict(data=hex(data + OLS_BASE), mode=mode, mode_name={OLS_OFF: 'off', OLS_ON: 'on',
+                         OLS_OBSERVE: 'observe'}.get(mode, '?'), ols_r=OLS_R, hide_ms=(OLS_MIN_HIDE_MS, OLS_MAX_HIDE_MS),
+                         grace_ms=OLS_GRACE_MS, deadline_ms=OLS_DEADLINE_MS))
     return bytes(out), info
 
 
 def decode(raw):
-    """Counters of .t41cud. A shorter raw (a v2 .t41cud of 0x400 bytes, before 29.11.) yields only the fields inside it."""
+    """Counters of .t41cud. A shorter raw (a v2 .t41cud of 0x400 bytes, before 29.11.) yields only the fields inside it.
+    03.12.: the same keys for a 0x600 (4a1c4a6f) and a 0x700 raw; Part 5 is decode_ols."""
     d = {name: struct.unpack_from('<I', raw, off)[0] for name, off in COUNTERS if off + 4 <= len(raw)}
     d.update(forced=raw[FORCED], req=raw[REQ], flags=struct.unpack_from('<I', raw, fs.FLAGS)[0],
              entry_d=struct.unpack_from('<f', raw, ENTRYD)[0])
-    if len(raw) >= DATA_SIZE:
+    if len(raw) >= OLS_BASE:
         d.update(ownslot=struct.unpack_from('<i', raw, OWNSLOT)[0], own_d=struct.unpack_from('<f', raw, OWN_D2)[0] ** 0.5)
+    return d
+
+
+def ols_layout_ok(raw):
+    """True if raw (.t41cud, >= DATA_SIZE bytes) carries Part 5 (03.12.): its constants at +6E0..+6FF. A 4a1c4a6f client
+    (.t41cud 0x600, the rest of the page zero) or a shorter read gives False."""
+    init = data_init()
+    return len(raw) >= DATA_SIZE and raw[O_LOC:DATA_SIZE] == init[O_LOC:DATA_SIZE]
+
+
+def decode_ols(raw):
+    """Part 5 fields of .t41cud (+600..+6FF): OLS_COUNTERS, lead / own_idx (-1 none) and the floats of the last decision:
+    along (m behind the leader along his direction), entry_gap (m farther from the entry), lead_loc (leader - NIS locator,
+    m), entry_d (leader - entry, m), speed (teleport speed, m/s); mode_name. Check ols_layout_ok first."""
+    d = {name: struct.unpack_from('<I', raw, off)[0] for name, off in OLS_COUNTERS}
+    f = lambda off: struct.unpack_from('<f', raw, off)[0]
+    d.update(lead=struct.unpack_from('<i', raw, O_LEAD)[0], own_idx=struct.unpack_from('<i', raw, O_OWN)[0],
+             along=f(O_ALONG), entry_gap=f(O_ENTRY_GAP), lead_loc=max(f(O_LEAD_LOC2), 0.0) ** 0.5, entry_d=f(O_ENTRYD),
+             speed=f(O_SPEED), mode_name={OLS_OFF: 'off', OLS_ON: 'on', OLS_OBSERVE: 'observe'}.get(d['mode'], '?'))
     return d

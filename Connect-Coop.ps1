@@ -526,6 +526,340 @@ $repairButton.Add_Click({
   Show-CoopRepairResultDialog -Result $result -Owner $form
  }catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText RepairFiles))}finally{$form.UseWaitCursor=$false}
 })
+# 03.12.2026 (L1, ROADMAP-LAUNCHER-GARAGE-2026-12-03.md): Optik als eigener Schritt am Ende. Die Zeilen oben bleiben unveraendert,
+# weil die Bau-Skripte (Partner-Taste, KI-Namen, Test-Fixes) dort Textanker haben; ihre Zusatzknoepfe werden hier mit einsortiert.
+# L2 (03.12.2026): Kopfleiste (Name, Version, Spielordner-Chip), Seitenleiste mit Seiten (Spielen, Garage, Einstellungen,
+# Fixes (Test) nur mit Fix-Schaltern, Hilfe und Reparatur) und Statusleiste mit dem Startknopf an fester Stelle. Die Steuerelemente
+# behalten ihre Variablen und werden nur in neue Container umgehaengt. Das Hintergrundbild ist das Kopfbild der Seite Spielen.
+# Nur Darstellung: dunkle Titelleiste und Auswahlfelder, Esc schliesst, Tooltips. Die Lobby (L3) fehlt hier bewusst.
+. (Join-Path $PSScriptRoot 'Coop-UiTheme.ps1')
+function Get-LauncherOptionalControl([string]$Name){$value=Get-Variable -Name $Name -Scope Script -ValueOnly -ErrorAction SilentlyContinue;if($value -is [Windows.Forms.Control]){return $value};return $null}
+$script:LauncherTheme=@{Dark=(Set-CoopDarkTitleBar $form);ToolTip=[Windows.Forms.ToolTip]::new();Headers=[ordered]@{};Pages=[ordered]@{};Active='play';BannerImage=$null;IconFont=$null
+    Size=@{Width=900;Side=160;Header=44;Status=60;MinHeight=560};HintHostTop=366}
+$UiTone=@{Header=[Drawing.Color]::FromArgb(11,11,14);Side=[Drawing.Color]::FromArgb(15,15,19);Page=[Drawing.Color]::FromArgb(21,21,26)
+          Line=[Drawing.Color]::FromArgb(40,40,46);Hover=[Drawing.Color]::FromArgb(30,30,36)}
+$installedFonts=[Drawing.Text.InstalledFontCollection]::new()
+try{if(@($installedFonts.Families|Where-Object Name -eq 'Segoe MDL2 Assets').Count){$script:LauncherTheme.IconFont=New-Object Drawing.Font('Segoe MDL2 Assets',12)}}finally{$installedFonts.Dispose()}
+foreach($box in @($languageBox,$hudBox,$difficultyBox,(Get-LauncherOptionalControl 'partnerKeyBox'))){if($box){Enable-CoopDarkComboBox $box}}
+function New-LauncherPanel([Windows.Forms.Control]$Parent,[string]$Name,$Back){
+    $p=[Windows.Forms.Panel]::new();$p.Name=$Name;$p.BackColor=$Back;$Parent.Controls.Add($p)
+    try{[Windows.Forms.Control].GetProperty('DoubleBuffered',[Reflection.BindingFlags]'NonPublic,Instance').SetValue($p,$true)}catch{}
+    return $p
+}
+function New-LauncherText([Windows.Forms.Control]$Parent,[string]$Name,[string]$Key,$Color=$C.Muted,[float]$Size=9){
+    $l=[Windows.Forms.Label]::new();$l.Name=$Name;$l.ForeColor=$Color;$l.BackColor=[Drawing.Color]::Transparent;$l.Font=New-Object Drawing.Font('Segoe UI',$Size)
+    if($Key){$l.Tag=@{CoopUiText=$Key};$l.Text=Get-CoopUiText $Key}else{$l.Tag=@{}}
+    $Parent.Controls.Add($l);return $l
+}
+# Container: Kopfleiste, Seitenleiste, Seiten (die bisherige Karte ist die Seite Spielen), Statusleiste.
+$headerBar=New-LauncherPanel $form 'headerBar' $UiTone.Header
+$sideBar=New-LauncherPanel $form 'sideBar' $UiTone.Side
+$statusBar=New-LauncherPanel $form 'statusBar' $UiTone.Header
+$card.Name='playPage';$card.BackColor=$UiTone.Page
+function New-LauncherPages{
+    $glyphs=@{play=0xE768;garage=0xE804;settings=0xE713;fixes=0xEBE8;help=0xE90F}
+    $texts=@{play='NavPlay';garage='NavGarage';settings='NavSettings';fixes='NavFixes';help='NavHelp'}
+    foreach($key in 'play','garage','settings','fixes','help'){
+        $panel=if($key -eq 'play'){$card}else{New-LauncherPanel $form ($key+'Page') $UiTone.Page}
+        $nav=[Windows.Forms.Button]::new();$nav.Name='nav_'+$key;$nav.FlatStyle='Flat';$nav.FlatAppearance.BorderSize=0;$nav.BackColor=$UiTone.Side;$nav.ForeColor=$C.Text
+        $nav.Font=New-Object Drawing.Font('Segoe UI',10);$nav.Tag=@{CoopUiText=$texts[$key];Page=$key;Glyph=$glyphs[$key];Active=$false;Hover=$false};$nav.Text=Get-CoopUiText $texts[$key]
+        $nav.Add_Paint({param($s,$e)Invoke-LauncherNavPaint $s $e})
+        $nav.Add_Click({param($s,$e)Show-LauncherPage $s.Tag.Page -Focus})
+        $nav.Add_MouseEnter({param($s,$e)$s.Tag.Hover=$true;$s.Invalidate()});$nav.Add_MouseLeave({param($s,$e)$s.Tag.Hover=$false;$s.Invalidate()})
+        $sideBar.Controls.Add($nav)
+        $title=$null
+        if($key -ne 'play'){$title=New-LauncherText $panel ('title_'+$key) $texts[$key] $C.Text 14;$title.Font=New-Object Drawing.Font('Segoe UI',14,[Drawing.FontStyle]::Bold)}
+        $script:LauncherTheme.Pages[$key]=@{Key=$key;Panel=$panel;Nav=$nav;Title=$title;Available=$true}
+    }
+}
+New-LauncherPages
+$pages=$script:LauncherTheme.Pages
+$settingsPage=$pages.settings.Panel;$garagePage=$pages.garage.Panel;$fixesPage=$pages.fixes.Panel;$helpPage=$pages.help.Panel
+$sideBar.TabIndex=0;$card.TabIndex=1;foreach($page in $pages.Values){$page.Panel.TabIndex=1};$statusBar.TabIndex=2;$headerBar.TabIndex=3
+foreach($pair in @(@($settingsPage,'GroupGeneral'),@($settingsPage,'GroupGame'),@($helpPage,'GroupMaintenance'),@($helpPage,'GroupUpdates'))){$script:LauncherTheme.Headers[$pair[1]]=New-CoopGroupHeader $pair[0] $pair[1]}
+foreach($bar in @($headerBar,$statusBar,$sideBar)){
+    $bar.Add_Paint({param($s,$e)$pen=[Drawing.Pen]::new($UiTone.Line);try{if($s.Name -eq 'headerBar'){$e.Graphics.DrawLine($pen,0,$s.Height-1,$s.Width,$s.Height-1)}elseif($s.Name -eq 'statusBar'){$e.Graphics.DrawLine($pen,0,0,$s.Width,0)}else{$e.Graphics.DrawLine($pen,$s.Width-1,0,$s.Width-1,$s.Height)}}finally{$pen.Dispose()}})
+}
+# Kopfleiste: Name und Version links, Spielordner-Chip rechts (ok gruen, fehlt rot, nicht gewaehlt gelb).
+$headerTitle=New-LauncherText $headerBar 'headerTitle' '' $C.Text 10;$headerTitle.Font=New-Object Drawing.Font('Segoe UI',10,[Drawing.FontStyle]::Bold);$headerTitle.TextAlign='MiddleLeft'
+$chipBar=[Windows.Forms.FlowLayoutPanel]::new();$chipBar.Name='chipBar';$chipBar.BackColor=[Drawing.Color]::Transparent;$chipBar.WrapContents=$false;$chipBar.FlowDirection='RightToLeft';$headerBar.Controls.Add($chipBar)
+$script:LauncherTheme.GameChip=New-CoopChip $chipBar
+function Update-LauncherGameChip{
+    $dir=$directory.Text.Trim().Trim('"');$chip=$script:LauncherTheme.GameChip
+    if(!$dir){Set-CoopChip $chip (Get-CoopUiText ChipGameUnset) 'warn';return}
+    $found=$false;try{$found=Test-Path -LiteralPath (Join-Path $dir 'Need For Speed The Run.exe') -PathType Leaf}catch{}
+    if($found){Set-CoopChip $chip (Get-CoopUiText ChipGameOk) 'ok'}else{Set-CoopChip $chip (Get-CoopUiText ChipGameMissing) 'bad'}
+}
+$directory.Add_TextChanged({Update-LauncherGameChip})
+# Statusleiste: kurzer Stand links (nur vorhandene Angaben), Startknopf rechts an fester Stelle.
+$statusText=New-LauncherText $statusBar 'statusText' '' $C.Muted 9;$statusText.TextAlign='MiddleLeft'
+$statusBar.Controls.Add($start);$start.FlatAppearance.BorderColor=$C.Accent
+$form.AcceptButton=$start   # Umhaengen loescht AcceptButton in WinForms; Enter startet weiter
+# Seite Spielen: Kopfbild (Hintergrundbild oder Verlauf) mit Ueberschrift, Modus, Name, IP, Host-Einstellungen, Hinweis.
+$banner=New-LauncherPanel $card 'banner' $UiTone.Page
+$banner.Add_Paint({param($s,$e)Invoke-LauncherBannerPaint $s $e})
+$storyLabel=$script:Labels.Story;$titleLabel=@($card.Controls|Where-Object{$_ -is [Windows.Forms.Label] -and $_.Text -eq 'Need for Speed: The Run'})|Select-Object -First 1
+foreach($label in @($storyLabel,$titleLabel)){if($label){$banner.Controls.Add($label)}}
+$copyIp=New-FlatButton '' 0 0 84 28;$copyIp.Tag=@{CoopUiText='CopyIp'};$copyIp.Text=Get-CoopUiText CopyIp
+$copyIp.Add_Click({$value=$ip.Text.Trim();if($value){try{[Windows.Forms.Clipboard]::SetText($value)}catch{try{Set-Clipboard -Value $value}catch{}}}})
+$ip.Add_TextChanged({$copyIp.Enabled=$findHost.Enabled -and [bool]$ip.Text.Trim()})
+function Invoke-LauncherBannerPaint($Panel,$Event){
+    $g=$Event.Graphics;$r=$Panel.ClientRectangle;if($r.Width -lt 2 -or $r.Height -lt 2){return}
+    if($script:LauncherTheme.BannerImage){$g.DrawImageUnscaled($script:LauncherTheme.BannerImage,0,0)}
+    else{$fill=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb(48,36,26),[Drawing.Color]::FromArgb(16,16,20),35);try{$g.FillRectangle($fill,$r)}finally{$fill.Dispose()}}
+    $stripe=[Drawing.SolidBrush]::new($C.Accent);try{$g.FillRectangle($stripe,24,$r.Height-3,64,3)}finally{$stripe.Dispose()}
+}
+function Update-LauncherBannerImage{
+    # Das Bild (Set-Background, "Bild…") wird einmal auf die Groesse des Kopfbilds zugeschnitten und abgedunkelt.
+    $old=$script:LauncherTheme.BannerImage;$script:LauncherTheme.BannerImage=$null;if($old){$old.Dispose()}
+    $source=$form.BackgroundImage;$w=$banner.Width;$h=$banner.Height
+    if($source -and $w -gt 1 -and $h -gt 1 -and $source.Width -gt 0 -and $source.Height -gt 0){
+        $bitmap=[Drawing.Bitmap]::new($w,$h);$g=[Drawing.Graphics]::FromImage($bitmap)
+        try{
+            $g.InterpolationMode=[Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $scale=[Math]::Max($w/$source.Width,$h/$source.Height);$sw=$w/$scale;$sh=$h/$scale
+            $g.DrawImage($source,[Drawing.RectangleF]::new(0,0,$w,$h),[Drawing.RectangleF]::new(($source.Width-$sw)/2,($source.Height-$sh)*0.4,$sw,$sh),[Drawing.GraphicsUnit]::Pixel)
+            $shade=New-Object Drawing.Drawing2D.LinearGradientBrush([Drawing.Rectangle]::new(0,0,$w,$h),[Drawing.Color]::FromArgb(225,14,14,18),[Drawing.Color]::FromArgb(60,14,14,18),0)
+            try{$g.FillRectangle($shade,0,0,$w,$h)}finally{$shade.Dispose()}
+        }finally{$g.Dispose()}
+        $script:LauncherTheme.BannerImage=$bitmap
+    }
+    $banner.Invalidate($true)
+}
+$form.Add_BackgroundImageChanged({Update-LauncherBannerImage})
+$form.Add_FormClosed({if($script:LauncherTheme.BannerImage){$script:LauncherTheme.BannerImage.Dispose();$script:LauncherTheme.BannerImage=$null}})
+# Seite Einstellungen: Sprache, Spielordner, Kopfbild, Updates; im Spiel: Partner, Tacho, Grafik, Musik-Mix.
+$languageLabel=$script:Labels.Language;$directoryLabel=$script:Labels.GameDirectory
+$backgroundLabel=New-LauncherText $settingsPage 'backgroundLabel' 'BackgroundLabel' $C.Muted 9.5
+foreach($control in @($languageLabel,$languageBox,$directoryLabel,$directory,$browse,$bgButton,$autoUpdates,$hudLabel,$hudBox,$hudPreview,$graphicsButton,$musicMix,
+                      (Get-LauncherOptionalControl 'partnerWindowButton'),(Get-LauncherOptionalControl 'partnerKeyLabel'),(Get-LauncherOptionalControl 'partnerKeyBox'))){if($control){$settingsPage.Controls.Add($control)}}
+# Seite Hilfe und Reparatur: Wartung mit kurzer Erklaerung je Knopf, Updates (Knopf und Stand).
+foreach($control in @($sessionButton,$repairButton,(Get-LauncherOptionalControl 'CoopFixExportButton'),$diagnosticsBox,$updateButton,$updateStatus)){if($control){$helpPage.Controls.Add($control)}}
+$form.Controls.Remove($updatePanel)
+$sessionInfo=New-LauncherText $helpPage 'sessionInfo' 'TipSession';$repairInfo=New-LauncherText $helpPage 'repairInfo' 'TipRepair';$diagnosticsInfo=New-LauncherText $helpPage 'diagnosticsInfo' 'TipDiagnostics'
+$exportInfo=if(Get-LauncherOptionalControl 'CoopFixExportButton'){New-LauncherText $helpPage 'exportInfo' 'TipExport'}else{$null}
+foreach($label in @($sessionInfo,$repairInfo,$diagnosticsInfo,$exportInfo,$updateStatus)){if($label){$label.TextAlign='MiddleLeft'}}
+$updateStatus.Font=New-Object Drawing.Font('Segoe UI',9);$updateStatus.ForeColor=$C.Muted;$updateStatus.Text=''
+$updateButton.FlatAppearance.BorderColor=$C.Edge
+foreach($button in @($sessionButton,$repairButton,$graphicsButton,$bgButton,$browse,$findHost,$copyIp)){$button.FlatAppearance.BorderColor=$C.Edge}
+# Seite Fixes (Test): nur wenn das Paket Fix-Schalter freigibt. Der Dialog selbst bleibt ein eigenes Fenster.
+$fixHint=New-LauncherText $fixesPage 'fixHint' '' $C.Muted 9.5
+$fixExplain=New-LauncherText $fixesPage 'fixExplain' 'FixesExplain' $C.Muted 9   # 03.12. nachts: Nutzer fragte, wie die Seite zu lesen ist
+foreach($control in @((Get-LauncherOptionalControl 'CoopFixButton'),(Get-LauncherOptionalControl 'CoopFixStatus'))){if($control){$fixesPage.Controls.Add($control)}}
+$pages.fixes.Available=[bool]($script:CoopFixSwitchesEnabled -and (Get-LauncherOptionalControl 'CoopFixButton'))
+# Seite Garage: Erklaerung und Knopf. Er startet das Garage-Fenster wie Garage-Fenster.cmd am Ende (pwsh -File, eigenes Fenster);
+# die Richtlinie des Launcher-Starts wird geerbt. Nur aktiv, wenn beide Dateien neben dem Launcher liegen.
+$garageHint=New-LauncherText $garagePage 'garageHint' '' $C.Text 10
+$garageInfo=New-LauncherText $garagePage 'garageInfo' 'GaragePageHint' $C.Muted 9.5
+$garageButton=[Windows.Forms.Button]::new();$garageButton.Name='garageButton';$garageButton.FlatStyle='Flat';$garageButton.FlatAppearance.BorderColor=$C.Accent;$garageButton.BackColor=$C.Field;$garageButton.ForeColor=$C.Text
+$garageButton.Tag=@{CoopUiText='GarageOpen'};$garageButton.Text=Get-CoopUiText GarageOpen;$garagePage.Controls.Add($garageButton)
+$garageMissing=New-LauncherText $garagePage 'garageMissing' 'GarageMissing' $C.Accent 9.5
+$garageReady=(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Garage-Fenster.cmd') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Garage-Fenster.ps1') -PathType Leaf)
+$garageButton.Enabled=$garageReady;$garageMissing.Visible=!$garageReady;$garageMissing.Tag.Skip=$garageReady
+$garageButton.Add_Click({
+    try{
+        $garageScript=Join-Path $PSScriptRoot 'Garage-Fenster.ps1'
+        if(!(Test-Path -LiteralPath $garageScript -PathType Leaf)){throw (Get-CoopUiText GarageMissing)}
+        $garageStart=[Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'));$garageStart.UseShellExecute=$false;$garageStart.CreateNoWindow=$true;$garageStart.WorkingDirectory=$PSScriptRoot
+        foreach($arg in @('-NoProfile','-STA','-File',$garageScript,'-Language',$script:CoopLanguage)){$garageStart.ArgumentList.Add($arg)}
+        [void][Diagnostics.Process]::Start($garageStart)
+    }catch{[void][Windows.Forms.MessageBox]::Show((Get-CoopText GarageFailed -Values @($_.Exception.Message)),(Get-CoopText Title))}
+})
+$sessionButton.Name='sessionButton';$repairButton.Name='repairButton';$diagnosticsBox.Name='diagnosticsBox';$hudLabel.Name='hudLabel';$hudBox.Name='hudBox'
+$hudPreview.Name='hudPreview';$graphicsButton.Name='graphicsButton';$musicMix.Name='musicMix';$updatePanel.Name='updatePanel'
+foreach($pair in @(@($btnHost,'btnHost'),@($btnJoin,'btnJoin'),@($btnSolo,'btnSolo'),@($nickname,'nickname'),@($ip,'ip'),@($findHost,'findHost'),@($copyIp,'copyIp'),@($lblIp,'lblIp'),
+                   @($script:Labels.Nickname,'nicknameLabel'),@($lblOptions,'lblOptions'),@($lblMax,'lblMax'),@($maxPlayers,'maxPlayers'),@($showServer,'showServer'),@($difficulty,'difficulty'),
+                   @($difficultyBox,'difficultyBox'),@($hint,'hint'),@($storyLabel,'storyLabel'),@($titleLabel,'titleLabel'),@($languageLabel,'languageLabel'),@($languageBox,'languageBox'),
+                   @($directoryLabel,'directoryLabel'),@($directory,'directory'),@($browse,'browse'),@($bgButton,'bgButton'),@($autoUpdates,'autoUpdates'),@($updateButton,'updateButton'),
+                   @($updateStatus,'updateStatus'),@($start,'start'),(@((Get-LauncherOptionalControl 'memeNames'),'memeNames')),@((Get-LauncherOptionalControl 'CoopFixButton'),'fixButton'),
+                   @((Get-LauncherOptionalControl 'CoopFixStatus'),'fixStatus'),@((Get-LauncherOptionalControl 'CoopFixExportButton'),'exportButton'),
+                   @((Get-LauncherOptionalControl 'partnerWindowButton'),'partnerWindowButton'),@((Get-LauncherOptionalControl 'partnerKeyLabel'),'partnerKeyLabel'),
+                   @((Get-LauncherOptionalControl 'partnerKeyBox'),'partnerKeyBox'))){if($pair[0]){$pair[0].Name=$pair[1]}}
+foreach($pair in $script:LauncherTheme.Headers.GetEnumerator()){$pair.Value.Name=$pair.Key}
+$script:LauncherHostOnly=@(@($lblOptions,$lblMax,$maxPlayers,$showServer,$difficulty,$difficultyBox,(Get-LauncherOptionalControl 'memeNames'))|Where-Object{$_})
+# Modus: Segmentknoepfe mit passendem Rand, Kopieren nur mit Host-IP, Hinweis direkt unter den sichtbaren Feldern.
+$script:LauncherUpdateRoleBase=${function:Update-Role}
+function Update-Role{
+    & $script:LauncherUpdateRoleBase
+    foreach($pair in @(@($btnHost,'Host'),@($btnJoin,'Guest'),@($btnSolo,'Solo'))){$pair[0].FlatAppearance.BorderColor=if($script:Mode -eq $pair[1]){$C.Accent}else{$C.Edge}}
+    $copyIp.Enabled=$findHost.Enabled -and [bool]$ip.Text.Trim()
+    $hint.Top=if($script:IsHost){$script:LauncherTheme.HintHostTop}else{$lblOptions.Top}
+}
+function Invoke-LauncherNavPaint($Button,$Event){
+    # Seitenleiste: aktiver Punkt dunkelorange mit orangem Text und Akzentbalken, Symbol aus Segoe MDL2 Assets (sonst nur Text).
+    $t=$Button.Tag;$g=$Event.Graphics;$w=$Button.Width;$h=$Button.Height
+    $back=if($t.Active){$script:CoopUiColors.Select}elseif($t.Hover){$UiTone.Hover}else{$UiTone.Side}
+    $fore=if($t.Active){$C.Accent}elseif($t.Hover){$C.Text}else{$C.Muted}
+    $brush=[Drawing.SolidBrush]::new($back);try{$g.FillRectangle($brush,0,0,$w,$h)}finally{$brush.Dispose()}
+    if($t.Active){$bar=[Drawing.SolidBrush]::new($C.Accent);try{$g.FillRectangle($bar,0,8,3,$h-16)}finally{$bar.Dispose()}}
+    $left=16
+    if($script:LauncherTheme.IconFont){
+        [Windows.Forms.TextRenderer]::DrawText($g,[string][char]$t.Glyph,$script:LauncherTheme.IconFont,[Drawing.Rectangle]::new(14,0,22,$h),$fore,[Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,SingleLine,NoPadding');$left=46
+    }
+    [Windows.Forms.TextRenderer]::DrawText($g,$Button.Text,$Button.Font,[Drawing.Rectangle]::new($left,0,$w-$left-8,$h),$fore,[Windows.Forms.TextFormatFlags]'Left,VerticalCenter,WordBreak,NoPrefix')
+    if($Button.Focused -and !$t.Active){[Windows.Forms.ControlPaint]::DrawFocusRectangle($g,[Drawing.Rectangle]::new(2,2,$w-4,$h-4),$fore,$back)}
+}
+function Show-LauncherPage([string]$Key,[switch]$Focus){
+    $pages=$script:LauncherTheme.Pages
+    if(!$pages.Contains($Key) -or !$pages[$Key].Available){$Key='play'}
+    $script:LauncherTheme.Active=$Key
+    foreach($page in $pages.Values){$on=($page.Key -eq $Key);$page.Panel.Visible=$on;$page.Nav.Tag.Active=$on;$page.Nav.Invalidate()}
+    # Fokus weg vom Navigationsknopf, damit Enter weiter startet (Knopf mit Fokus wuerde sonst selbst ausgeloest).
+    if($Focus){$target=if($Key -eq 'settings'){$languageBox}elseif($Key -eq 'play' -and $nickname.Enabled){$nickname}else{$start};[void]$target.Focus()}
+}
+function Invoke-LauncherStack([object[]]$Groups,[int]$Left,[int]$Width,[int]$Top){
+    # Gruppen von oben nach unten (Invoke-CoopColumnLayout stapelt unten buendig; daher erst messen). Rueckgabe: unterer Rand.
+    $layout=@{Left=$Left;Width=$Width;Gap=8;GroupGap=20;HeaderHeight=18;HeaderGap=8}
+    $need=Invoke-CoopColumnLayout -Groups $Groups -Measure @layout
+    [void](Invoke-CoopColumnLayout -Groups $Groups -Bottom ($Top+$need) @layout)
+    return $Top+$need
+}
+function Update-LauncherLayout{
+    $L=$script:LauncherTheme.Size;$pageWidth=$L.Width-$L.Side;$inner=$pageWidth-48;$h=$script:LauncherTheme.Headers;$pages=$script:LauncherTheme.Pages
+    foreach($page in $pages.Values){if($page.Title){$page.Title.SetBounds(24,18,$inner,32)}}
+    # Spielen (feste Raster: links 24..328, rechts 352..716)
+    $banner.SetBounds(0,0,$pageWidth,124)
+    if($storyLabel){$storyLabel.SetBounds(24,32,$inner,20)};if($titleLabel){$titleLabel.SetBounds(24,54,$inner,36)}
+    $x=24;foreach($button in @($btnHost,$btnJoin,$btnSolo)){$button.SetBounds($x,142,124,36);$x+=124}
+    $script:Labels.Nickname.SetBounds(24,196,304,22);$lblIp.SetBounds(352,196,364,22)
+    $nickname.SetBounds(24,220,304,26);$ip.SetBounds(352,220,168,26);$findHost.SetBounds(526,219,100,28);$copyIp.SetBounds(632,219,84,28)
+    $lblOptions.SetBounds(24,266,$inner,20)
+    $lblMax.SetBounds(24,296,140,22);$maxPlayers.SetBounds(168,293,64,26);$difficulty.SetBounds(352,296,120,22);$difficultyBox.SetBounds(476,292,240,28)
+    $showServer.SetBounds(24,330,304,26);$meme=Get-LauncherOptionalControl 'memeNames';if($meme){$meme.SetBounds(352,330,364,26)}
+    $script:LauncherTheme.HintHostTop=368;$hint.SetBounds(24,$(if($script:IsHost){368}else{266}),$inner,52)
+    $need=$hint.Top+52
+    # Einstellungen: zwei Spalten
+    $partnerButton=Get-LauncherOptionalControl 'partnerWindowButton';$partnerLabel=Get-LauncherOptionalControl 'partnerKeyLabel';$partnerBox=Get-LauncherOptionalControl 'partnerKeyBox'
+    $need=[Math]::Max($need,(Invoke-LauncherStack @(@{Header=$h.GroupGeneral;Rows=@(
+        @{Height=52;Items=@(@{Control=$languageLabel;H=22},@{Control=$languageBox;Y=24;H=28})},
+        @{Height=52;Items=@(@{Control=$directoryLabel;H=22},@{Control=$directory;Y=25;W=234;H=26},@{Control=$browse;X=240;Y=24;W=100;H=28})},
+        @{Height=54;Items=@(@{Control=$backgroundLabel;H=22},@{Control=$bgButton;Y=24;W=130;H=30})},
+        @{Height=26;Items=@(@{Control=$autoUpdates})})}) 24 340 66))
+    $need=[Math]::Max($need,(Invoke-LauncherStack @(@{Header=$h.GroupGame;Rows=@(
+        @{Height=32;Items=@(@{Control=$partnerButton})},
+        @{Height=30;Items=@(@{Control=$partnerLabel;Y=4;W=140;H=24},@{Control=$partnerBox;X=140;W=188;H=28})},
+        @{Height=62;Items=@(@{Control=$hudLabel;W=205;H=22},@{Control=$hudBox;Y=28;W=205;H=28},@{Control=$hudPreview;X=213;W=115;H=62})},
+        @{Height=32;Items=@(@{Control=$graphicsButton})},
+        @{Height=26;Items=@(@{Control=$musicMix})})}) 388 328 66))
+    # Hilfe und Reparatur: Knopf links, Erklaerung rechts
+    $export=Get-LauncherOptionalControl 'CoopFixExportButton'
+    $rows=[Collections.Generic.List[object]]::new()
+    $rows.Add(@{Height=36;Items=@(@{Control=$sessionButton;Y=2;W=280;H=32},@{Control=$sessionInfo;X=296;W=$inner-296})})
+    $rows.Add(@{Height=36;Items=@(@{Control=$repairButton;Y=2;W=280;H=32},@{Control=$repairInfo;X=296;W=$inner-296})})
+    if($export){$rows.Add(@{Height=36;Items=@(@{Control=$export;Y=2;W=280;H=32},@{Control=$exportInfo;X=296;W=$inner-296})})}
+    $rows.Add(@{Height=36;Items=@(@{Control=$diagnosticsBox;Y=5;W=280;H=26},@{Control=$diagnosticsInfo;X=296;W=$inner-296})})
+    $need=[Math]::Max($need,(Invoke-LauncherStack @(@{Header=$h.GroupMaintenance;Rows=$rows.ToArray()},
+        @{Header=$h.GroupUpdates;Rows=@(@{Height=36;Items=@(@{Control=$updateButton;Y=2;W=280;H=32},@{Control=$updateStatus;X=296;W=$inner-296})})}) 24 $inner 66))
+    # Fixes (Test) und Garage
+    $fixHint.SetBounds(24,66,$inner,40)
+    $fix=Get-LauncherOptionalControl 'CoopFixButton';$fixStatus=Get-LauncherOptionalControl 'CoopFixStatus'
+    if($fix){$fix.SetBounds(24,114,280,32)};if($fixStatus){$fixStatus.SetBounds(24,156,$inner,44)}
+    $fixExplain.SetBounds(24,212,$inner,72)
+    $garageHint.SetBounds(24,66,$inner,24);$garageInfo.SetBounds(24,94,$inner,40);$garageButton.SetBounds(24,144,280,34);$garageMissing.SetBounds(24,188,$inner,22)
+    # Fenster: Kopfleiste, Seitenleiste + Seiten, Statusleiste. Hoehe nach der laengsten Seite, mindestens MinHeight.
+    $pageHeight=[Math]::Max($L.MinHeight-$L.Header-$L.Status,$need+24)
+    $form.ClientSize=New-Object Drawing.Size($L.Width,($L.Header+$pageHeight+$L.Status))
+    $headerBar.SetBounds(0,0,$L.Width,$L.Header);$headerTitle.SetBounds(16,0,520,$L.Header);$chipBar.SetBounds($L.Width-16-340,10,340,24)
+    $sideBar.SetBounds(0,$L.Header,$L.Side,$pageHeight)
+    foreach($page in $pages.Values){$page.Panel.SetBounds($L.Side,$L.Header,$pageWidth,$pageHeight)}
+    $y=14;foreach($page in $pages.Values){$nav=$page.Nav;$nav.Visible=$page.Available;$nav.Tag.Skip=!$page.Available;if($page.Available){$nav.SetBounds(0,$y,$L.Side-1,44);$y+=46}}
+    $statusBar.SetBounds(0,$L.Header+$pageHeight,$L.Width,$L.Status)
+    $start.SetBounds($L.Width-16-240,10,240,40);$statusText.SetBounds(16,6,$start.Left-32,$L.Status-12)
+    if($form.BackgroundImage -and (!$script:LauncherTheme.BannerImage -or $script:LauncherTheme.BannerImage.Width -ne $banner.Width)){Update-LauncherBannerImage}
+    Show-LauncherPage $script:LauncherTheme.Active
+}
+function Update-LauncherStatusText{
+    # Nur echte Angaben: Stand der Updatepruefung (sonst ob Updates automatisch kommen) und, mit Fix-Schaltern, die abgeschalteten Fixes.
+    $updates=([string]$updateStatus.Text).Trim()
+    if(!$updates){$updates=Get-CoopUiText $(if($autoUpdates.Checked){'StatusUpdatesAuto'}else{'StatusUpdatesManual'})}
+    $parts=@((Get-CoopUiText StatusUpdates)+' '+$updates)
+    if($script:LauncherTheme.Pages.fixes.Available){$off=[string]$script:CoopFixOff;$parts+=(Get-CoopUiText StatusFixes)+' '+$(if($off){$off}else{Get-CoopUiText StatusFixesNone})}
+    $statusText.Text=$parts -join '   ·   '
+}
+$updateStatus.Add_TextChanged({Update-LauncherStatusText});$autoUpdates.Add_CheckedChanged({Update-LauncherStatusText})
+if(Get-LauncherOptionalControl 'CoopFixStatus'){$script:CoopFixStatus.Add_TextChanged({Update-LauncherStatusText})}
+$script:LauncherTheme.Tips=@{}
+foreach($pair in @(@($nickname,'TipNickname'),@($ip,'TipHostIp'),@($findHost,'TipFindHost'),@($copyIp,'TipCopyIp'),@($directory,'TipGameDirectory'),@($browse,'TipGameDirectory'),@($maxPlayers,'TipMaxPlayers'),
+                   @($showServer,'TipShowServer'),@($difficultyBox,'TipDifficulty'),@($diagnosticsBox,'TipDiagnostics'),@($musicMix,'TipMusicMix'),@($hudBox,'TipHud'),
+                   @($sessionButton,'TipSession'),@($repairButton,'TipRepair'),@($start,'TipEscape'))){$script:LauncherTheme.Tips[$pair[0]]=$pair[1]}
+function Update-LauncherTheme{
+    Update-CoopUiTexts $form $script:LauncherTheme.ToolTip $script:LauncherTheme.Tips
+    $headerTitle.Text=(Get-CoopUiText HeaderBrand)+'  ·  v'+$packageVersion
+    $garageHint.Text=Get-CoopText GarageHint
+    $fixHint.Text=if($script:CoopStrings.en.ContainsKey('FixSwitchesHint')){Get-CoopText FixSwitchesHint}else{''}
+    Update-LauncherGameChip
+    Update-LauncherStatusText
+    Update-LauncherLayout
+}
+# Sprachwechsel (Knopf und ValidateForm) zieht die Optik-Texte mit: Update-Language wird erweitert, nicht veraendert.
+$script:LauncherUpdateLanguageBase=${function:Update-Language}
+function Update-Language{& $script:LauncherUpdateLanguageBase;Update-LauncherTheme}
+$form.KeyPreview=$true
+$form.Add_KeyDown({param($s,$e)if($e.KeyCode -eq [Windows.Forms.Keys]::Escape){$e.Handled=$true;$e.SuppressKeyPress=$true;$form.Close()}})
+$form.Add_Shown({if($nickname.Enabled){[void]$nickname.Focus()}else{[void]$start.Focus()}})
+# Pruefhilfen fuer -ValidateForm: gemeint sichtbare Steuerelemente je Bereich, Ueberlappungen, Rand und abgeschnittene Texte.
+function Get-LauncherIntended($Control){
+    if(!$Control){return $false}
+    if($Control.Tag -is [hashtable] -and ($Control.Tag.Skip -or $Control.Tag.Shown -eq $false)){return $false}
+    if(!$script:IsHost -and $script:LauncherHostOnly -contains $Control){return $false}
+    return $true
+}
+function Test-LauncherTextClipped($Control){
+    $text=[string]$Control.Text;if(!$text -or $Control.AutoSize){return $false}
+    $font=$Control.Font;$wrap=[Windows.Forms.TextFormatFlags]::WordBreak
+    if($Control -is [Windows.Forms.CheckBox]){return ([Windows.Forms.TextRenderer]::MeasureText($text,$font).Width+22) -gt $Control.Width}
+    if($Control -is [Windows.Forms.Button]){
+        if($Control.Tag -is [hashtable] -and $Control.Tag.Page){
+            $room=$Control.Width-$(if($script:LauncherTheme.IconFont){46}else{16})-8
+            $size=[Windows.Forms.TextRenderer]::MeasureText($text,$font,[Drawing.Size]::new($room,10000),$wrap);return $size.Width -gt $room -or $size.Height -gt $Control.Height-4
+        }
+        $size=[Windows.Forms.TextRenderer]::MeasureText($text,$font);return ($size.Width+12) -gt $Control.Width -or ($size.Height+4) -gt $Control.Height
+    }
+    if($Control -is [Windows.Forms.Label]){
+        $size=[Windows.Forms.TextRenderer]::MeasureText($text,$font,[Drawing.Size]::new($Control.Width,10000),$wrap);return $size.Width -gt $Control.Width -or $size.Height -gt $Control.Height
+    }
+    return $false
+}
+function Get-LauncherLayoutIssues([string]$Prefix){
+    $found=@{Overlaps=@();Outside=@();Clipped=@()}
+    $areas=[ordered]@{header=$headerBar;side=$sideBar;status=$statusBar;banner=$banner}
+    foreach($page in $script:LauncherTheme.Pages.Values){if($page.Available){$areas[$page.Key]=$page.Panel}}
+    foreach($area in $areas.GetEnumerator()){
+        $list=@($area.Value.Controls|Where-Object{Get-LauncherIntended $_})
+        foreach($hit in @(Get-CoopControlOverlaps $list)){$found.Overlaps+=($Prefix+' '+$area.Key+': '+$hit)}
+        foreach($control in $list){
+            if($control.Left -lt 0 -or $control.Top -lt 0 -or $control.Right -gt $area.Value.Width -or $control.Bottom -gt $area.Value.Height){$found.Outside+=($Prefix+' '+$area.Key+': '+$control.Name)}
+            if(Test-LauncherTextClipped $control){$found.Clipped+=($Prefix+' '+$area.Key+': '+$control.Name)}
+        }
+    }
+    return $found
+}
+function Get-LauncherThemeState{
+    # Prueft DE und EN in allen drei Modi (auch Steuerelemente auf nicht sichtbaren Seiten) und stellt danach alles zurueck.
+    $issues=@{Overlaps=@();Outside=@();Clipped=@()};$language=$script:CoopLanguage;$mode=$script:Mode;$active=$script:LauncherTheme.Active
+    try{
+        foreach($code in 'de','en'){
+            $script:CoopLanguage=$code;Update-Language
+            foreach($role in 'Host','Guest','Solo'){
+                $script:Mode=$role;Update-Role
+                $found=Get-LauncherLayoutIssues ($code+'/'+$role)
+                foreach($k in 'Overlaps','Outside','Clipped'){$issues[$k]+=@($found[$k])}
+            }
+        }
+    }finally{$script:CoopLanguage=$language;$script:Mode=$mode;Update-Language;Show-LauncherPage $active}
+    $pages=$script:LauncherTheme.Pages;$available=@($pages.Values|Where-Object{$_.Available})
+    $navTexts=[ordered]@{};foreach($code in 'de','en'){$navTexts[$code]=@($available|ForEach-Object{Get-CoopUiText $_.Nav.Tag.CoopUiText $code})}
+    $placed=[ordered]@{};foreach($page in $available){$placed[$page.Key]=@($page.Panel.Controls|Where-Object{$_.Name}|ForEach-Object{$_.Name})}
+    $containers=@($headerBar,$sideBar,$statusBar)+@($pages.Values|ForEach-Object{$_.Panel})
+    $inside=@($pages.Values|Where-Object{$_.Panel.Top -lt $headerBar.Bottom -or $_.Panel.Bottom -gt $statusBar.Top -or $_.Panel.Left -lt $sideBar.Right -or $_.Panel.Right -gt $form.ClientSize.Width}).Count -eq 0 -and $statusBar.Bottom -le $form.ClientSize.Height
+    return [ordered]@{DarkTitleBarHooked=$true;ClientWidth=$form.ClientSize.Width;ClientHeight=$form.ClientSize.Height;Pages=@($available|ForEach-Object{$_.Key});ActivePage=$script:LauncherTheme.Active
+        NavTexts=$navTexts;PageControls=$placed;HeaderTitle=$headerTitle.Text;Chips=@($chipBar.Controls|ForEach-Object{$_.Text});GameChip=$script:LauncherTheme.GameChip.Tag.ChipState
+        StatusText=$statusText.Text;StartInStatusBar=($start.Parent -eq $statusBar -and $start.Left -ge 0 -and $start.Right -le $statusBar.Width -and $start.Bottom -le $statusBar.Height);AcceptIsStart=($form.AcceptButton -eq $start)
+        StrayControls=@($form.Controls|Where-Object{$_ -notin $containers}|ForEach-Object{[string]$_.Name+'/'+$_.GetType().Name});PagesInsideForm=$inside
+        Overlaps=@($issues.Overlaps);Outside=@($issues.Outside);Clipped=@($issues.Clipped);GarageButtonEnabled=$garageButton.Enabled;IconFont=[bool]$script:LauncherTheme.IconFont;BannerImage=[bool]$script:LauncherTheme.BannerImage
+        ToolTips=$script:LauncherTheme.Tips.Count;EscapeCloses=$form.KeyPreview;DarkComboBoxes=@($languageBox,$hudBox,$difficultyBox|Where-Object{$_.DrawMode -eq 'OwnerDrawFixed'}).Count}
+}
+Update-LauncherTheme
 try{
     if($ValidateForm){
         Set-LauncherCheckOutputEncoding
@@ -541,14 +875,11 @@ try{
             $roleStates[$role]=[ordered]@{StartText=$start.Text;IpEnabled=$ip.Enabled;NicknameEnabled=$nickname.Enabled;HostOptionsAvailable=$script:IsHost;Hint=$hint.Text;Difficulty=$difficulty.Text}
         }
         $script:Mode=$originalMode;Update-Role
-        [ordered]@{Status='form-constructed';Language=$script:CoopLanguage;SelectedLanguage=$languageBox.Text;LanguageStates=$languageStates;Controls=$card.Controls.Count;HostSelected=$script:IsHost;Background=[bool]$form.BackgroundImage;Roles=$roleStates;DifficultyIndex=$difficultyBox.SelectedIndex;DifficultyOptions=@($difficultyBox.Items);AutoUpdate=$autoUpdates.Checked;MusicMix=$musicMix.Checked;PartnerKey=$script:PartnerKey;PartnerKeyOptions=@($partnerKeyBox.Items);PartnerKeyLabel=$partnerKeyLabel.Text;PartnerWindow=$partnerWindowButton.Text;FixSwitches=(Get-CoopFixSwitchFormState);Graphics=$script:Graphics;GraphicsDialog=$(try{$probe=New-GraphicsDialog 144;[ordered]@{Boxes=$probe.Boxes.Count;Selected=[ordered]@{FPSLimit=$probe.Boxes.FPSLimit.Text;ForceFov=$probe.Boxes.ForceFov.Text};Hint=$probe.Hint.Text;VsyncHint=$probe.VsyncHint.Text}}finally{if($probe){$probe.Form.Dispose()}});UpdateWorkerStarted=($null -ne $script:UpdateProcess);StartsGame=$false}|ConvertTo-Json -Depth 5
+        [ordered]@{Status='form-constructed';Language=$script:CoopLanguage;SelectedLanguage=$languageBox.Text;LanguageStates=$languageStates;Controls=$card.Controls.Count;HostSelected=$script:IsHost;Background=[bool]$form.BackgroundImage;Roles=$roleStates;DifficultyIndex=$difficultyBox.SelectedIndex;DifficultyOptions=@($difficultyBox.Items);AutoUpdate=$autoUpdates.Checked;MusicMix=$musicMix.Checked;PartnerKey=$script:PartnerKey;PartnerKeyOptions=@($partnerKeyBox.Items);PartnerKeyLabel=$partnerKeyLabel.Text;PartnerWindow=$partnerWindowButton.Text;FixSwitches=(Get-CoopFixSwitchFormState);Graphics=$script:Graphics;GraphicsDialog=$(try{$probe=New-GraphicsDialog 144;[ordered]@{Boxes=$probe.Boxes.Count;Selected=[ordered]@{FPSLimit=$probe.Boxes.FPSLimit.Text;ForceFov=$probe.Boxes.ForceFov.Text};Hint=$probe.Hint.Text;VsyncHint=$probe.VsyncHint.Text}}finally{if($probe){$probe.Form.Dispose()}});UpdateWorkerStarted=($null -ne $script:UpdateProcess);LauncherTheme=(Get-LauncherThemeState);StartsGame=$false}|ConvertTo-Json -Depth 5
         if($Screenshot){
-            # Materialize child handles off-screen. ValidateForm suppresses all workers.
-            $form.ShowInTaskbar=$false;$form.StartPosition='Manual';$form.Location=[Drawing.Point]::new(-20000,-20000)
-            $form.Show();[Windows.Forms.Application]::DoEvents()
-            $bmp=[Drawing.Bitmap]::new($form.Width,$form.Height)
-            try{$form.DrawToBitmap($bmp,[Drawing.Rectangle]::new(0,0,$form.Width,$form.Height));$bmp.Save([IO.Path]::GetFullPath($Screenshot),[Drawing.Imaging.ImageFormat]::Png)}
-            finally{$bmp.Dispose();$form.Hide()}
+            # 03.12.2026: off-screen and without activating the window (no focus theft), PrintWindow incl. title bar.
+            # ValidateForm suppresses all workers.
+            [void](Save-CoopFormSnapshot $form $Screenshot)
         }
     }else{$form.ShowDialog()|Out-Null}
 }finally{if($form.BackgroundImage){$form.BackgroundImage.Dispose()};$form.Dispose()}

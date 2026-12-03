@@ -6,24 +6,24 @@ and a cleaner HUD.
 
 ![The Run Story Co-op mod collection](docs/showcase/collection.svg)
 
-[Download Setup.exe — recommended / empfohlen](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.15-TEST/TheRun-Coop-v0.7.15-TEST-Setup.exe)
-· [Portable ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.15-TEST/TheRun-Coop-v0.7.15-TEST.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.15-TEST)
+[Download Setup.exe — recommended / empfohlen](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.16-TEST/TheRun-Coop-v0.7.16-TEST-Setup.exe)
+· [Portable ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.16-TEST/TheRun-Coop-v0.7.16-TEST.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.16-TEST)
 · [English setup](README-EN.md) · [Deutsche Anleitung](README-DE.md)
 · [All mods / Alle Mods](MODS.md)
 
-> **v0.7.15-TEST.** Story co-op 1.51 to the end, team finish, car select with your own car, catch-up in the 13.41
-> tunnel and fixes you can switch off one by one in the launcher. Tested with two local clients on one PC;
-> see the release notes for the known issues.
+> **v0.7.16-TEST.** Server crash guard after a level change, the host's car as the hero of the 1.51 cutscenes and a more
+> exact catch-up in the 13.41 tunnel, on top of v0.7.15-TEST. The three new fixes are not live-tested yet and can be
+> switched off in the launcher; see the release notes for the known issues.
 
 ## Our mods and tools
 
 | Project | What it adds | Status |
 |---|---|---|
 | **Story Co-op** | LAN story races, restored NPC competition, team results, Battle/Eliminator fixes and improved human starting positions | Included in test builds; individual story scenes still have known issues |
-| **Launcher + Solo with mods** | Host / Join / Solo, saved host IP, host difficulty, personal graphics and music settings, GitHub updates, German / English | Included in v0.7.15-TEST; newest combination requires gameplay testing |
+| **Launcher + Solo with mods** | Host / Join / Solo, saved host IP, host difficulty, personal graphics and music settings, GitHub updates, German / English | Included in v0.7.16-TEST; newest combination requires gameplay testing |
 | **Garage car changer** | Choose your own car, style pack and paint; host relays guest choices; keep the selected car for later events | Included; avoid the native gas-station car selector |
 | **Film Experience slider mix** | Adjust the race music/car balance with the game's slider; checked reversible patching | Only slider mix included; no global +25 dB boost |
-| **Speedometer background mod** | Original, 15% opacity or removed backgrounds; preview in the launcher | Included in v0.7.15-TEST; asset patch locally applied |
+| **Speedometer background mod** | Original, 15% opacity or removed backgrounds; preview in the launcher | Included in v0.7.16-TEST; asset patch locally applied |
 | **QTE / cutscene work** | Local actor selection and host-owned story milestones; work on scene control and shared QTEs | Host QTE input passed local10.4; new remote transport and cutscene protection are experimental |
 
 ### Garage and launcher
@@ -36,7 +36,7 @@ the newest garage/launcher combination has been tested offline.*
 ![Launcher development preview](docs/showcase/launcher.png)
 
 *German and English interfaces. Opt-in diagnostics, session overview and repair
-are included in v0.7.15-TEST. These controls do not imply that every native gameplay fix is complete.*
+are included in v0.7.16-TEST. These controls do not imply that every native gameplay fix is complete.*
 
 ### HUD background choices
 
@@ -61,7 +61,7 @@ No commercial music or game audio is redistributed here.
 
 ![Guided setup / Geführte Installation](docs/showcase/setup.png)
 
-Download [**TheRun-Coop-v0.7.15-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.15-TEST/TheRun-Coop-v0.7.15-TEST-Setup.exe) and run it.
+Download [**TheRun-Coop-v0.7.16-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.16-TEST/TheRun-Coop-v0.7.16-TEST-Setup.exe) and run it.
 It includes the mod package and prepares the verified LAN base and PowerShell7.
 For portable ZIP users, run **Install.cmd**.
 
@@ -76,10 +76,11 @@ For portable ZIP users, run **Install.cmd**.
 ## Aktueller Stand auf Deutsch
 
 Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.
-Die veröffentlichten Downloads sind Testversionen. v0.7.15-TEST bringt 1.51 bis zum Ende (Brücke ohne Absturz), Team-Ziel,
-Autowahl mit eigenem Auto, Nachholen im 13.41-Tunnel und einzeln abschaltbare Fixes. Offen sind unter anderem das
-Helden-Auto in den 1.51-Zwischensequenzen und ein Server-Absturz, wenn nach einem Level-Wechsel 60 s lang nicht alle
-„bereit“ melden. Details stehen in den Release-Notes.
+Die veröffentlichten Downloads sind Testversionen. v0.7.16-TEST baut auf v0.7.15-TEST auf (1.51 bis zum Ende, Team-Ziel,
+Autowahl, Nachholen im 13.41-Tunnel) und bringt einen Absturz-Schutz für den Server nach einem Level-Wechsel, das
+Host-Auto als Held der 1.51-Zwischensequenzen und ein genaueres Nachholen im 13.41-Tunnel. Diese drei sind noch nicht
+live getestet. Offen sind unter anderem Jack in der Szene nach dem letzten Rennen und das Pausenmenü im Koop. Details
+stehen in den Release-Notes.
 
 Autosound-Fixes stammen aus der Definitive Edition.
 

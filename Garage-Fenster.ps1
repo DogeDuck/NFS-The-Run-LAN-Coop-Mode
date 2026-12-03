@@ -21,9 +21,12 @@ if(!$RelayOnly){. (Join-Path $PSScriptRoot 'Garage-ServerWrite.ps1')}
 . (Join-Path $PSScriptRoot 'Coop-GarageProfiles.ps1')
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
+# 03.12.2026 (G1, ROADMAP-LAUNCHER-GARAGE-2026-12-03.md): gemeinsame Optik mit dem Launcher (Titelleiste, Auswahlfelder, Bild).
+. (Join-Path $PSScriptRoot 'Coop-UiTheme.ps1')
 
 $catalog=Get-GarageCatalog
-foreach($car in $catalog.Cars){$label=if($car.Category -eq 'fun'){'★ Spaß · '+$car.Name}elseif($car.Tier){'Tier '+$car.Tier+' · '+$car.Name}else{$car.Name};$car|Add-Member -NotePropertyName Label -NotePropertyValue $label -Force}
+# 03.12.2026 (G1): die Liste zeigt nur den Namen; Tier und Spass stehen in eigenen Gruppenzeilen (Fill-List).
+foreach($car in $catalog.Cars){$car|Add-Member -NotePropertyName Label -NotePropertyValue ([string]$car.Name) -Force}
 $state=[ordered]@{Car=$null;Pack=$null;Variant=$null;GamePid=$GamePid;Slot=$null;HostIp=$null;LocalServer=$null;Listener=$null;Desired=@{};Current='';Fetching=@{};ServerShm=$null}
 $C=@{Bg=[Drawing.Color]::FromArgb(24,24,27);Panel=[Drawing.Color]::FromArgb(36,36,40);Text=[Drawing.Color]::FromArgb(235,235,235)
      Muted=[Drawing.Color]::FromArgb(150,150,155);Accent=[Drawing.Color]::FromArgb(230,120,30);Ok=[Drawing.Color]::FromArgb(90,190,110);Bad=[Drawing.Color]::FromArgb(230,90,80)}
@@ -39,6 +42,8 @@ function Set-On($b,[bool]$on){$b.BackColor=if($on){$C.Accent}else{$C.Panel};$b.F
 
 $form=New-Object Windows.Forms.Form
 $form.Text=Get-GarageUiText 'The Run Koop – Garage';$form.Size='980,860';$form.MinimumSize='860,640';$form.BackColor=$C.Bg;$form.ForeColor=$C.Text;$form.Font=$font;$form.StartPosition='CenterScreen'
+$script:GarageDarkTitle=Set-CoopDarkTitleBar $form
+$tips=[Windows.Forms.ToolTip]::new()
 
 # Kopfzeile: wer bin ich, wo ist der Server (alles automatisch)
 $top=New-Object Windows.Forms.TableLayoutPanel;$top.Dock='Top';$top.Height=58;$top.Padding='12,6,12,6';$top.BackColor=$C.Panel;$top.ColumnCount=2;$top.RowCount=2
@@ -50,14 +55,87 @@ $top.Controls.Add($lblWho,0,0);$top.Controls.Add($lblStatus,0,1)
 $languageBox=[Windows.Forms.ComboBox]::new();$languageBox.DropDownStyle='DropDownList';$languageBox.Width=130
 $languageBox.BackColor=$C.Panel;$languageBox.ForeColor=$C.Text;$languageBox.FlatStyle='Flat'
 [void]$languageBox.Items.AddRange(@('Deutsch','English'));$languageBox.SelectedIndex=if($script:CoopLanguage -eq 'de'){0}else{1}
+Enable-CoopDarkComboBox $languageBox $C.Panel $C.Text
 $top.Controls.Add($languageBox,1,0);$top.SetRowSpan($languageBox,2)
 
 # Links: Suche + Liste
 $left=New-Object Windows.Forms.Panel;$left.Dock='Left';$left.Width=270;$left.Padding='8,8,4,8'
 $left.BackColor=$C.Bg;$left.ForeColor=$C.Text
 $txtSearch=New-Object Windows.Forms.TextBox;$txtSearch.Dock='Top';$txtSearch.PlaceholderText='Auto suchen';$txtSearch.BackColor=$C.Panel;$txtSearch.ForeColor=$C.Text;$txtSearch.BorderStyle='FixedSingle'
-$lst=New-Object Windows.Forms.ListBox;$lst.Dock='Fill';$lst.BackColor=$C.Panel;$lst.ForeColor=$C.Text;$lst.BorderStyle='None';$lst.IntegralHeight=$false;$lst.ItemHeight=22
+$lst=New-Object Windows.Forms.ListBox;$lst.Dock='Fill';$lst.BackColor=$C.Panel;$lst.ForeColor=$C.Text;$lst.BorderStyle='None';$lst.IntegralHeight=$false
 $left.Controls.Add($lst);$left.Controls.Add($txtSearch)
+# 03.12.2026 (G1): Autoliste selbst gezeichnet. Gruppenzeilen (Tier 1-6, weitere Autos, Spass) nur fuer Gruppen mit Treffern,
+# Stern fuer Favoriten, Akzent fuer die Auswahl. Gruppenzeilen sind nie die Auswahl: ein Klick laesst das Auto stehen,
+# Pfeil-, Bild-, Pos1- und Ende-Tasten springen ueber sie hinweg.
+$lst.DrawMode='OwnerDrawVariable'
+$script:GarageRowHeight=[int][Math]::Ceiling($font.GetHeight())+5
+$script:GarageHeaderHeight=$script:GarageRowHeight+8
+$script:GarageHeaderFont=New-Object Drawing.Font('Segoe UI',8.5,[Drawing.FontStyle]::Bold)
+$script:GarageGroups=[ordered]@{}
+function New-GarageHeader([string]$Key,[string]$Raw){$script:GarageGroups[$Key]=[pscustomobject]@{GarageHeader=$true;Key=$Key;Raw=$Raw;Label=(Get-GarageUiText $Raw)}}
+foreach($tier in @($catalog.Cars|Where-Object{$_.Category -ne 'fun' -and $_.Tier}|ForEach-Object{[int]$_.Tier}|Sort-Object -Unique)){New-GarageHeader ('tier'+$tier) ('Tier '+$tier)}
+New-GarageHeader 'other' 'Weitere Autos';New-GarageHeader 'fun' 'Spaß (experimentell)'
+function Get-GarageCarGroup($car){if($car.Category -eq 'fun'){return 'fun'};if($car.Tier){return 'tier'+[int]$car.Tier};return 'other'}
+function Test-GarageHeader($item){return [bool]($null -ne $item -and $item.PSObject.Properties['GarageHeader'])}
+function Find-GarageCarIndex([int]$From,[int]$Step){
+    for($i=$From;$i -ge 0 -and $i -lt $lst.Items.Count;$i+=$Step){if(!(Test-GarageHeader $lst.Items[$i])){return $i}}
+    return -1
+}
+function Move-GarageListSelection([string]$Key){
+    $count=$lst.Items.Count;if(!$count){return}
+    $cur=$lst.SelectedIndex;$page=[Math]::Max(1,[int][Math]::Floor($lst.ClientSize.Height/$script:GarageRowHeight)-1)
+    switch($Key){
+        'Down'{$target=Find-GarageCarIndex ($cur+1) 1}
+        'Up'{$target=if($cur -lt 0){Find-GarageCarIndex 0 1}else{Find-GarageCarIndex ($cur-1) -1}}
+        'PageDown'{$from=[Math]::Min($count-1,$cur+$page);$target=Find-GarageCarIndex $from 1;if($target -lt 0){$target=Find-GarageCarIndex $from -1}}
+        'PageUp'{$from=[Math]::Max(0,$cur-$page);$target=Find-GarageCarIndex $from -1;if($target -lt 0){$target=Find-GarageCarIndex $from 1}}
+        'Home'{$target=Find-GarageCarIndex 0 1}
+        'End'{$target=Find-GarageCarIndex ($count-1) -1}
+        default{return}
+    }
+    if($target -lt 0){if($Key -eq 'Up'){$lst.TopIndex=0};return}
+    if($target -ne $cur){$lst.SelectedIndex=$target}
+    # Erstes Auto einer Gruppe: die Gruppenzeile darueber mit ins Bild holen.
+    if($target -gt 0 -and (Test-GarageHeader $lst.Items[$target-1]) -and $lst.TopIndex -ge $target){$lst.TopIndex=$target-1}
+}
+function Test-GarageListShape{
+    # Jede Gruppenzeile steht direkt vor mindestens einem Auto (keine leeren Gruppen, keine Gruppenzeile am Ende).
+    for($i=0;$i -lt $lst.Items.Count;$i++){if((Test-GarageHeader $lst.Items[$i]) -and ($i+1 -ge $lst.Items.Count -or (Test-GarageHeader $lst.Items[$i+1]))){return $false}}
+    return $true
+}
+$lst.Add_MeasureItem({param($s,$e)$e.ItemHeight=if(Test-GarageHeader $s.Items[$e.Index]){$script:GarageHeaderHeight}else{$script:GarageRowHeight}})
+$lst.Add_DrawItem({param($s,$e)
+    if($e.Index -lt 0 -or $e.Index -ge $s.Items.Count){return}
+    $item=$s.Items[$e.Index];$g=$e.Graphics;$box=$e.Bounds
+    $flags=[Windows.Forms.TextFormatFlags]'Left,VerticalCenter,EndEllipsis,NoPrefix,SingleLine'
+    $fill=[Drawing.SolidBrush]::new($C.Panel)
+    try{
+        if(Test-GarageHeader $item){
+            $g.FillRectangle($fill,$box)
+            $text=[string]$item.Label;$area=[Drawing.Rectangle]::new($box.X+8,$box.Y+7,$box.Width-14,$box.Height-7)
+            [Windows.Forms.TextRenderer]::DrawText($g,$text,$script:GarageHeaderFont,$area,$C.Accent,$flags)
+            $width=[Windows.Forms.TextRenderer]::MeasureText($g,$text,$script:GarageHeaderFont,$area.Size,$flags).Width
+            $lineY=$area.Y+[int]($area.Height/2);$lineX=$area.X+$width+4
+            if($lineX -lt $box.Right-10){$pen=[Drawing.Pen]::new([Drawing.Color]::FromArgb(70,70,75));try{$g.DrawLine($pen,$lineX,$lineY,$box.Right-10,$lineY)}finally{$pen.Dispose()}}
+            return
+        }
+        $selected=($e.State -band [Windows.Forms.DrawItemState]::Selected) -ne 0
+        if($selected){$fill.Color=$script:CoopUiColors.Select}
+        $g.FillRectangle($fill,$box)
+        if($selected){$fill.Color=$C.Accent;$g.FillRectangle($fill,$box.X,$box.Y,4,$box.Height)}
+        $favorite=$script:GarageProfiles.Favorites -ccontains $item.Id
+        $reserve=if($favorite){24}else{6}
+        $color=if($selected){[Drawing.Color]::White}else{$C.Text}
+        [Windows.Forms.TextRenderer]::DrawText($g,[string]$item.Label,$e.Font,[Drawing.Rectangle]::new($box.X+14,$box.Y,$box.Width-14-$reserve,$box.Height),$color,$flags)
+        if($favorite){[Windows.Forms.TextRenderer]::DrawText($g,[string][char]0x2605,$e.Font,[Drawing.Rectangle]::new($box.Right-24,$box.Y,20,$box.Height),$C.Accent,[Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine')}
+    }finally{$fill.Dispose()}
+})
+$lst.Add_Resize({$lst.Invalidate()})
+$lst.Add_KeyDown({param($s,$e)
+    if($e.Modifiers -ne [Windows.Forms.Keys]::None){return}
+    $move=switch([int]$e.KeyCode){40{'Down'}38{'Up'}34{'PageDown'}33{'PageUp'}36{'Home'}35{'End'}default{$null}}
+    if($move){Move-GarageListSelection $move;$e.Handled=$true}
+})
 $favoritesBar=[Windows.Forms.FlowLayoutPanel]::new();$favoritesBar.Dock='Top';$favoritesBar.Height=38
 $btnFavorite=New-Btn 'Favorit' 112
 $onlyFavorites=[Windows.Forms.CheckBox]::new();$onlyFavorites.Text='Nur Favoriten';$onlyFavorites.AutoSize=$true;$onlyFavorites.Margin='3,8,3,3'
@@ -69,6 +147,9 @@ $right=New-Object Windows.Forms.FlowLayoutPanel;$right.Dock='Fill';$right.FlowDi
 $right.BackColor=$C.Bg;$right.ForeColor=$C.Text;$top.ForeColor=$C.Text
 $pic=New-Object Windows.Forms.PictureBox;$pic.Size='620,260';$pic.SizeMode='Zoom';$pic.BackColor=$C.Panel
 $lblName=New-Object Windows.Forms.Label;$lblName.AutoSize=$true;$lblName.Font=New-Object Drawing.Font('Segoe UI',13,[Drawing.FontStyle]::Bold);$lblName.Margin='3,8,3,2'
+# 03.12.2026 (Entwurf Launcher/Garage): Tier-Chip neben dem Namen; Spass-Autos bekommen einen eigenen Chip.
+$nameRow=[Windows.Forms.FlowLayoutPanel]::new();$nameRow.AutoSize=$true;$nameRow.WrapContents=$false;$nameRow.Margin='0,0,0,0';$nameRow.Controls.Add($lblName)
+$tierChip=New-CoopChip $nameRow;$tierChip.Margin='8,12,3,2';$tierChip.Visible=$false
 $lblPreview=New-Object Windows.Forms.Label;$lblPreview.AutoSize=$true;$lblPreview.ForeColor=$C.Muted
 $lblSource=New-Object Windows.Forms.Label;$lblSource.AutoSize=$true;$lblSource.MaximumSize='620,0';$lblSource.ForeColor=$C.Accent
 $lblPack=New-Object Windows.Forms.Label;$lblPack.Text='Paket';$lblPack.AutoSize=$true;$lblPack.ForeColor=$C.Muted;$lblPack.Margin='3,10,3,0'
@@ -79,16 +160,29 @@ $actions=New-Object Windows.Forms.FlowLayoutPanel;$actions.AutoSize=$true;$actio
 $btnApply=New-Btn 'Fürs nächste Rennen übernehmen' 290;$btnApply.BackColor=$C.Accent;$btnApply.ForeColor=[Drawing.Color]::Black
 $btnStory=New-Btn 'Story-Auto' 110
 $btnImage=New-Btn 'Vorschaubild...' 130
-$btnShot=New-Btn 'Foto aus Spiel' 130
-$actions.Controls.AddRange(@($btnApply,$btnStory,$btnShot,$btnImage))
+$actions.Controls.AddRange(@($btnApply,$btnStory,$btnImage))
 $lblKey=New-Object Windows.Forms.Label;$lblKey.AutoSize=$true;$lblKey.ForeColor=$C.Muted;$lblKey.Margin='3,6,3,3'
 $lblHint=New-Object Windows.Forms.Label;$lblHint.AutoSize=$true;$lblHint.MaximumSize='620,0';$lblHint.ForeColor=$C.Muted
 $lblHint.Text='Du wählst nur dein eigenes Auto. Es kommt beim nächsten Etappenstart und bleibt auch nach Retry, solange dieses Fenster offen ist. Der Host muss sein Garage-Fenster ebenfalls offen haben.'
-$right.Controls.AddRange(@($pic,$lblName,$lblSource,$lblPreview,$lblPack,$packs,$lblVar,$vars,$actions,$lblKey,$lblHint))
-$presetBar=[Windows.Forms.FlowLayoutPanel]::new();$presetBar.AutoSize=$true;$presetBar.MaximumSize='620,0';$presetBar.WrapContents=$true
-$presetName=[Windows.Forms.ComboBox]::new();$presetName.Width=205;$presetName.DropDownStyle='DropDown';$presetName.BackColor=$C.Panel;$presetName.ForeColor=$C.Text
-$btnPresetSave=New-Btn 'Set speichern' 120;$btnPresetLoad=New-Btn 'Set laden' 105;$btnPresetDelete=New-Btn 'Set löschen' 110
-$presetBar.Controls.AddRange(@($presetName,$btnPresetSave,$btnPresetLoad,$btnPresetDelete));$right.Controls.Add($presetBar)
+$right.Controls.AddRange(@($pic,$nameRow,$lblSource,$lblPreview,$lblPack,$packs,$lblVar,$vars,$actions,$lblKey,$lblHint))
+# 03.12.2026 (G1): Fahrzeugsets als eigene Zeile mit Ueberschrift, Namensfeld und Symbolknoepfen (Segoe MDL2 Assets, auf
+# Windows 10 und 11 vorhanden). Fehlt die Schrift, bleiben es Textknoepfe. Der volle Text steht im Tooltip.
+$lblPresets=New-Object Windows.Forms.Label;$lblPresets.Text='Fahrzeugsets';$lblPresets.AutoSize=$true;$lblPresets.ForeColor=$C.Muted;$lblPresets.Margin='3,12,3,0'
+$presetBar=[Windows.Forms.FlowLayoutPanel]::new();$presetBar.AutoSize=$true;$presetBar.MaximumSize='620,0';$presetBar.WrapContents=$false
+$presetName=[Windows.Forms.ComboBox]::new();$presetName.Width=290;$presetName.DropDownStyle='DropDown';$presetName.Margin='3,4,6,3'
+Enable-CoopDarkComboBox $presetName $C.Panel $C.Text
+$script:GarageIconFont=$null
+$installedFonts=[Drawing.Text.InstalledFontCollection]::new()
+try{if(@($installedFonts.Families|Where-Object Name -eq 'Segoe MDL2 Assets').Count){$script:GarageIconFont=New-Object Drawing.Font('Segoe MDL2 Assets',11)}}finally{$installedFonts.Dispose()}
+function New-GarageIconBtn([string]$Text,[int]$Glyph,[int]$TextWidth){
+    $b=New-Btn $Text $TextWidth;$b.Tag=@{GarageText=$Text};$b.AccessibleName=$b.Text
+    if($script:GarageIconFont){$b.Text=[string][char]$Glyph;$b.Font=$script:GarageIconFont;$b.Width=42}
+    $tips.SetToolTip($b,(Get-GarageUiText $Text))
+    return $b
+}
+$btnPresetSave=New-GarageIconBtn 'Set speichern' 0xE74E 120;$btnPresetLoad=New-GarageIconBtn 'Set laden' 0xE8E5 105;$btnPresetDelete=New-GarageIconBtn 'Set löschen' 0xE74D 110
+if(!$script:GarageIconFont){$presetName.Width=205}   # Textknoepfe brauchen die alte Breite, damit die Zeile nicht abschneidet
+$presetBar.Controls.AddRange(@($presetName,$btnPresetSave,$btnPresetLoad,$btnPresetDelete));$right.Controls.AddRange(@($lblPresets,$presetBar))
 function Update-GarageProfilesUi{
  $script:GarageProfiles=Read-CoopGarageProfiles
  $text=$presetName.Text;$presetName.Items.Clear();foreach($name in @($script:GarageProfiles.Presets.Keys|Sort-Object)){[void]$presetName.Items.Add([string]$name)};$presetName.Text=$text
@@ -112,12 +206,13 @@ function Show-Preview{
         $car=$state.Car
         if(!$SelfTest -and $car -and !$state.Fetching.ContainsKey($car.Id) -and (Start-GaragePhotoDownload $car {if($state.Car -eq $car){Show-Preview}}.GetNewClosure())){
             $state.Fetching[$car.Id]=$true;$lblPreview.Text=Get-GarageUiText 'Lade Foto von Wikimedia Commons ...'
-        }elseif($state.Fetching.ContainsKey($car.Id)){$lblPreview.Text=Get-GarageUiText 'Kein Foto gefunden – "Foto aus Spiel" oder eigenes Bild hineinziehen.'}
-        else{$lblPreview.Text=Get-GarageUiText 'Kein Vorschaubild – "Foto aus Spiel" klicken oder ein Bild ins Fenster ziehen.'}
+        }elseif($state.Fetching.ContainsKey($car.Id)){$lblPreview.Text=Get-GarageUiText 'Kein Foto gefunden – eigenes Bild hineinziehen oder "Vorschaubild..." wählen.'}
+        else{$lblPreview.Text=Get-GarageUiText 'Kein Vorschaubild – ein Bild ins Fenster ziehen oder "Vorschaubild..." wählen.'}
     }
 }
 
 function Show-Variants{
+    # 03.12.2026 (G1): Lackvarianten bleiben Zahlen; Garage-Cars.json enthaelt (noch) keine Farbe je Variante.
     $vars.Controls.Clear()
     foreach($v in $state.Pack.Variants){
         $b=New-Btn ([string]$v.N) 44;$b.Tag=$v
@@ -132,6 +227,7 @@ function Show-Packs{
     $packs.Controls.Clear()
     foreach($p in $state.Car.Packs){
         $b=New-Btn $p.Label 120;$b.Tag=$p
+        $b.Margin=if($packs.Controls.Count){'0,3,0,3'}else{'3,3,0,3'}   # 03.12. (Entwurf): Pakete als Segment-Schalter ohne Luecke
         Set-On $b ($p -eq $state.Pack)
         $b.Add_Click({param($s,$e)$state.Pack=$s.Tag;$state.Variant=$s.Tag.Variants[0];Show-Packs;Show-Variants;Show-Preview})
         $packs.Controls.Add($b)
@@ -143,6 +239,9 @@ function Select-Car($car,[string]$PackId,[int]$N){
     $state.Pack=@($car.Packs|Where-Object Pack -eq $PackId)[0]; if(!$state.Pack){$state.Pack=$car.Packs[0]}
     $state.Variant=@($state.Pack.Variants|Where-Object N -eq $N)[0]; if(!$state.Variant){$state.Variant=$state.Pack.Variants[0]}
     $lblName.Text=$car.Name
+    if($car.Category -eq 'fun'){Set-CoopChip $tierChip (Get-GarageUiText 'Spaß (experimentell)') 'info';$tierChip.Visible=$true}
+    elseif($car.Tier){Set-CoopChip $tierChip (Get-GarageUiText ('Tier '+$car.Tier)) 'warn';$tierChip.Visible=$true}else{$tierChip.Visible=$false}
+    if($car.Category -ne 'fun' -and $car.Tier){$tierChip.BackColor=[Drawing.Color]::FromArgb(51,40,15);$tierChip.ForeColor=[Drawing.Color]::FromArgb(240,196,106)}   # gedeckt wie im Entwurf
     $lblSource.Text=Get-GarageUiText $(if($car.Category -eq 'fun'){'Spaß (experimentell, nicht offiziell fahrbar) – Liste aus: '+$car.Source}elseif($car.Tier){'Tier '+$car.Tier+' von 6 (Serienversion laut NFS-Wiki)'}else{''})
     Show-Packs;Show-Variants;Show-Preview
     if($null -ne $btnFavorite){Set-On $btnFavorite ($script:GarageProfiles.Favorites -ccontains $car.Id)}
@@ -150,8 +249,10 @@ function Select-Car($car,[string]$PackId,[int]$N){
 
 function Fill-List{
     $q=$txtSearch.Text.Trim()
+    $groups=[ordered]@{};foreach($key in $script:GarageGroups.Keys){$groups[$key]=[Collections.Generic.List[object]]::new()}
+    foreach($car in $catalog.Cars){if((!$q -or $car.Name -like "*$q*") -and (!$onlyFavorites.Checked -or $script:GarageProfiles.Favorites -ccontains $car.Id)){$groups[(Get-GarageCarGroup $car)].Add($car)}}
     $lst.BeginUpdate();$lst.Items.Clear()
-    foreach($car in $catalog.Cars){if((!$q -or $car.Name -like "*$q*") -and (!$onlyFavorites.Checked -or $script:GarageProfiles.Favorites -ccontains $car.Id)){[void]$lst.Items.Add($car)}}
+    foreach($key in $groups.Keys){if($groups[$key].Count){[void]$lst.Items.Add($script:GarageGroups[$key]);foreach($car in $groups[$key]){[void]$lst.Items.Add($car)}}}
     $lst.DisplayMember='Label';$lst.EndUpdate()
     if($state.Car -and $lst.Items.Contains($state.Car)){$lst.SelectedItem=$state.Car}
 }
@@ -229,7 +330,13 @@ $btnFavorite.Add_Click({try{if($state.Car){Set-CoopGarageFavorite $state.Car.Id 
 $btnPresetSave.Add_Click({try{if($state.Variant){Save-CoopGaragePreset $presetName.Text ([ordered]@{CarId=$state.Car.Id;Pack=$state.Pack.Pack;N=$state.Variant.N}) $catalog;Update-GarageProfilesUi;Set-Status 'Fahrzeugset gespeichert.' $C.Ok}}catch{Set-Status $_.Exception.Message $C.Bad}})
 $btnPresetLoad.Add_Click({try{$script:GarageProfiles=Read-CoopGarageProfiles;if(!$script:GarageProfiles.Presets.Contains($presetName.Text)){throw 'Fahrzeugset nicht gefunden.'};$chosen=Resolve-CoopGarageSelection $catalog $script:GarageProfiles.Presets[$presetName.Text];Select-Car $chosen.Car $chosen.Pack.Pack $chosen.Variant.N;$lst.SelectedItem=$chosen.Car;Set-Status 'Fahrzeugset ausgewählt – mit Übernehmen bestätigen.' $C.Ok}catch{Set-Status $_.Exception.Message $C.Bad}})
 $btnPresetDelete.Add_Click({try{Remove-CoopGaragePreset $presetName.Text;$presetName.Text='';Update-GarageProfilesUi;Set-Status 'Fahrzeugset gelöscht.' $C.Ok}catch{Set-Status $_.Exception.Message $C.Bad}})
-$lst.Add_SelectedIndexChanged({if($lst.SelectedItem -and $lst.SelectedItem -ne $state.Car){Select-Car $lst.SelectedItem 'stock' 1}})
+$lst.Add_SelectedIndexChanged({
+    if(Test-GarageHeader $lst.SelectedItem){   # Gruppenzeile angeklickt: Auswahl bleibt beim aktuellen Auto
+        if($state.Car -and $lst.Items.Contains($state.Car)){$lst.SelectedItem=$state.Car}else{$lst.ClearSelected()}
+        return
+    }
+    if($lst.SelectedItem -and $lst.SelectedItem -ne $state.Car){Select-Car $lst.SelectedItem 'stock' 1}
+})
 $btnApply.Add_Click({if($state.Variant){Apply-Key ([uint32]$state.Variant.VehicleKey) ($state.Car.Name+' · '+$state.Pack.Label+' '+$state.Variant.N)}})
 $btnStory.Add_Click({Apply-Key 0 'Story-Auto'})
 $btnImage.Add_Click({
@@ -238,12 +345,6 @@ $btnImage.Add_Click({
     if($dlg.ShowDialog($form) -eq 'OK'){
         try{[void](Save-GaragePreview $dlg.FileName $state.Variant.DatabaseEntry);Show-Preview}catch{Set-Status $_.Exception.Message $C.Bad}
     }
-})
-$btnShot.Add_Click({
-    if(!$state.Variant){return}
-    $g=Get-OwnGame
-    if(!$g){Set-Status 'Kein Spiel gefunden.' $C.Bad;return}
-    try{[void](Save-GarageGameCapture $g.Id $state.Variant.DatabaseEntry);Show-Preview;Set-Status 'Vorschaubild aus dem Spiel gespeichert.' $C.Ok}catch{Set-Status $_.Exception.Message $C.Bad}
 })
 $form.AllowDrop=$true;$pic.AllowDrop=$true
 $dragEnter={param($s,$e)if($e.Data.GetDataPresent([Windows.Forms.DataFormats]::FileDrop)){$e.Effect='Copy'}}
@@ -261,13 +362,14 @@ function Update-GarageLanguage {
     $txtSearch.PlaceholderText=Get-GarageUiText 'Auto suchen'
     $lblPack.Text=Get-GarageUiText 'Paket';$lblVar.Text=Get-GarageUiText 'Variante / Lack'
     $btnApply.Text=Get-GarageUiText 'Fürs nächste Rennen übernehmen';$btnStory.Text=Get-GarageUiText 'Story-Auto'
-    $btnImage.Text=Get-GarageUiText 'Vorschaubild...';$btnShot.Text=Get-GarageUiText 'Foto aus Spiel'
+    $btnImage.Text=Get-GarageUiText 'Vorschaubild...'
     $btnFavorite.Text=Get-GarageUiText 'Favorit';$onlyFavorites.Text=Get-GarageUiText 'Nur Favoriten'
-    $btnPresetSave.Text=Get-GarageUiText 'Set speichern';$btnPresetLoad.Text=Get-GarageUiText 'Set laden';$btnPresetDelete.Text=Get-GarageUiText 'Set löschen'
+    $lblPresets.Text=Get-GarageUiText 'Fahrzeugsets'
+    foreach($b in @($btnPresetSave,$btnPresetLoad,$btnPresetDelete)){$t=Get-GarageUiText $b.Tag.GarageText;if(!$script:GarageIconFont){$b.Text=$t};$b.AccessibleName=$t;$tips.SetToolTip($b,$t)}
     $lblHint.Text=Get-GarageUiText 'Du wählst nur dein eigenes Auto. Es kommt beim nächsten Etappenstart und bleibt auch nach Retry, solange dieses Fenster offen ist. Der Host muss sein Garage-Fenster ebenfalls offen haben.'
     $lblWho.Text=Get-GarageUiText $script:GarageWhoRaw
     $lblStatus.Text=Get-GarageUiText $script:GarageStatusRaw
-    foreach($car in $catalog.Cars){$car.Label=Get-GarageUiText $(if($car.Category -eq 'fun'){'★ Spaß · '+$car.Name}elseif($car.Tier){'Tier '+$car.Tier+' · '+$car.Name}else{$car.Name})}
+    foreach($header in $script:GarageGroups.Values){$header.Label=Get-GarageUiText $header.Raw}
     Fill-List
     if($state.Car){Select-Car $state.Car $state.Pack.Pack $state.Variant.N}
 }
@@ -292,12 +394,34 @@ if($SelfTest){
         $states=[ordered]@{};$originalLanguage=$script:CoopLanguage
         foreach($code in 'de','en'){
             $script:CoopLanguage=$code;Update-GarageLanguage
-            $states[$code]=[ordered]@{Title=$form.Text;Apply=$btnApply.Text;Story=$btnStory.Text;Search=$txtSearch.PlaceholderText;Hint=$lblHint.Text;Pack=$packs.Controls[0].Text;Selected=$state.Variant.DatabaseEntry}
+            $states[$code]=[ordered]@{Title=$form.Text;Apply=$btnApply.Text;Story=$btnStory.Text;Search=$txtSearch.PlaceholderText;Hint=$lblHint.Text;Pack=$packs.Controls[0].Text;Selected=$state.Variant.DatabaseEntry
+                Headers=@($lst.Items|Where-Object{Test-GarageHeader $_}|ForEach-Object{[string]$_.Label});Presets=$lblPresets.Text;TierChip=$tierChip.Text
+                PresetTips=@(foreach($b in @($btnPresetSave,$btnPresetLoad,$btnPresetDelete)){$tips.GetToolTip($b)})}
         }
         $script:CoopLanguage=$originalLanguage;Update-GarageLanguage
-        [ordered]@{Language=$script:CoopLanguage;Cars=$catalog.Cars.Count;Variants=$total;Languages=$states;StartsGame=$false;TouchesGame=$false}|ConvertTo-Json -Depth 5
+        # 03.12.2026 (G1): Gruppenzeilen der Autoliste (nur Fenster, kein Speichern): Klick und Tasten lassen nie eine Gruppenzeile ausgewaehlt.
+        $keepCar=$state.Car;$keepPack=$state.Pack.Pack;$keepN=$state.Variant.N;$list=[ordered]@{}
+        $list.Rows=$lst.Items.Count;$list.CarRows=@($lst.Items|Where-Object{!(Test-GarageHeader $_)}).Count;$list.Shape=Test-GarageListShape
+        $list.CarNamesOnly=-not @($lst.Items|Where-Object{!(Test-GarageHeader $_) -and $_.Label -cne $_.Name}).Count
+        $lst.SelectedIndex=0;$list.HeaderClickKeepsCar=($state.Car -eq $keepCar) -and ($lst.SelectedItem -eq $keepCar)
+        Move-GarageListSelection 'Home';$list.HomeIndex=$lst.SelectedIndex
+        $second=$lst.Items.IndexOf(@($lst.Items|Where-Object{Test-GarageHeader $_})[1])+1
+        $lst.SelectedIndex=$second;Move-GarageListSelection 'Up';$list.UpSkipsHeader=$lst.SelectedIndex -eq $second-2
+        Move-GarageListSelection 'Down';$list.DownSkipsHeader=$lst.SelectedIndex -eq $second
+        $seen=@();for($i=0;$i -lt 12;$i++){Move-GarageListSelection 'PageDown';$seen+=$lst.SelectedIndex};for($i=0;$i -lt 12;$i++){Move-GarageListSelection 'PageUp';$seen+=$lst.SelectedIndex}
+        $list.PagingSkipsHeaders=-not @($seen|Where-Object{$_ -lt 0 -or (Test-GarageHeader $lst.Items[$_])}).Count
+        Move-GarageListSelection 'End';$list.EndIsLastCar=($lst.SelectedIndex -eq $lst.Items.Count-1) -and !(Test-GarageHeader $lst.SelectedItem)
+        $txtSearch.Text='Porsche';$list.SearchShape=Test-GarageListShape;$list.SearchHeaders=@($lst.Items|Where-Object{Test-GarageHeader $_}|ForEach-Object Key)
+        $txtSearch.Text='kein-auto-xyz';$list.NoMatchRows=$lst.Items.Count
+        $txtSearch.Text='';$onlyFavorites.Checked=$true;$list.FavoritesShape=Test-GarageListShape;$onlyFavorites.Checked=$false
+        Select-Car $keepCar $keepPack $keepN;$lst.SelectedItem=$keepCar;$list.Restored=$state.Variant.DatabaseEntry
+        [ordered]@{Language=$script:CoopLanguage;Cars=$catalog.Cars.Count;Variants=$total;Languages=$states;List=$list;IconButtons=[bool]$script:GarageIconFont;StartsGame=$false;TouchesGame=$false}|ConvertTo-Json -Depth 5
     }
-    if($Screenshot){
+    # 03.12.2026 (G1): Bild ueber Save-CoopFormSnapshot (unsichtbar ausserhalb des Bildschirms, ohne Aktivieren, PrintWindow mit
+    # Titelleiste und selbst gezeichneten Feldern). Nur wenn das scheitert, der alte Weg ueber DrawToBitmap.
+    $snapshotDone=$false
+    if($Screenshot){try{[void](Save-CoopFormSnapshot $form $Screenshot);$snapshotDone=$true}catch{$snapshotDone=$false}}
+    if($Screenshot -and !$snapshotDone){
         $bmp=[Drawing.Bitmap]::new($form.Width,$form.Height)
         $form.PerformLayout();$border=[int](($form.Width-$form.ClientSize.Width)/2);$titleHeight=$form.Height-$form.ClientSize.Height-$border
         $roots=@($form.Controls)

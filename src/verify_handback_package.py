@@ -20,16 +20,22 @@ def main():
  final={'client':c,'server':s}
  if sha(c)!=m['client_sha256'] or sha(s)!=m['server_sha256']:raise ValueError('manifest hashes differ from the rebuilt images')
  count=0
+ sources=dict(b.direct_update_sources())   # 03.12.: suffix -> images (previous experiment, older published switch releases)
  for kind in ('client','server'):
   for path in (b.DEST/'patches').glob(kind+'*.json'):
    d=load(path);oldpath=b.SOURCE/'patches'/path.name
    origin=reverse_apply(before[kind],load(oldpath)) if oldpath.exists() else before[kind]
-   if b.SWITCHES and path.name==kind+b.PREVIOUS_EXPERIMENT_SUFFIX+'.json':origin=b.previous_experiment(kind)   # 27.11.: direct upgrade (02.12.: also 0.7.15-TEST)
+   for suffix,images in sources.items():   # 27.11.: direct upgrade (02.12.: also 0.7.15-TEST; 03.12.: every source of the flavour)
+    if path.name==kind+suffix+'.json':origin=b.previous_image(kind,images[kind])
    if apply(origin,d)!=final[kind] or reverse_apply(final[kind],d)!=origin:raise ValueError('Delta differs: '+path.name)
    count+=1
  # 02.12. (RELEASE-0.7.15-TEST-BAU.md): b.SWITCHES = 0.7.15-EXPERIMENT and the public 0.7.15-TEST (same content, own docs)
  #        experiment packages built before 02.12. carry no flag (their launcher goes by the name), a public one must have it
- if b.SWITCHES and ((m.get('fix_switches') is not True and not b.EXPERIMENT) or not (b.DEST/'patches'/('client'+b.PREVIOUS_EXPERIMENT_SUFFIX+'.json')).is_file()):
+ # 03.12.: every direct-update delta of the flavour (b.direct_update_sources) must be there, and Install-Coop.ps1 must try it
+ install=(b.DEST/'Install-Coop.ps1').read_text(encoding='utf-8-sig')
+ if b.SWITCHES and ((m.get('fix_switches') is not True and not b.EXPERIMENT) or not sources
+                    or any(not (b.DEST/'patches'/(kind+suffix+'.json')).is_file() for suffix in sources for kind in ('client','server'))
+                    or "'-handback-upgrade'"+''.join(",'%s'"%suffix for suffix in sources)+'))' not in install):
   raise SystemExit('fix_switches flag or direct-update delta missing')
  if b.PUBLIC and b.SWITCHES:   # 02.12.: public flags in the report, no private banner (experiment_setup_edits.check_dir: links + texts)
   st=load(b.DEST/'OFFLINE-STATUS.json')
@@ -80,6 +86,7 @@ def main():
  # only third-party binaries under addons/ are exempt (toolchain strings). Aborts with file and kind, never the value.
  privacy.assert_zip_clean(archive);privacy.assert_setup_clean(exe)
  result=dict(status='verified',version=b.VERSION,fix_switches=m.get('fix_switches') is True,deltas=count,manifest_files=len(m['files']),powershell=parsed,installer_checkonly=True,protected_files_unchanged=True,setup=str(exe),setup_sha256=sha(exe.read_bytes()),setup_extract_only=True,privacy='clean',installed=False,published=False,game_launched=False)
+ if b.PUBLIC and b.SWITCHES:result.update(release_notes=load(b.DEST/'OFFLINE-STATUS.json').get('release_notes'))   # 03.12.: 'draft: …' / 'placeholder: …' visible
  write(b.DEST.parent/'verification.json',privacy.mask_home(result));print(json.dumps(result,indent=2))
 
 if __name__=='__main__':main()

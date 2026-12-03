@@ -15,6 +15,8 @@ $script:CoopFixSwitchTexts=@{
         FixSwitchesAllOff='All new fixes off';FixSwitchesRecommended='Recommendation for a first test';FixSwitchesCancel='Cancel'
         FixSwitchOn='active';FixSwitchOff='off';FixSwitchHostOnly='host only'
         FixSwitchNeedsI='off (needs I)';FixSwitchesCoupling='W only works together with the host server fix I: if the host switches I off, the start switches W off here, too.'
+        FixSwitchNeedsG='off (needs G)';FixSwitchesCouplingG5Host='G off: the start switches server fix 5 off, too (in 1.51, 5 puts the host on the hero slot #7, that needs G). Players 3 and 4 then start as without 5.'
+        FixSwitchesCouplingG5Guest='G off: if the host has 5 on, your car stands in front of the host hero''s garage exit in 1.51 (rear-end risk). Keep G on, or the host switches G and 5 off.'
         DiagnosticsExport='Export diagnostics for the test …';DiagnosticsExportTitle='Diagnostics export'
         DiagnosticsExportDumps="{0} crash dump(s) found ({1} MB). Add them to the test bundle?`n`nDumps contain game memory (for example player names and IP addresses). Nothing is uploaded; you decide who gets the ZIP."
         DiagnosticsExportDone="Local test bundle created:`n{0}`n`nOpen the folder?";DiagnosticsExportFailed='Diagnostics export failed: {0}';DiagnosticsExportMissing='Coop-FixSwitchExport.ps1 is missing from this package.'
@@ -28,6 +30,8 @@ $script:CoopFixSwitchTexts=@{
         FixSwitchesAllOff='Alle neuen Fixes aus';FixSwitchesRecommended='Empfehlung für den ersten Test';FixSwitchesCancel='Abbrechen'
         FixSwitchOn='aktiv';FixSwitchOff='aus';FixSwitchHostOnly='nur Host'
         FixSwitchNeedsI='aus (braucht I)';FixSwitchesCoupling='W wirkt nur zusammen mit dem Host-Server-Fix I: Schaltet der Host I ab, schaltet der Start W hier ebenfalls ab.'
+        FixSwitchNeedsG='aus (braucht G)';FixSwitchesCouplingG5Host='G aus: Der Start schaltet den Server-Fix 5 mit ab (5 setzt den Host in 1.51 auf den Heldenplatz #7, das braucht G). Spieler 3 und 4 starten dann wie ohne 5.'
+        FixSwitchesCouplingG5Guest='G aus: Hat der Host 5 an, steht dein Auto in 1.51 vor der Garagen-Ausfahrt des Host-Helden (Auffahrgefahr). G anlassen oder der Host schaltet G und 5 ab.'
         DiagnosticsExport='Diagnose für den Test exportieren …';DiagnosticsExportTitle='Diagnose-Export'
         DiagnosticsExportDumps="{0} Absturz-Dump(s) gefunden ({1} MB). Mit ins Testpaket legen?`n`nDumps enthalten Speicherinhalte des Spiels (z. B. Spielernamen, IP-Adressen). Nichts wird hochgeladen; du entscheidest, wem du das ZIP gibst."
         DiagnosticsExportDone="Lokales Testpaket erstellt:`n{0}`n`nOrdner öffnen?";DiagnosticsExportFailed='Diagnose-Export fehlgeschlagen: {0}';DiagnosticsExportMissing='Coop-FixSwitchExport.ps1 fehlt im Paket.'
@@ -155,11 +159,27 @@ function Update-CoopFixSwitchDialog($Dialog){
         # Review 25.11. (Befund 4): W gehoert zu I; ist I beim Host aus, schaltet der Start W ab (Add-CoopFixSwitchCoupling)
         $needsI=$letter -eq 'W' -and $box.Checked -and $Dialog.Role -eq 'Host' -and $Dialog.Boxes.Contains('I') -and !$Dialog.Boxes['I'].Checked
         if($needsI){$text=Get-CoopText FixSwitchNeedsI}
-        $label.Text=$text;$label.ForeColor=$(if($box.Checked -and !$needsI){$C.Accent}else{$C.Muted})
+        # 03.12. (KOPPLUNG-G5-2026-12-03.md): 5 gehoert zu G; ist G beim Host aus, schaltet der Start 5 ab (Add-CoopFixSwitchServerCoupling)
+        $needsG=$letter -eq '5' -and $box.Checked -and $Dialog.Role -eq 'Host' -and $Dialog.Boxes.Contains('G') -and !$Dialog.Boxes['G'].Checked
+        if($needsG){$text=Get-CoopText FixSwitchNeedsG}
+        $label.Text=$text;$label.ForeColor=$(if($box.Checked -and !$needsI -and !$needsG){$C.Accent}else{$C.Muted})
     }
+    if($null -eq $Dialog.NoteBase){$Dialog.NoteBase=[string]$Dialog.Note.Text}   # 03.12.: Hinweis vom Bau des Fensters
+    $Dialog.Note.Text=Get-CoopFixSwitchDialogNote $Dialog
     $off=Get-CoopFixSwitchDialogOff $Dialog
     if($Dialog.Role -eq 'Solo'){$Dialog.Environment.Text=Get-CoopText FixSwitchesSolo}
     else{$Dialog.Environment.Text=(Get-CoopFixSwitchSummaryText $off $Dialog.Role ([Environment]::GetEnvironmentVariable($script:CoopFixSwitchVariable,'Process'))).Split("`n")[1]}
+}
+# 03.12.2026 (KOPPLUNG-G5-2026-12-03.md): G abgewaehlt -> Hinweis zur G/5-Kopplung. Host mit 5 an: der Start schaltet 5 ab.
+# Gast: die Server-Auswahl kennt erst der Start (Host-Antwort), deshalb immer der Hinweis auf 5 beim Host. Sonst der Hinweis vom
+# Bau des Fensters (geerbte THERUN_FIX_OFF bzw. beim Gast die W/I-Kopplung).
+function Get-CoopFixSwitchDialogNote($Dialog){
+    $boxes=$Dialog.Boxes
+    if($boxes.Contains('G') -and $boxes.Contains('5') -and !$boxes['G'].Checked){
+        if($Dialog.Role -eq 'Guest'){return (Get-CoopText FixSwitchesCouplingG5Guest)}
+        if($Dialog.Role -eq 'Host' -and $boxes['5'].Checked){return (Get-CoopText FixSwitchesCouplingG5Host)}
+    }
+    return [string]$Dialog.NoteBase
 }
 # "Alle neuen Fixes aus" (bzw. alle an): nur Haken, die diese Rolle aendern darf.
 function Set-CoopFixSwitchDialogAll($Dialog,[bool]$Active){foreach($box in $Dialog.Boxes.Values){if($box.Enabled){$box.Checked=$Active}};Update-CoopFixSwitchDialog $Dialog}

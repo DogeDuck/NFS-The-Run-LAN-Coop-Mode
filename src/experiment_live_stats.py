@@ -51,6 +51,29 @@ the EXE on disk, so it needs no hard-coded addresses:
               server code F .garsrvd (garage car keys from the window's page: calls/overrides/debug/helper/no_page/
               bad_offset/no_slot/ai/not_set/invalid/torn/last_slot/last_key/last_site/report_calls/reported/site_s1..s3/
               state/reason/open_tries/last_error/existed, own switch routine: switch_ready, switch_off = code F off).
+              02.12. late (VERDRAHTUNG-2026-12-02.md, all optional, missing in 0c394aa6 / 498961ae-era builds without them):
+              server code D .lankicd (crash guard of the 60 s ready timeout: entered = 60 s block reached with D on,
+              native = Blaze session (native kick), skipped = kick loop skipped, last_vt = last foreign session VT
+              (0x25b6bc8 = LAN null session), session = 'lan-null'/'other'/'', c_calls/c_native/c_skipped = second
+              caller 13F2305, sw_on/sw_off = loop wrapper passes (sw_off > 0: block reached with D off = native crash
+              path), own switch routine: switch_ready, switch_off = code D off); S1 .h151s1d inside the row '5' as
+              '5'.hero151 (calls/off/matched/hero/other/observed/occupied/no_story/last_slot/last_ordinal, mode;
+              S1 follows code 5, so no own switch state), with '5'.hero151.host_first = the counters of the shipped
+              host_first_human (.storyst: calls/host_hits/native): host_hits > 0 = THERUN_HOST_NAME found the host.
+              client 'intro' = the shipped intro_catchup data block .handbkd+200 (build_handback_package.INTRO_DATA):
+              state (1 = scene/pause phase running), frozen, saw_sequence, saw_pause, mode, scenes, teleports,
+              behind_teleports, skip_not_moved/skip_near/skip_ahead, retry_armed (snapback check waiting), retry_guard,
+              snap_retries; layout_ok = the five constants of intro_catchup_adapter.data_init are where expected (else
+              the block is not read). Aborts of code 7 like run 1 in 13.41 (TUNNEL-1341-ZUGSZENE-2026-12-02.md: TP0 =
+              intro_catchup teleported after the phase began) are visible directly as 'intro.teleports' rising.
+              03.12. (JACK-REBIND-VERDRAHTUNG-2026-12-03.md, optional, missing in 4a1c4a6f and older): client row
+              'rebind' = .jkrbd of jack_mesh_rebind_adapter (Jack's mesh re-bound when a scene enables it; no code of its
+              own, it follows Y: its switch state is 'Y' in switch.off). enables = Enable of a hero mesh (VT 2480458),
+              gated = not a connected LAN story challenge, not_latched = no Show yet, alive / missing = the mesh target
+              lived / was dead or none at that Enable (the probe for the 13.41 end scene NYSam), rebound/rebound_ok/
+              changed = re-binds (MODE 1/3 only; the build ships MODE 0 = count only), sw_on/sw_off = Y wrapper passes,
+              last_state = 1 alive / 2 missing at the LAST latched Enable (0 none yet), last_mesh/last_before/last_after
+              as hex (pointers: only equal / different / zero carry information).
 Prints one JSON line whenever a value changes. Usage (after a local 2-client start with the experiment installed):
   python -I experiment_live_stats.py --session <outputs/local-checkpoint-...> [--seconds 1800]
 """
@@ -73,15 +96,21 @@ CLIENT_SECTIONS = ('.expswd', '.gridals', '.gridtrs', '.tkgates', '.jkpard', '.s
                    '.t41cud',                                     # 27.11.: code 7 (optional)
                    '.gunlkd',                                     # 27.11. abends: code 6 (optional)
                    '.gunlkm',                                     # 29.11.: code 6 menu link (optional, presence only)
-                   '.qteshmd')                                    # 29.11.: code 8 (optional)
+                   '.qteshmd',                                    # 29.11.: code 8 (optional)
+                   '.handbkd',                                    # 02.12.: intro_catchup block at +200 (optional)
+                   '.jkrbd')                                      # 03.12.: Jack mesh rebind under Y (optional)
 SERVER_SECTIONS = ('.expsvd', '.racesta', '.heliod', '.ipld', '.wrpd', '.exalltd', '.csgd', '.teamfst', '.racefst', '.cpfind',
                    '.csdld', '.cvstat',                           # 26.11. day: codes 4 and 5
                    '.csgcd',                                      # 27.11.: garage cars hold, follows C (optional)
                    '.v352td',                                     # 29.11.: code 0 (optional)
-                   '.garsrvd')                                    # 29.11. late: code F (optional)
+                   '.garsrvd',                                    # 29.11. late: code F (optional)
+                   '.h151s1d', '.lankicd',                        # 02.12. late: S1 (follows 5) and code D (optional)
+                   '.storyst')                                    # 02.12. late: host_first_human counters for S1 (optional)
 # missing in the superseded 41745363 / 7ff97db8 (.gunlkd: 8e4fd973; .gunlkm/.qteshmd/.v352td: f9c78023 / e3e77294;
-# .garsrvd: 458ebe3c)
-OPTIONAL_SECTIONS = ('.t41cud', '.csgcd', '.gunlkd', '.gunlkm', '.qteshmd', '.v352td', '.garsrvd')
+# .garsrvd: 458ebe3c; .h151s1d/.lankicd: 0c394aa6; .jkrbd: 4a1c4a6f)
+OPTIONAL_SECTIONS = ('.t41cud', '.csgcd', '.gunlkd', '.gunlkm', '.qteshmd', '.v352td', '.garsrvd', '.handbkd', '.h151s1d', '.lankicd',
+                     '.storyst', '.jkrbd')
+INTRO_DATA = 0x200                                                # build_handback_package.INTRO_DATA (checked in the test)
 
 
 def sections(source, wanted):
@@ -163,8 +192,49 @@ def digit_client_rows(read, at):
     t = read(at['.ac26td'], ac26.STATS_SIZE); b = read(at['.btlrgd'], rg.STATS_SIZE)
     td = lambda off: struct.unpack_from('<I', t, off)[0]; bd = lambda off: struct.unpack_from('<I', b, off)[0]
     return {'2': dict(own_skips=td(ac26.OWN_SKIPS), no_own=td(ac26.NO_OWN)),
-            '3': dict(dropped=bd(rg.DROPPED), passed=bd(rg.PASSED), calls=bd(rg.CALLS)), **tunnel_row(read, at),
-            **garage_unlock_row(read, at), **qte_shm_row(read, at)}
+            '3': dict(dropped=bd(rg.DROPPED), passed=bd(rg.PASSED), calls=bd(rg.CALLS)), **tunnel_row(read, at), **ols_row(read, at),
+            **garage_unlock_row(read, at), **qte_shm_row(read, at), **intro_row(read, at), **jack_rebind_row(read, at)}
+
+
+def jack_rebind_row(read, at):
+    """03.12.: Jack mesh rebind (jack_mesh_rebind_adapter, .jkrbd). No code of its own: it follows Y (switch.off of the
+    .expsw routine), so the row has no switch state; sw_on/sw_off are the passes of its Y wrapper."""
+    if '.jkrbd' not in at: return {}
+    import jack_mesh_rebind_adapter as jr
+    d = jr.decode(read(at['.jkrbd'], jr.DATA_SIZE))
+    d['last_state'] = 0 if not d['last_mesh'] else 2 if not d['last_before'] else 1     # at the last latched Enable
+    for key in ('last_mesh', 'last_before', 'last_after'): d[key] = hex(d[key])
+    return {'rebind': d}
+
+
+def intro_row(read, at):
+    """02.12.: the shipped intro_catchup (.handbkd+200, not switchable). Ticks, slots and the scene/retry times are left
+    out (they change every frame); the constants decide whether the block is the expected one."""
+    if '.handbkd' not in at: return {}
+    import intro_catchup_adapter as ic
+    raw = read(at['.handbkd'] + INTRO_DATA, ic.DATA_SIZE)
+    u = lambda off: struct.unpack_from('<I', raw, off)[0]
+    if raw[ic.CONST:ic.CONST + 20] != ic.data_init()[ic.CONST:ic.CONST + 20]:
+        return {'intro': dict(layout_ok=0)}
+    return {'intro': dict(layout_ok=1, state=u(ic.STATE), frozen=u(ic.FROZEN), saw_sequence=u(ic.SAW_SEQ),
+                          saw_pause=u(ic.SAW_PAUSE), mode=u(ic.MODE), scenes=u(ic.SCENES), teleports=u(ic.TELEPORTS),
+                          behind_teleports=u(ic.BEHIND_TP), skip_not_moved=u(ic.SKIP_MOVED), skip_near=u(ic.SKIP_NEAR),
+                          skip_ahead=u(ic.SKIP_AHEAD), retry_armed=u(ic.RETRY_ARMED), retry_guard=u(ic.RETRY_GUARD),
+                          snap_retries=u(ic.SNAP_RETRIES))}
+
+
+def ols_row(read, at):
+    """03.12.: code 7 Part 5 'One Last Shot' (.t41cud+600..+6FF). mode 2 = count only (preset), 1 = on, 0 = off.
+    Clients built before Part 5 (.t41cud 0x600) have no layout there: layout_ok 0."""
+    if '.t41cud' not in at: return {}
+    import tunnel1341_catchup_adapter as tc
+    try: raw = read(at['.t41cud'], tc.DATA_SIZE)
+    except Exception: return {'7ols': dict(layout_ok=0)}
+    if not tc.ols_layout_ok(raw): return {'7ols': dict(layout_ok=0)}
+    d = tc.decode_ols(raw)
+    for k in ('along', 'entry_gap', 'lead_loc', 'entry_d', 'speed'):
+        if k in d: d[k] = round(d[k], 1)
+    return {'7ols': dict(layout_ok=1, **d)}
 
 
 def tunnel_row(read, at):
@@ -267,8 +337,34 @@ def digit_server_rows(read, at):
     return {'4': dict(calls=dd(dl.CALLS), armed=dd(dl.ARMED), stale=dd(dl.STALE), timeout=dd(dl.TIMEOUT), gated=dd(dl.GATED),
                       elapsed_ms=dd(dl.ELAPSED), busy=dd(dl.BUSY), deadline_ms=dd(dl.DEADLINE)),
             '5': dict(selections=vd(cv.SELECT_COUNT), matrix=[vd(cv.MATRIX_COUNTS + 4 * k) for k in range(4)],
-                      fallback=vd(cv.FALLBACK), reserved=vd(cv.RESERVED), enabled=vd(cv.ENABLED)),
-            **traffic_hold_row(read, at), **garage_server_row(read, at)}
+                      fallback=vd(cv.FALLBACK), reserved=vd(cv.RESERVED), enabled=vd(cv.ENABLED), **hero151_part(read, at)),
+            **traffic_hold_row(read, at), **garage_server_row(read, at), **lan_kick_row(read, at)}
+
+
+def hero151_part(read, at):
+    """02.12. late: S1 (story_grid_151_hero_adapter, .h151s1d) inside the row '5' (no code of its own, follows 5)."""
+    if '.h151s1d' not in at: return {}
+    import story_grid_151_hero_adapter as s1
+    d = s1.read_stats(read(at['.h151s1d'], s1.STATS_SIZE))
+    for key in ('last_player', 'last_story', 'last_chal'): d[key] = hex(d[key])    # pointers: only equal / different
+    d['last_slot'] = struct.unpack('<i', struct.pack('<I', d['last_slot']))[0]
+    if '.storyst' in at:                       # host_first_human (132AC60): did THERUN_HOST_NAME find the host? (S1 risk 1)
+        import host_first_human_adapter as hf
+        h = read(at['.storyst'], hf.ROLE + 4)           # role: 0 not read yet, 1 no/too long name (native), 2 name known
+        d['host_first'] = dict(calls=struct.unpack_from('<I', h, hf.CALLS)[0], host_hits=struct.unpack_from('<I', h, hf.HOST_HITS)[0],
+                               native=struct.unpack_from('<I', h, hf.NATIVE)[0], role=struct.unpack_from('<I', h, hf.ROLE)[0])
+    return dict(hero151=d)
+
+
+def lan_kick_row(read, at):
+    """02.12. late: server code D (gamemode_lan_kick_guard_adapter, .lankicd). Its own switch routine: switch_off = code D off."""
+    if '.lankicd' not in at: return {}
+    import gamemode_lan_kick_guard_adapter as lk
+    d = lk.decode(read(at['.lankicd'], lk.DATA_SIZE)); flags, ready = d.pop('flags'), d.pop('ready')
+    vt = d['last_vt']
+    d.update(last_vt=hex(vt), session='lan-null' if vt == lk.LAN_NULL_SESSION_VT else 'other' if vt else '',
+             switch_ready=ready, switch_off=letters_off(flags, x.LAN_KICK_BITS) if ready else None)
+    return {'D': d}
 
 
 def traffic_hold_row(read, at):

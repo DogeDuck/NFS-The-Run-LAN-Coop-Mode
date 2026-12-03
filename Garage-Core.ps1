@@ -14,9 +14,6 @@ Add-Type -Namespace CoopGarage -Name Native -MemberDefinition @'
 [DllImport("kernel32.dll", SetLastError=true)] public static extern bool CloseHandle(IntPtr h);
 [DllImport("kernel32.dll", SetLastError=true)] public static extern bool IsWow64Process(IntPtr h, out bool wow);
 [DllImport("kernel32.dll", SetLastError=true)] public static extern bool ReadProcessMemory(IntPtr h, IntPtr addr, byte[] buf, int size, out IntPtr read);
-[StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
 '@
 }
 
@@ -84,34 +81,12 @@ function Save-GarageLastSelection([string]$CarId,[string]$Pack,[int]$N){
     Move-Item -LiteralPath $tmp -Destination $p -Force
 }
 
-function Save-GarageGameCapture([int]$ProcessId,[string]$Name){
-    # Nur Bildschirmfoto des Spielfensters (keine Eingaben ans Spiel).
-    if($Name -notmatch '^[A-Za-z0-9_-]{1,64}$'){throw 'Ungueltiger Bildname.'}
-    $p=Get-Process -Id $ProcessId -ErrorAction Stop
-    if($p.ProcessName -ne $script:GarageProcessName -or $p.MainWindowHandle -eq [IntPtr]::Zero){throw 'Spielfenster nicht gefunden.'}
-    if([CoopGarage.Native]::IsIconic($p.MainWindowHandle)){throw 'Spielfenster ist minimiert.'}
-    $r=New-Object CoopGarage.Native+RECT
-    if(![CoopGarage.Native]::GetWindowRect($p.MainWindowHandle,[ref]$r)){throw 'Fenstergroesse nicht lesbar.'}
-    $w=$r.Right-$r.Left;$h=$r.Bottom-$r.Top
-    if($w -lt 64 -or $h -lt 64){throw 'Spielfenster zu klein.'}
-    Add-Type -AssemblyName System.Drawing
-    $bmp=New-Object Drawing.Bitmap($w,$h)
-    try{
-        $g=[Drawing.Graphics]::FromImage($bmp);$g.CopyFromScreen($r.Left,$r.Top,0,0,$bmp.Size);$g.Dispose()
-        $dir=Join-Path (Get-GarageDataDirectory) 'previews'
-        if(!(Test-Path -LiteralPath $dir)){[void](New-Item -ItemType Directory -Path $dir)}
-        Get-ChildItem -LiteralPath $dir -Filter ($Name+'.*') | Remove-Item
-        $target=Join-Path $dir ($Name+'.png')
-        $bmp.Save($target,[Drawing.Imaging.ImageFormat]::Png)
-        return $target
-    }finally{$bmp.Dispose()}
-}
 
 # ---------------- Server-Modus (Story-Auto pro Spieler), lesender Teil ----------------
 # Der Server holt das Spielerauto in 13EAF90: ohne Debug-Liste gilt [Spieler + [2731FE4] + E0].
 # Aufrufer 13CDBB0/13D6320 (Fahrzeug-Spawn). Pro Spieler, bleibt bis die Story ein neues setzt.
 # Nur auf dem PC, auf dem NFSTR_Server.exe laeuft (Host). Die 4 Byte schreibt nur Garage-ServerWrite.ps1.
-$script:GarageServerBuilds=@('0C394AA6F687B3608170D437E6667E6AD274C2D664CB89ECA0C4BDDA650C96D9')
+$script:GarageServerBuilds=@('098176751FBF96AA23D9961F7DFDFF0CA3CFB775ED5AF3AACE692159750083C5')
 $script:GarageServerGetter='a130638e028b50042b10740c8b0050e84c199cff83c404c38b81e0000000c3'
 $script:GarageServerShaCache=@{}
 

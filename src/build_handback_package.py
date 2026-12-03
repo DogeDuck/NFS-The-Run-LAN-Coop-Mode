@@ -45,10 +45,40 @@ EXPERIMENT = VERSION.endswith('-EXPERIMENT')
 # 02.12. (identical EXE bytes 498961ae/0c394aa6, same launcher switches and preselection, same edit modules, Setup.exe and
 # direct-update deltas), but with public version, documentation and report flags. SWITCHES = the package carries the
 # switchable 0.7.15 fixes (package-manifest.json fix_switches=true); EXPERIMENT stays the private flavour only.
-SWITCH_RELEASES = ('0.7.15-TEST',)
+# 03.12.2026 (RELEASE-BAU-ALLGEMEIN-2026-12-03.md): every public pre-release with the switchable fixes is one entry here,
+# oldest first; its docs are RELEASE-NOTES-<version>-DE/EN.md (project root) and PUBLIC_DOC_TEXTS (further down).
+#   published       date of the GitHub release; None = draft (a later release takes only published ones into its history)
+#   images          client/server SHA-256 as published: the next release gets a direct-update delta from them
+#                   (patches/<side>-v0_7_15-upgrade.json for 0.7.16-TEST)
+#   experiment      the previous experiment its '-exp0715-upgrade' delta starts from; None = PREVIOUS_EXPERIMENT at build
+#                   time. Pin it when the release is published, so that a rebuild gives the same deltas.
+#   same_images_as, live_tested_as   OFFLINE-STATUS.json (live_tested_as None: not live-tested yet)
+PUBLIC_SWITCH_RELEASES = {
+    '0.7.15-TEST': dict(published='2026-12-02',
+                        images={'client': '498961aea51813c2b387e4cbab6b224f5d347ce8ad156ee292c4272a6c073456',
+                                'server': '0c394aa6f687b3608170d437e6667e6ad274c2d664cb89eca0c4bdda650c96d9'},
+                        # built ceab33d..64583a8: PREVIOUS_EXPERIMENT was the experiment installed 29.11. 18:39
+                        experiment={'client': '4330d7c0073724eaf653df8ef33adbd86feaa06b473aa1ac01f9c167811528e4',
+                                    'server': '458ebe3ca5086db420f37d1eb9eca79874373228fc8b52471698c79da1582533'},
+                        same_images_as='0.7.15-EXPERIMENT',
+                        live_tested_as='0.7.15-EXPERIMENT, 2026-12-02, two local clients on one PC'),
+    # 03.12.: draft (RELEASE-NOTES-0.7.16-TEST-DE/EN.md): server code D, S1 under 5, code 7 landing window; not live-tested
+    '0.7.16-TEST': dict(published=None, images=None, experiment=None,
+                        same_images_as='0.7.15-EXPERIMENT', live_tested_as=None),
+}
+SWITCH_RELEASES = tuple(PUBLIC_SWITCH_RELEASES)
 SWITCHES = EXPERIMENT or VERSION in SWITCH_RELEASES
+RELEASE = PUBLIC_SWITCH_RELEASES.get(VERSION)      # None for the experiment, 0.7.14 and every other version
 NUMBER = VERSION.split('-')[0]
-DEST = ROOT / ('outputs/release-' + NUMBER if PUBLIC else 'outputs/experiment-' + NUMBER if EXPERIMENT else 'outputs/handback-' + NUMBER) / ('TheRun-Coop-v' + VERSION)
+# 03.12.: THERUN_PKG_OUTDIR = another parent folder for a probe build (e.g. a scratch folder): DEST = <folder>/TheRun-Coop-v<VERSION>.
+# Never a project folder outputs/release-* or outputs/experiment-* (published/installed packages; verify writes next to DEST).
+OUTDIR = os.environ.get('THERUN_PKG_OUTDIR')
+if OUTDIR:
+    _out, _outputs = Path(OUTDIR).resolve(), (ROOT / 'outputs').resolve()
+    if _out.is_relative_to(_outputs) and _out != _outputs and _out.relative_to(_outputs).parts[0].startswith(('release-', 'experiment-')):
+        raise ValueError('THERUN_PKG_OUTDIR must not be a project outputs/release-* or outputs/experiment-* folder')
+DEST = (Path(OUTDIR).resolve() if OUTDIR else
+        ROOT / ('outputs/release-' + NUMBER if PUBLIC else 'outputs/experiment-' + NUMBER if EXPERIMENT else 'outputs/handback-' + NUMBER)) / ('TheRun-Coop-v' + VERSION)
 R2_CLIENT = 'dbf5aa0bff66153ddc9d9bd568f9bf8df666c49a457a21707cf3f204a11080d3'
 STOP_OFFSET, STOP_DATA = 0x400, 0x40
 INTRO_OFFSET, INTRO_DATA = 0x800, 0x200          # live-confirmed 16./17.11.: E6072E -> intro -> orphan -> night
@@ -450,7 +480,11 @@ ersten Test: **H, Q, E, O, 6, 8, 0 und F aus** (`THERUN_FIX_OFF=HQEO680F`), das 
   Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=4 (dann wartet C ohne Frist).
 - **5 – Startplätze für Spieler 3 und 4 (26.11.):** Spieler 3 und 4 starten in 33 von 39 Story-Rennen hinter dem Feld
   statt auf dem Platz einer KI oder des Rivalen. Spieler 1 und 2 stehen wie bisher.
-  Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=5.
+  Seit 02.12. gehört auch **1.51** dazu: Der Host startet auf dem Platz des Helden (#7), wie im Solo, statt einer KI;
+  der Gast startet als Gegner auf #1. So ist das Auto in Intro, Bergkuppe und End-Sprung auf beiden Bildschirmen das
+  Host-Auto. Der Host wird über seinen Spitznamen erkannt; passt der nicht, wird der erste Mensch der Spielerliste
+  zum Helden. Gehört zu G (1.51-Rennstart).
+  Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=5 (dann wie bisher, auch in 1.51).
 - **0 – 3.52 Verkehrs-Ende wartet auf alle (29.11.):** In 3.52 (Vegas, zu Fuß durch den Verkehr) endet die Mission am
   Verkehrs-Ende erst, wenn alle Menschen dort angekommen sind; wer zuerst ankommt, wartet. Kommt jemand nicht an (z. B.
   nach einem Absturz), geht es nach höchstens 20 s weiter. Bisher beendete der Erste 3.52 für alle. Testfunktion, in der
@@ -463,6 +497,10 @@ ersten Test: **H, Q, E, O, 6, 8, 0 und F aus** (`THERUN_FIX_OFF=HQEO680F`), das 
   `garage-server … mode=fallback`). Gäste wählen wie bisher über das Fenster des Hosts. Testfunktion, in der Vorauswahl
   **aus**. Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=F.
   Zum Testen den Haken bei F setzen bzw. `THERUN_FIX_OFF=QEHO680`.
+- **D – Absturz-Schutz nach einem Level-Wechsel (02.12.):** Nach jedem Level-Wechsel (Rückkehr ins Menü, „Continue The
+  Run“, Abspann) wartet der Server, bis jeder Mensch „bereit“ meldet. Kam das 60 s lang nicht, wollte er die Nachzügler
+  über EA-Blaze entfernen und stürzte im LAN ab (zweimal am 02.12.). Mit D wartet er einfach weiter. In der Vorauswahl
+  **an**. Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=D (dann stürzt der Server wie bisher ab).
 
 **Garage-Fenster (29.11.):** `Garage-Core.ps1` ist aufgeteilt. Das Schreiben in den Server steckt jetzt in
 `Garage-ServerWrite.ps1` (lädt nur der Host), der Foto-Download in `Garage-PhotoDownload.ps1`. Ein ungenutzter alter
@@ -476,8 +514,9 @@ Alte Verknüpfungen auf eine `.vbs` stellt der Installer auf den neuen Starter u
 über ein minimiertes Konsolenfenster statt verdeckt. Bericht: VIRENSCHUTZ-FEHLALARME-2026-11-26.md (Projekt).
 
 Seit 26.11. darf THERUN_FIX_OFF auch Ziffern 0–9 enthalten; seit 29.11. sind alle zehn vergeben (Ziffern, keine
-Zahlwörter wie „eins“). D ist reserviert. Mit F sind alle Codes vergeben; die Auswahl im Launcher darf deshalb bis zu
-63 Zeichen haben, Spiel und Server bekommen je nur ihren Teil (höchstens 31).
+Zahlwörter wie „eins“). Seit 02.12. ist auch D vergeben (Absturz-Schutz, vorher reserviert), damit sind alle 33 Codes
+im Launcher belegt; die Auswahl im Launcher darf bis zu 63 Zeichen haben, Spiel und Server bekommen je nur ihren Teil
+(höchstens 31).
 
 **Direktes Update (29.11.):** Das Paket aktualisiert auch das vorige Experiment (Client 4330d7c0, Server 458ebe3c)
 direkt. Der Installer sichert die ersetzten EXEs vorher; `Restore-Installation` geht dann auf genau diesen Stand zurück.
@@ -584,7 +623,11 @@ test: **H, Q, E, O, 6, 8, 0 and F off** (`THERUN_FIX_OFF=HQEO680F`), which is th
   Experimental, not live-tested, switch off with THERUN_FIX_OFF=4 (then C waits without a deadline).
 - **5 – start slots for players 3 and 4 (26 Nov):** players 3 and 4 start behind the field in 33 of 39 story races
   instead of on the slot of an AI car or the rival. Players 1 and 2 stand as before.
-  Experimental, not live-tested, switch off with THERUN_FIX_OFF=5.
+  Since 2 Dec it also covers **1.51**: the host starts on the hero slot (#7) like in solo, instead of an AI car; the
+  guest starts as the rival on #1. So the car of the intro, the hilltop and the final jump is the host's car on both
+  screens. The host is recognised by his nickname; if it does not match, the first human of the player list becomes
+  the hero. Belongs to G (1.51 race start).
+  Experimental, not live-tested, switch off with THERUN_FIX_OFF=5 (then as before, in 1.51 too).
 - **0 – 3.52 traffic end waits for everybody (29 Nov):** in 3.52 (Vegas, on foot through the traffic) the mission ends
   at the traffic end only when every human got there; whoever arrives first waits. If somebody does not arrive (e.g.
   after a crash), it goes on after at most 20 s. Before, the first one ended 3.52 for everybody. Test function, **off**
@@ -597,6 +640,10 @@ test: **H, Q, E, O, 6, 8, 0 and F off** (`THERUN_FIX_OFF=HQEO680F`), which is th
   `garage-server … mode=fallback`). Guests choose through the host's window as before. Test function, **off** in the
   preset. Experimental, not live-tested, switch off with THERUN_FIX_OFF=F.
   To test it tick F or use `THERUN_FIX_OFF=QEHO680`.
+- **D – crash guard after a level change (2 Dec):** after every level change (back to the menu, 'Continue The Run',
+  credits) the server waits until every human reports 'ready'. If that did not happen for 60 s, it tried to remove the
+  stragglers through EA Blaze and crashed in LAN (twice on 2 Dec). With D it simply keeps waiting. **On** in the preset.
+  Experimental, not live-tested, switch off with THERUN_FIX_OFF=D (then the server crashes as before).
 
 **Garage window (29 Nov):** `Garage-Core.ps1` is split. Writing to the server is now in `Garage-ServerWrite.ps1`
 (loaded by the host only), the photo download in `Garage-PhotoDownload.ps1`. An unused old path (ASI module) is gone.
@@ -609,8 +656,8 @@ taskbar for a moment and closes again; the four `.vbs` files are gone. The insta
 `.vbs` at the new starter. Setup.exe opens the setup through a minimized console window instead of a hidden one.
 
 Since 26 Nov THERUN_FIX_OFF may also contain the digits 0-9; since 29 Nov all ten are assigned (digits, not number
-words like 'one'). D is reserved. With F every code is assigned; the launcher choice may therefore have up to 63
-characters, the game and the server each get only their part (at most 31).
+words like 'one'). Since 2 Dec D is assigned, too (crash guard, reserved before), so all 33 launcher codes are taken;
+the launcher choice may have up to 63 characters, the game and the server each get only their part (at most 31).
 
 **Direct update (29 Nov):** the package also updates the previous experiment (client 4330d7c0, server 458ebe3c)
 directly. The installer backs up the replaced EXEs first; `Restore-Installation` then returns to exactly that state.
@@ -641,39 +688,131 @@ PUBLIC_README_DE = ('## Aktueller Stand auf Deutsch\n\n'
                     'Helden-Auto in den 1.51-Zwischensequenzen und ein Server-Absturz, wenn nach einem Level-Wechsel 60 s lang nicht alle\n'
                     '„bereit“ melden. Details stehen in den Release-Notes.\n\n'
                     'Autosound-Fixes stammen aus der Definitive Edition.\n\n')
+# 03.12.2026 (RELEASE-BAU-ALLGEMEIN-2026-12-03.md): the README/LIESMICH texts of every public switch release ({v} = its
+# version). summary: README-DE/EN.md and LIESMICH.md instead of the inherited setup block; blurb: README.md (English, top);
+# readme_de: README.md section 'Aktueller Stand auf Deutsch'. 0.7.15-TEST = the published texts above, unchanged.
+PUBLIC_DOC_TEXTS = {
+    '0.7.15-TEST': dict(summary=PUBLIC_DOC_SUMMARY, blurb=PUBLIC_README_BLURB, readme_de=PUBLIC_README_DE),
+    '0.7.16-TEST': dict(   # draft 03.12., like RELEASE-NOTES-0.7.16-TEST-DE/EN.md: not live-tested yet
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Absturz-Schutz für den Server nach einem Level-Wechsel, in 1.51 ist das Host-Auto der Held der Zwischensequenzen,\n'
+                   'und das Nachholen im 13.41-Tunnel ist genauer. Diese drei Fixes sind noch nicht live getestet und lassen sich im\n'
+                   'Launcher einzeln abschalten („Experimentelle Fixes …“). Dazu alles aus v0.7.15-TEST (1.51 bis zum Ende, Team-Ziel,\n'
+                   'Autowahl, Nachholen im 13.41-Tunnel). Neu aussehend: der Launcher mit Seitenleiste und die Garage mit Tier-Gruppen.\n'
+                   'Alle Änderungen und die bekannten Probleme stehen in **PATCH-NOTES-DE.md** und in den Release-Notes auf GitHub.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'A crash guard for the server after a level change, the host\'s car as the hero of the 1.51 cutscenes and a more exact\n'
+                   'catch-up in the 13.41 tunnel. These three fixes are not live-tested yet and can be switched off one by one in the\n'
+                   'launcher ("Experimental fixes …"). Plus everything from v0.7.15-TEST (1.51 to the end, team finish, car select,\n'
+                   'catch-up in the 13.41 tunnel). New look: the launcher with a side bar and the garage with tier groups.\n'
+                   'All changes and the known issues are in **PATCH-NOTES-EN.md** and in the release notes on GitHub.\n\n')},
+        blurb=('> **v{v}.** Server crash guard after a level change, the host\'s car as the hero of the 1.51 cutscenes and a more\n'
+               '> exact catch-up in the 13.41 tunnel, on top of v0.7.15-TEST. The three new fixes are not live-tested yet and can be\n'
+               '> switched off in the launcher; see the release notes for the known issues.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.\n'
+                   'Die veröffentlichten Downloads sind Testversionen. v{v} baut auf v0.7.15-TEST auf (1.51 bis zum Ende, Team-Ziel,\n'
+                   'Autowahl, Nachholen im 13.41-Tunnel) und bringt einen Absturz-Schutz für den Server nach einem Level-Wechsel, das\n'
+                   'Host-Auto als Held der 1.51-Zwischensequenzen und ein genaueres Nachholen im 13.41-Tunnel. Diese drei sind noch nicht\n'
+                   'live getestet. Offen sind unter anderem Jack in der Szene nach dem letzten Rennen und das Pausenmenü im Koop. Details\n'
+                   'stehen in den Release-Notes.\n\n'
+                   'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+}
 
 
-def public_docs_0715():
+def public_docs():
     """02.12.2026 (REVIEW-RELEASE-0.7.15-TEST.md B2): the version rename put the v0.7.10 setup text under the new number in
-    README-DE/EN.md and LIESMICH.md and kept the 0.7.8/0.7.10 blurb in README.md. Replace exactly those blocks."""
+    README-DE/EN.md and LIESMICH.md and kept the 0.7.8/0.7.10 blurb in README.md. Replace exactly those blocks.
+    03.12.: with the texts of this VERSION (PUBLIC_DOC_TEXTS)."""
+    texts = public_doc_texts()
     head = '# v%s — Guided setup / Geführte Installation\n' % VERSION
     for name, language in (('README-DE.md', 'de'), ('LIESMICH.md', 'de'), ('README-EN.md', 'en')):
         path = DEST / name
         text = path.read_text(encoding='utf-8-sig').replace('\r\n', '\n')
         start, end = text.find(head), text.find('# Installation — v%s\n' % VERSION)
         if text.count(head) != 1 or end <= start: raise ValueError(name + ': inherited setup block not found')
-        path.write_text(text[:start] + PUBLIC_DOC_SUMMARY[language].format(v=VERSION) + text[end:], encoding='utf-8')
+        path.write_text(text[:start] + texts['summary'][language].format(v=VERSION) + text[end:], encoding='utf-8')
     path = DEST / 'README.md'
     text = path.read_text(encoding='utf-8-sig').replace('\r\n', '\n')
     blurb = text.find('> **v%s.**' % VERSION); blurb_end = text.find('\n\n', blurb)
     section = text.find('## Aktueller Stand auf Deutsch\n'); credits = text.find('## Credits\n')
     if blurb < 0 or blurb_end < 0 or section < 0 or credits <= section: raise ValueError('README.md: blurb or German section not found')
-    text = text[:blurb] + PUBLIC_README_BLURB.format(v=VERSION) + text[blurb_end + 1:]
+    text = text[:blurb] + texts['blurb'].format(v=VERSION) + text[blurb_end + 1:]
     section = text.find('## Aktueller Stand auf Deutsch\n'); credits = text.find('## Credits\n')
-    text = text[:section] + PUBLIC_README_DE.format(v=VERSION) + text[credits:]
+    text = text[:section] + texts['readme_de'].format(v=VERSION) + text[credits:]
     path.write_text(text, encoding='utf-8')
+
+
+public_docs_0715 = public_docs      # 02.12. name
+
+
+def public_doc_texts():
+    """03.12.: README/LIESMICH texts of this VERSION; a public switch release without its own texts does not build."""
+    texts = PUBLIC_DOC_TEXTS.get(VERSION)
+    if not texts or set(texts) != {'summary', 'blurb', 'readme_de'} or set(texts['summary']) != {'de', 'en'}:
+        raise ValueError('PUBLIC_DOC_TEXTS has no complete README/LIESMICH texts for ' + VERSION)
+    return texts
 
 
 INTERNAL_NOTES = ('NIGHT-CANDIDATE.md', 'INTEGRATED-CANDIDATE.md', 'QTE-HOST-ACTOR-TEST.md')
 HISTORY_LINE = ('> Historische Notiz zu einem früheren internen Testkandidaten, beschreibt nicht v%s. Aktuell: PATCH-NOTES-DE.md.\n'
                 '> Historical note about an earlier internal test candidate, it does not describe v%s. Current: PATCH-NOTES-EN.md.\n\n')
+# 03.12.: release notes that are still a draft say so in their first lines; a draft builds (probe build, OFFLINE-STATUS
+# release_notes 'draft: …'), but never as the history of a later release
+DRAFT_MARKERS = ('Entwurf, nicht veröffentlicht', 'Draft, not published')
 
 
-def release_notes(language):
-    """(text, placeholder) of RELEASE-NOTES-<VERSION>-<DE|EN>.md, normalized to LF and ending in one blank line."""
-    path = ROOT / ('RELEASE-NOTES-%s-%s.md' % (VERSION, language.upper()))
+def release_notes(language, version=None):
+    """(text, placeholder) of RELEASE-NOTES-<version>-<DE|EN>.md (default: this VERSION), normalized to LF and ending in one
+    blank line."""
+    version = version or VERSION
+    path = ROOT / ('RELEASE-NOTES-%s-%s.md' % (version, language.upper()))
     if path.is_file(): return path.read_bytes().decode('utf-8-sig').replace('\r\n', '\n').rstrip('\n') + '\n\n', False
-    return RELEASE_NOTES_PLACEHOLDER[language] % VERSION + '\n', True
+    return RELEASE_NOTES_PLACEHOLDER[language] % version + '\n', True
+
+
+def is_draft(text):
+    """03.12.: True if release notes carry a draft marker (DRAFT_MARKERS) in their first three lines."""
+    head = '\n'.join(text.split('\n')[:3])
+    return any(marker in head for marker in DRAFT_MARKERS)
+
+
+def release_history():
+    """03.12.: the public switch releases whose notes a package of this VERSION carries, newest first: VERSION itself,
+    then every OLDER published one (a draft that was never published stays out). [] for every other flavour."""
+    if RELEASE is None: return []
+    names = list(PUBLIC_SWITCH_RELEASES)
+    return [VERSION] + [v for v in names[:names.index(VERSION)] if PUBLIC_SWITCH_RELEASES[v]['published']][::-1]
+
+
+def history_notes(language):
+    """03.12.: the notes of the older published switch releases (newest first), each final (no placeholder, no draft)."""
+    out = ''
+    for version in release_history()[1:]:
+        text, placeholder = release_notes(language, version)
+        if placeholder or is_draft(text):
+            raise ValueError('RELEASE-NOTES-%s-%s.md (published release) missing or still a draft' % (version, language.upper()))
+        out += text
+    return out
+
+
+def changelog(log):
+    """CHANGELOG.md of a public switch release (02.12., generalized 03.12.). `log` is the inherited file after the version
+    rename: its top entry is the published v0.7.10-TEST text that the rename (and once before, the source R2-MEME2) relabelled
+    to this VERSION. Its own number goes back, every rename rest in the old entries too; on top one entry (DE + EN notes)
+    per release of release_history(), newest first, each followed by '---'."""
+    inherited = '# v%s — ' % VERSION
+    if not log.startswith(inherited): raise ValueError('CHANGELOG.md does not start with the relabelled inherited entry')
+    # the inherited top entry is the published v0.7.10-TEST text (its source R2-MEME2 had relabelled it once already)
+    if 'DE: OneDrive-Sicherung korrigiert' not in log[:600]: raise ValueError('inherited CHANGELOG entry is not the v0.7.10-TEST text')
+    log = ('# v0.7.10-TEST — ' + log[len(inherited):]).replace(VERSION, '0.7.10-TEST')   # every rename rest in the old entries
+    entries = ''
+    for i, version in enumerate(release_history()):
+        de, en = release_notes('de', version)[0], release_notes('en', version)[0]
+        if i and (is_draft(de) or is_draft(en)): raise ValueError('CHANGELOG: notes of the published %s are a draft' % version)
+        entries += de + '\n' + en + '---\n\n'
+    return entries + log
 
 
 HANDBACK_SOURCES = ('scene_ai_orphan_release_adapter.py', 'orphan_stop_release_adapter.py', 'lanes_151_adapter.py',
@@ -716,7 +855,13 @@ EXPERIMENT_SOURCES = ('experiment_switches.py', 'test_experiment_switches.py', '
                       # as soon as the EXE has .garsrvd
                       'garage_server_shm_adapter.py',
                       # 29.11. late (PE-KOPF-PLATZ-2026-11-29.md, review H2): client header room, imported by experiment_switches.client
-                      'pe_header_room.py', 'test_pe_header_room.py')
+                      'pe_header_room.py', 'test_pe_header_room.py',
+                      # 02.12. late (VERDRAHTUNG-2026-12-02.md): S1 (1.51 host on #7, follows 5) and server code D (crash
+                      # guard); experiment_switches.server and experiment_live_stats import both
+                      'story_grid_151_hero_adapter.py', 'gamemode_lan_kick_guard_adapter.py',
+                      # 03.12. (JACK-REBIND-VERDRAHTUNG-2026-12-03.md): Jack mesh rebind under Y (mode 0, count only);
+                      # experiment_switches.client and experiment_live_stats import it
+                      'jack_mesh_rebind_adapter.py')
 # 27.11.: the superseded experiment gets a direct upgrade delta patches/<side>-exp0715-upgrade.json (exact images from
 # frozen_builds, full SHA-256 checked); Install-Coop.ps1 accepts the suffix after '-handback-upgrade'.
 # 27.11. abends: the previous experiment is the one installed 27.11. 02:27 (client 8e4fd973, server e3e77294; before: 41745363 /
@@ -724,17 +869,50 @@ EXPERIMENT_SOURCES = ('experiment_switches.py', 'test_experiment_switches.py', '
 # 27.11. spaet (PAKET-EXPERIMENT-2026-11-18.md section 17): previous = the one installed 27.11. abends (client 597e14f8, server e3e77294).
 # 29.11. (section 18): previous = the one installed 27.11. spaet (client f9c78023, server e3e77294); both sides change now.
 # 29.11. late (section 19): previous = the one installed 29.11. 18:39 (client 4330d7c0, server 458ebe3c); both sides change.
-PREVIOUS_EXPERIMENT = {'client': '4330d7c0073724eaf653df8ef33adbd86feaa06b473aa1ac01f9c167811528e4',
-                       'server': '458ebe3ca5086db420f37d1eb9eca79874373228fc8b52471698c79da1582533'}
+PREVIOUS_EXPERIMENT = {'client': '498961aea51813c2b387e4cbab6b224f5d347ce8ad156ee292c4272a6c073456',
+                       'server': '0c394aa6f687b3608170d437e6667e6ad274c2d664cb89eca0c4bdda650c96d9'}
+# 02.12. late: previous = 498961ae/0c394aa6, installed as 0.7.15-TEST (same EXEs as the live-tested experiment); the public
+# 0.7.15-TEST build itself keeps its own direct-update source via git (ceab33d..64583a8 used 4330d7c0/458ebe3c)
+# 03.12.: ... and now in PUBLIC_SWITCH_RELEASES['0.7.15-TEST']['experiment'] (direct_update_sources)
 PREVIOUS_EXPERIMENT_SUFFIX = '-exp0715-upgrade'
+
+
+def direct_update_sources():
+    """03.12. (RELEASE-BAU-ALLGEMEIN-2026-12-03.md): [(suffix, {'client': sha256, 'server': sha256})], the extra upgrade
+    deltas patches/<side><suffix>.json of this flavour, in the order Install-Coop.ps1 tries them.
+    EXPERIMENT: the previous experiment (PREVIOUS_EXPERIMENT, '-exp0715-upgrade'), as since 27.11.
+    Public switch release: every older PUBLISHED switch release, newest first ('-v0_7_15-upgrade' from the published
+    0.7.15-TEST images), then the experiment the release pins ('experiment', or PREVIOUS_EXPERIMENT while that is None).
+    A source with the same images as an earlier one is left out (the same delta twice). [] without SWITCHES."""
+    if not SWITCHES: return []
+    plan = []
+    if RELEASE is not None:
+        for version in release_history()[1:]:
+            images = PUBLIC_SWITCH_RELEASES[version]['images']
+            if not images: raise ValueError('published switch release %s without its images' % version)
+            plan.append(('-v%s-upgrade' % version.split('-')[0].replace('.', '_'), images))
+        plan.append((PREVIOUS_EXPERIMENT_SUFFIX, RELEASE['experiment'] or PREVIOUS_EXPERIMENT))
+    else:
+        plan.append((PREVIOUS_EXPERIMENT_SUFFIX, PREVIOUS_EXPERIMENT))
+    sources = []
+    for suffix, images in plan:
+        images = {kind: images[kind] for kind in ('client', 'server')}
+        if any(images == seen for _, seen in sources): continue
+        sources.append((suffix, images))
+    return sources
+
+
+def previous_image(kind, digest):
+    """Exact bytes of an earlier client/server `digest` (frozen_builds: backup base + package or superseded delta)."""
+    import frozen_builds
+    raw = frozen_builds.image(digest[:8])
+    if sha(raw) != digest: raise ValueError('direct-update source %s is not %s' % (kind, digest[:8]))
+    return raw
 
 
 def previous_experiment(kind):
     """Exact bytes of the superseded experiment client/server (frozen_builds: backup base + superseded delta)."""
-    import frozen_builds
-    raw = frozen_builds.image(PREVIOUS_EXPERIMENT[kind][:8])
-    if sha(raw) != PREVIOUS_EXPERIMENT[kind]: raise ValueError('previous experiment %s is not %s' % (kind, PREVIOUS_EXPERIMENT[kind][:8]))
-    return raw
+    return previous_image(kind, PREVIOUS_EXPERIMENT[kind])
 
 
 def main():
@@ -742,10 +920,14 @@ def main():
     # 26.11.: an EMPTY leftover folder (e.g. locked as a tool's working directory after moving its content to
     # outputs/superseded) is reused; anything inside still aborts
     if DEST.exists() and (not DEST.is_dir() or any(DEST.iterdir())): raise ValueError('Never silently overwrite a candidate')
+    if RELEASE is not None:                      # 03.12.: docs of a public switch release complete before the long image build
+        public_doc_texts(); [history_notes(language) for language in NOTES]
     import build_cutscene_night_candidate as cand
     before_client = cand.build_client(cand.base('client'))[0]; before_server = server_before()
     client, cr, server, sr = final_images(before_client, before_server)
-    prev_images = {k: previous_experiment(k) for k in ('client', 'server')} if SWITCHES else {}   # 27.11.: direct upgrade (02.12.: also 0.7.15-TEST)
+    # 27.11.: direct upgrade from the previous experiment (02.12.: also 0.7.15-TEST; 03.12.: + older published switch releases)
+    sources = direct_update_sources()
+    prev_images = {suffix: {k: previous_image(k, images[k]) for k in ('client', 'server')} for suffix, images in sources}
     DEST.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(SOURCE, DEST, dirs_exist_ok=True)
     for kind, before, after in (('client', before_client, client), ('server', before_server, server)):
@@ -755,10 +937,10 @@ def main():
             write(path, change)
         write(DEST / 'patches' / (kind + '-handback-upgrade.json'),
               delta('Need For Speed The Run.exe' if kind == 'client' else 'NFSTR_Server.exe', before, after))
-        if kind in prev_images:                  # 27.11.: superseded experiment -> this build, checked both ways
-            change = delta('Need For Speed The Run.exe' if kind == 'client' else 'NFSTR_Server.exe', prev_images[kind], after)
-            if apply(prev_images[kind], change) != after or reverse_apply(after, change) != prev_images[kind]: raise ValueError('Delta mismatch')
-            write(DEST / 'patches' / (kind + PREVIOUS_EXPERIMENT_SUFFIX + '.json'), change)
+        for suffix, images in prev_images.items():   # 27.11.: superseded experiment -> this build, checked both ways
+            change = delta('Need For Speed The Run.exe' if kind == 'client' else 'NFSTR_Server.exe', images[kind], after)
+            if apply(images[kind], change) != after or reverse_apply(after, change) != images[kind]: raise ValueError('Delta mismatch')
+            write(DEST / 'patches' / (kind + suffix + '.json'), change)
     for path in DEST.rglob('*'):
         if path.is_file() and path.suffix.lower() in ('.ps1', '.md', '.json', '.cmd', '.vbs') and not path.is_relative_to(DEST / 'patches') and not path.is_relative_to(DEST / 'addons'):
             s = path.read_text(encoding='utf-8-sig')
@@ -766,7 +948,7 @@ def main():
                 s = s.replace(old, new).replace(old.upper(), new.upper())
             if path.name == 'Install-Coop.ps1':
                 s = sel.replace_once(s, "'-night-upgrade','-meme-upgrade'))", "'-night-upgrade','-meme-upgrade','-handback-upgrade'%s))"
-                                     % (",'%s'" % PREVIOUS_EXPERIMENT_SUFFIX if SWITCHES else ''))
+                                     % ''.join(",'%s'" % suffix for suffix, _ in sources))
             path.write_text(s, encoding='utf-8-sig' if path.suffix.lower() == '.ps1' else 'utf-8')
     if SWITCHES:                                 # 02.12.: package feature for the edit modules below (final manifest: further down)
         staged = load(DEST / 'package-manifest.json')
@@ -795,34 +977,32 @@ def main():
     if SWITCHES:                                 # 25.11.: launcher switches for THERUN_FIX_OFF + diagnostic test bundle (LAUNCHER-SCHALTER-2026-11-25.md)
         import fix_switch_launcher_edits         # after the partner key, LAN and L3 edits (shared ValidateForm anchor line)
         if not all(fix_switch_launcher_edits.apply_dir(DEST).values()): raise ValueError('fix switch launcher edits not applied to package')
+    import launcher_theme_edits                  # 03.12.: L1 look + Coop-UiTheme.ps1 (ROADMAP-LAUNCHER-GARAGE-2026-12-03.md), after
+    if not all(launcher_theme_edits.apply_dir(DEST).values()): raise ValueError('launcher theme edits not applied to package')   # all launcher edits
     # 26.11. (Review Befund 1): build lock, a source with home path / account / machine name / e-mail aborts the copy
     for name in HANDBACK_SOURCES + (EXPERIMENT_SOURCES if SWITCHES else ()):
         privacy.copy_source_checked(ROOT / name, DEST / 'src' / name)
-    placeholders = []
+    placeholders, drafts = [], []
     for language, text in NOTES.items():
         if EXPERIMENT: text = EXPERIMENT_NOTES[language] + text
         elif SWITCHES:                           # 02.12.: public release notes on top of the 0.7.14 history
-            notes, placeholder = release_notes(language); text = notes + text
+            # 03.12.: between them the notes of the older published switch releases (0.7.16-TEST: those of 0.7.15-TEST)
+            notes, placeholder = release_notes(language); text = notes + history_notes(language) + text
             if placeholder: placeholders.append(language); print('WARNING: RELEASE-NOTES-%s-%s.md missing, placeholder used' % (VERSION, language.upper()))
+            elif is_draft(notes): drafts.append(language); print('WARNING: RELEASE-NOTES-%s-%s.md is still a draft' % (VERSION, language.upper()))
         (DEST / ('PATCH-NOTES-' + language.upper() + '.md')).write_text(text, encoding='utf-8')
     if PUBLIC and SWITCHES and not placeholders:  # 02.12.: own CHANGELOG entry; the version rename above had relabelled
         path = DEST / 'CHANGELOG.md'              # the inherited top entry (v<source> -> v<this>), put its own number back
-        log = path.read_text(encoding='utf-8-sig')
-        inherited = '# v%s — ' % VERSION
-        if not log.startswith(inherited): raise ValueError('CHANGELOG.md does not start with the relabelled inherited entry')
-        # the inherited top entry is the published v0.7.10-TEST text (its source R2-MEME2 had relabelled it once already)
-        if 'DE: OneDrive-Sicherung korrigiert' not in log[:600]: raise ValueError('inherited CHANGELOG entry is not the v0.7.10-TEST text')
-        log = ('# v0.7.10-TEST — ' + log[len(inherited):]).replace(VERSION, '0.7.10-TEST')   # every rename rest in the old entries
-        entry = release_notes('de')[0] + '\n' + release_notes('en')[0]
-        path.write_text(entry + '---\n\n' + log, encoding='utf-8')
-        public_docs_0715()                        # 02.12. (review B2): README/LIESMICH blocks of v0.7.10 under the new number
+        path.write_text(changelog(path.read_text(encoding='utf-8-sig')), encoding='utf-8')   # 03.12.: + older releases' entries
+        public_docs()                             # 02.12. (review B2): README/LIESMICH blocks of v0.7.10 under the new number
     report = dict(version=VERSION, client_sha256=sha(client), server_sha256=sha(server), client=cr, server=sr,
                   installed=False, published=False, gameplay_verified=False)
     if EXPERIMENT: report.update(experiment=True, private=True, never_publish=True, live_tested=False)
-    elif SWITCHES:                               # 02.12.: same images as the experiment, public flags
+    elif SWITCHES:                               # 02.12.: same images as the experiment, public flags (03.12.: per release)
         report.update(experiment=False, fix_switches=True, private=False, never_publish=False,
-                      same_images_as='0.7.15-EXPERIMENT', live_tested_as='0.7.15-EXPERIMENT, 2026-12-02, two local clients on one PC',
-                      release_notes='placeholder: ' + ','.join(placeholders) if placeholders else 'RELEASE-NOTES-%s-DE/EN.md' % VERSION)
+                      same_images_as=RELEASE['same_images_as'], live_tested_as=RELEASE['live_tested_as'],
+                      release_notes='placeholder: ' + ','.join(placeholders) if placeholders else
+                                    ('draft: ' if drafts else '') + 'RELEASE-NOTES-%s-DE/EN.md' % VERSION)
     write(DEST / 'OFFLINE-STATUS.json', report)
     write(DEST / 'GAMEPLAY-STATUS.json', dict(version=VERSION, gameplay_verified=False, installed=False, published=False,
           open=['live test of car handback (10.5)', 'guest teleport reception', 'camera/Jack', 'real 3-4PC session']))
@@ -850,6 +1030,10 @@ def main():
         import garage_server_shm_adapter as gs
         if gs.check(server) != 'patched': raise ValueError('experiment server without the garage page (code F)')
         manifest.update(garage_server_shm=True)
+        # 02.12. late (VERDRAHTUNG-2026-12-02.md): S1 and the crash guard D are server-only; no launcher flag needed
+        import story_grid_151_hero_adapter as s1, gamemode_lan_kick_guard_adapter as lk
+        if s1.check(server) != 'patched' or lk.check(server) != 'patched':
+            raise ValueError('experiment server without S1 (13D6446) or the crash guard D (14043AE/13F2305)')
     write(DEST / 'package-manifest.json', manifest); verify_manifest(DEST, manifest)
     archive = Path(str(DEST) + '.zip')
     with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED) as z:
@@ -857,7 +1041,9 @@ def main():
             if path.is_file(): z.write(path, DEST.name + '/' + path.relative_to(DEST).as_posix())
     # 26.11. early (Review 26.11. Befund 1, item 4): the receipt next to the zip names the zip relative to the project
     # (no account path); any other string with the home path is written as %USERPROFILE%
-    report.update(zip=archive.relative_to(ROOT).as_posix(), zip_sha256=sha(archive.read_bytes()))
+    # 03.12.: a probe build in THERUN_PKG_OUTDIR outside the project names the full path (mask_home hides the account)
+    zip_name = archive.relative_to(ROOT).as_posix() if archive.is_relative_to(ROOT) else str(archive)
+    report.update(zip=zip_name, zip_sha256=sha(archive.read_bytes()))
     report = privacy.mask_home(report)
     write(DEST.parent / 'handback-receipt.json', report)
     print(json.dumps(report, indent=2))

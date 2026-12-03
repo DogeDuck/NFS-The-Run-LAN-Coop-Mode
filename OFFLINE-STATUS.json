@@ -1,7 +1,7 @@
 {
-  "version": "0.7.15-TEST",
-  "client_sha256": "498961aea51813c2b387e4cbab6b224f5d347ce8ad156ee292c4272a6c073456",
-  "server_sha256": "0c394aa6f687b3608170d437e6667e6ad274c2d664cb89eca0c4bdda650c96d9",
+  "version": "0.7.16-TEST",
+  "client_sha256": "5ae8b683afeb3cfa47bcf6f6284221ed8fe1c7494cc04bc7cce00843166ad04a",
+  "server_sha256": "098176751fbf96aa23d9961f7dfdff0ca3cfb775ed5af3aace692159750083c5",
   "client": {
     "post_finish_stop": {
       "code": "0x2ba4000",
@@ -39,7 +39,7 @@
     "sequence_gate": false,
     "gameplay_verified": false,
     "experiment": {
-      "sha256": "498961aea51813c2b387e4cbab6b224f5d347ce8ad156ee292c4272a6c073456",
+      "sha256": "5ae8b683afeb3cfa47bcf6f6284221ed8fe1c7494cc04bc7cce00843166ad04a",
       "switch_code": "0x2ba8000",
       "switch_data": "0x2baa000",
       "routine": "0x2ba8800",
@@ -323,7 +323,8 @@
         "3": "current-rival filter (.btlrg)",
         "7": "catch-up per player (own codes 7 off, 9 part 1 only)",
         "6": "garage unlock in the client (own code 6 off -> Unlock-Coop-Garage.ps1 as before); menu link E6073A (also before the first stage)",
-        "8": "QTE mirror over the named page THERUN_COOP_SHM (own code 8 off -> static block, qte_mirror_net.ps1 as before)"
+        "8": "QTE mirror over the named page THERUN_COOP_SHM (own code 8 off -> static block, qte_mirror_net.ps1 as before)",
+        "Y+": "Jack mesh rebind 8D5DF9 under Y, mode 0 (0 = count only)"
       },
       "e_replay": [
         "0x2ba9000",
@@ -348,7 +349,7 @@
         "data": "0x2bc9000",
         "s1": "0x2bc7000",
         "s2": "0x2bc7040",
-        "init": "0x2bc8400",
+        "init": "0x2bc8f00",
         "site": "0x901617",
         "intro_sites": [
           "0x2ba1a59",
@@ -363,6 +364,18 @@
           "data": "0x2bc9400",
           "jump_m": 100.0,
           "win_ms": 10000
+        },
+        "ols": {
+          "data": "0x2bc9600",
+          "mode": 2,
+          "mode_name": "observe",
+          "ols_r": 350.0,
+          "hide_ms": [
+            4000,
+            12000
+          ],
+          "grace_ms": 1000,
+          "deadline_ms": 8000
         },
         "own_codes": {
           "7": 1,
@@ -441,6 +454,26 @@
         "free_after": 200,
         "slots_after": 5
       },
+      "jack_rebind": {
+        "code": "0x2bcf000",
+        "data": "0x2bd0000",
+        "wrapper": "0x2bcf000",
+        "stub": "0x2bcf040",
+        "site": "0x8d5df9",
+        "previous": "0x1187ff0",
+        "show_target": "0x2ba8540",
+        "init": "0x2ba8800",
+        "flags": "0x2baa1c0",
+        "bit": "0x400",
+        "letter": "Y",
+        "mode": 0,
+        "counters": "0x2bd0000",
+        "wired": true,
+        "installed": false,
+        "gameplay_verified": false,
+        "slots_left": 3,
+        "chain": "8D5DF9 -> Y switch (.expsw routine) -> .jkrbc+40 / 1187FF0"
+      },
       "sections": [
         ".expsw",
         ".expswd",
@@ -478,7 +511,9 @@
         ".gunlkd",
         ".gunlkm",
         ".qteshm",
-        ".qteshmd"
+        ".qteshmd",
+        ".jkrbc",
+        ".jkrbd"
       ],
       "installed": false,
       "gameplay_verified": false
@@ -534,7 +569,7 @@
       "gameplay_verified": false
     },
     "experiment": {
-      "sha256": "0c394aa6f687b3608170d437e6667e6ad274c2d664cb89eca0c4bdda650c96d9",
+      "sha256": "098176751fbf96aa23d9961f7dfdff0ca3cfb775ed5af3aace692159750083c5",
       "switch_code": "0x2baa000",
       "switch_data": "0x2bad000",
       "routine": "0x2baa800",
@@ -906,6 +941,45 @@
           "F": 1
         }
       },
+      "hero151": {
+        "code": "0x2bbb000",
+        "stats": "0x2bbc000",
+        "site": "0x13d6446",
+        "previous": "0x2baa280",
+        "init": "0x2baa800",
+        "flags": "0x2bad1c0",
+        "five_on": "0x2bb2000",
+        "five_off": "0x2b86000",
+        "mode": 1,
+        "guid": "6f244028-7f50-4db1-b7c1-4ce150b0b77d",
+        "code_off": "5",
+        "wired": true,
+        "installed": false,
+        "gameplay_verified": false,
+        "chain": "S1 .h151s1 -> 5 wrapper (.expsv entry 10) -> .cvgrid / .spngrid"
+      },
+      "lan_kick": {
+        "code": "0x2bbd000",
+        "stats": "0x2bbe000",
+        "loop_wrapper": "0x2bbd000",
+        "call_wrapper": "0x2bbd040",
+        "guard": "0x2bbd080",
+        "call_guard": "0x2bbd100",
+        "replay": "0x2bbd140",
+        "routine": "0x2bbd200",
+        "flags": "0x2bbe1c0",
+        "site": "0x14043ae",
+        "call_site": "0x13f2305",
+        "resume": "0x14043b5",
+        "kick": "0x13caf90",
+        "off_code": "D",
+        "installed": false,
+        "wired": true,
+        "gameplay_verified": false,
+        "own_codes": {
+          "D": 1
+        }
+      },
       "installed": false,
       "gameplay_verified": false
     }
@@ -918,6 +992,6 @@
   "private": false,
   "never_publish": false,
   "same_images_as": "0.7.15-EXPERIMENT",
-  "live_tested_as": "0.7.15-EXPERIMENT, 2026-12-02, two local clients on one PC",
-  "release_notes": "RELEASE-NOTES-0.7.15-TEST-DE/EN.md"
+  "live_tested_as": null,
+  "release_notes": "RELEASE-NOTES-0.7.16-TEST-DE/EN.md"
 }

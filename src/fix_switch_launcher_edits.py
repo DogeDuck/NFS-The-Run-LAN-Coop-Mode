@@ -71,6 +71,21 @@ server (only around Start-Process, an inherited name is removed otherwise); laun
 The window writes the wishes onto the page (Garage-ServerWrite.ps1) and falls back to process writes (WPM) on its own.
 02.12.2026 (RELEASE-0.7.15-TEST-BAU.md): also applied to the public 0.7.15-TEST (build_handback_package SWITCHES). The
 launcher section shows for '*-EXPERIMENT' or package-manifest.json fix_switches=true (Test-CoopFixSwitchPackage, NAME_ONLY).
+02.12.2026 late (VERDRAHTUNG-2026-12-02.md): server code 'D' (gamemode_lan_kick_guard_adapter, own routine copy:
+experiment_switches.LAN_KICK_BITS, crash guard of the native 60 s ready timeout after a level change) is the 33rd code and
+the last catalog entry; it was reserved before (fix_switches.RESERVED is empty now). It is ON in the preselection, which
+stays QEHO680F (DEFAULT_OFF unchanged): with D off the native server crash 1A4A5A3 stays, the guard only acts on that path.
+A saved choice whose FixKnown does not know D gets D from the preselection (on). 'All off' has 33 codes; per process
+it stays at most 31 (client 20 + P R S, server 13). The text of 5 names S1 (1.51 host on the solo slot #7, no own code).
+No new launcher function, no new package file.
+03.12.2026 (KOPPLUNG-G5-2026-12-03.md): G/5 coupling like W/I. S1 (under server code 5) needs G (client, 1.51 race start;
+SZENEN-AUTO-151-S1-2026-12-02.md risk 4), and the server never sees the client switches. Coop-FixSwitch.ps1: G off in the
+host's game -> 5 off in the host's server (Add-CoopFixSwitchServerCoupling, record/launcher.log coupled=5, a warning); a guest
+with G off whose host server has 5 on only gets a warning (Add-CoopFixSwitchPeerG5Warning): it cannot change the running
+host server, and no coupling ever switches a fix on. Coop-FixSwitchDialog.ps1: 5 shows 'aus (braucht G)' / 'off (needs G)'
+on the host while G is unticked, the note under the rows explains the coupling (host) or the risk (guest). Catalog unchanged.
+check_dir: a '*-EXPERIMENT' package built before (4a1c4a6f/09817675) may carry both files without the coupling (BEFORE_G5,
+like NAME_ONLY); both files must agree (result key g5_coupling), a package without the suffix needs the new copies.
 Nothing here starts the game, the launcher or a server, and nothing writes outside the given package directory.
 """
 import argparse
@@ -91,6 +106,8 @@ SOURCE_DIRS = {'qte_mirror_shm.ps1': ROOT}       # every other new file comes fr
 # 29.11.: 8 is off in the preselection, too: qte_mirror_net.ps1 stays the default QTE mirror until 8 is live-tested.
 # 29.11. (VERDRAHTUNG-2026-11-29.md): server code 0 (3.52 traffic hold) is off as well until it is live-tested.
 # 29.11. late (GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md): server code F (garage over the page) is off until it is live-tested.
+# 02.12. late (VERDRAHTUNG-2026-12-02.md): server code D (crash guard) stays ON, so DEFAULT_OFF is unchanged (preset QEHO680F);
+# S1 follows 5 and is on as well.
 DEFAULT_OFF = 'HQEO680F'
 # Short descriptions (DE, EN). Letters that fix_switches.py does not know are ignored; a letter added there without an
 # entry here falls back to experiment_switches.LETTERS (German text for both languages), so the build never fails.
@@ -140,8 +157,11 @@ DESCRIPTIONS = {
           'Eliminator: the new rival after a retry gets through (only a duplicate START of the running rival is dropped)'),
     '4': ('Server: Frist 90 s für die Autowahl (C): wer dann noch wählt, behält sein altes Auto; ohne C wirkungslos',
           'Server: 90 s deadline for the car select (C): whoever still chooses keeps the old car; no effect without C'),
-    '5': ('Server: Startplätze für Spieler 3 und 4 hinter dem Feld (33 von 39 Rennen), Spieler 1 und 2 wie bisher',
-          'Server: start slots for players 3 and 4 behind the field (33 of 39 races), players 1 and 2 as before'),
+    # 02.12. late: S1 (story_grid_151_hero_adapter) has no code of its own, it follows 5; it needs G on (1.51 race start)
+    '5': ('Server: Startplätze für Spieler 3 und 4 hinter dem Feld (33 von 39 Rennen), Spieler 1 und 2 wie bisher. '
+          'Dazu 1.51: der Host startet auf dem Platz des Helden (#7), wie im Solo, der Gast als Gegner auf #1 (gehört zu G)',
+          'Server: start slots for players 3 and 4 behind the field (33 of 39 races), players 1 and 2 as before. '
+          'Also 1.51: the host starts on the hero slot (#7) like in solo, the guest as the rival on #1 (belongs to G)'),
     # 27.11. abends (section 16): code 6 (garage_unlock_native_adapter, own switch routine); off = the old script as fallback
     # 27.11. abends after the review (G1/G2): test function, off in the preselection; the text says why
     # 29.11. (GARAGE-MENU-2026-11-29.md): the menu link E6073A unlocks in the menu, too; automatic fallback since 27.11. spaet
@@ -175,6 +195,13 @@ DESCRIPTIONS = {
           'Server (letter F): garage cars without access to the server process: the host garage window creates a memory page, '
           'the server reads the chosen car there at every spawn. Test function; if the server does not open the page, the window '
           'writes as before automatically. Off (preset) = as before, the window writes into the server process'),
+    # 02.12. late (VERDRAHTUNG-2026-12-02.md): server code D (gamemode_lan_kick_guard_adapter, own switch routine); ON in the preset
+    'D': ('Server (Buchstabe D): Absturz-Schutz nach einem Level-Wechsel. Meldet sich 60 s lang nicht jeder bereit '
+          '(z. B. Menü, lange Zwischensequenz, Abspann), wollte der Server Spieler über Blaze entfernen und stürzte im LAN ab. '
+          'An (Vorauswahl) = der Server wartet weiter; aus = wie bisher, der Server stürzt dann ab',
+          'Server (letter D): crash guard after a level change. If not everybody reports ready for 60 s (e.g. menu, long '
+          'cutscene, credits), the server tried to remove players through Blaze and crashed in LAN. '
+          'On (preset) = the server keeps waiting; off = as before, the server then crashes'),
 }
 BLOCK = re.compile(r'# BEGIN FIX CATALOG.*?# END FIX CATALOG', re.S)
 PS_QUOTES = '‘’‚‛'          # PowerShell treats these as single quotes, too
@@ -195,6 +222,41 @@ NAME_ONLY = (
      "        return (($manifest.fix_switches -is [bool]) -and $manifest.fix_switches)\n",
      "        return ([string]$manifest.version) -cmatch '-EXPERIMENT$'\n"),
 )
+# 03.12.2026 (KOPPLUNG-G5-2026-12-03.md): the G/5 coupling as the two files looked before it (packaged_file(before_g5=True)).
+# Per file, in this order: (start, end, text before 03.12.) - the start text occurs exactly once; the span from it up to the
+# first end text after it (end None = only the start text) is replaced by the old text.
+BEFORE_G5 = {
+    'Coop-FixSwitch.ps1': (
+        ('# 03.12.2026 (KOPPLUNG-G5-2026-12-03.md): 5 gehoert zu G.', '\n# BEGIN FIX CATALOG', ''),
+        ('nur die W/I- und die G/5-Kopplung greifen', None, 'nur die W/I-Kopplung greift'),
+        ('(Add-CoopFixSwitchServerCoupling (Add-CoopFixSwitchCoupling $result $result.Server) -Raw))', None,
+         '(Add-CoopFixSwitchCoupling $result $result.Server))'),
+        ('(Add-CoopFixSwitchServerCoupling (Add-CoopFixSwitchCoupling $result $result.Server)))', None,
+         '(Add-CoopFixSwitchCoupling $result $result.Server))'),
+        ('# 03.12.2026 (KOPPLUNG-G5-2026-12-03.md): G/5-Kopplung.', '# Server-Buchstaben aus der Antwort des Hosts', ''),
+        ('(Add-CoopFixSwitchPeerG5Warning (Add-CoopFixSwitchCoupling $FixEnvironment $server) $server)', None,
+         '(Add-CoopFixSwitchCoupling $FixEnvironment $server)'),
+    ),
+    'Coop-FixSwitchDialog.ps1': (
+        ("        FixSwitchNeedsG='off (needs G)'", "        DiagnosticsExport='Export diagnostics", ''),
+        ("        FixSwitchNeedsG='aus (braucht G)'", "        DiagnosticsExport='Diagnose", ''),
+        ('        # 03.12. (KOPPLUNG-G5-2026-12-03.md): 5 gehoert zu G', '        $label.Text=$text;', ''),
+        ('-and !$needsI -and !$needsG)', None, '-and !$needsI)'),
+        ('    if($null -eq $Dialog.NoteBase)', '    $off=Get-CoopFixSwitchDialogOff $Dialog', ''),
+        ('# 03.12.2026 (KOPPLUNG-G5-2026-12-03.md): G abgewaehlt', '# "Alle neuen Fixes aus"', ''),
+    ),
+}
+
+
+def before_g5_text(name, text):
+    """The text of a BEFORE_G5 file without the G/5 coupling (LF text in, LF text out)."""
+    for start, end, old in BEFORE_G5[name]:
+        if text.count(start) != 1: raise ValueError('%s: G/5 text not unique/absent: %r' % (name, start[:60]))
+        i = text.index(start)
+        j = i + len(start) if end is None else text.find(end, i + len(start))
+        if j < 0: raise ValueError('%s: G/5 end text absent: %r' % (name, end[:60]))
+        text = text[:i] + old + text[j:]
+    return text
 
 
 def ps(text):
@@ -229,6 +291,12 @@ def garage_server_bits():
     return dict(xs.GARAGE_SERVER_BITS)
 
 
+def lan_kick_bits():
+    """02.12. late: server code D (registered in experiment_switches, not fix_switches). No fallback, same reason as code 8."""
+    import experiment_switches as xs
+    return dict(xs.LAN_KICK_BITS)
+
+
 def catalog():
     """[(letter, side, de, en)] in report order (experiment_switches.LETTERS), then any further letter of fix_switches."""
     client = list(fs.EXPERIMENT_CLIENT_BITS) + list(fs.EXPERIMENT_CLIENT_OWN_BITS)   # 27.11.: 7/9 (own routine copy)
@@ -237,6 +305,7 @@ def catalog():
     server = list(fs.EXPERIMENT_SERVER_BITS)
     server += [k for k in vegas_traffic_bits() if k not in server and k not in client]   # 29.11.: 0 (own routine copy)
     server += [k for k in garage_server_bits() if k not in server and k not in client]   # 29.11. late: F (own routine copy)
+    server += [k for k in lan_kick_bits() if k not in server and k not in client]        # 02.12. late: D (own routine copy)
     report = _report_letters()
     order = [k for k in report if k in client or k in server]
     order += [k for k in client + server if k not in order]
@@ -267,10 +336,12 @@ def catalog_block():
     return '\n'.join(lines)
 
 
-def packaged_file(name, name_only=False):
+def packaged_file(name, name_only=False, before_g5=False):
     """Bytes of a new file as it goes into the package: UTF-8 with BOM, CRLF, catalog regenerated.
-    name_only=True: Coop-FixSwitch.ps1 as built before 02.12. (package detection by '*-EXPERIMENT' only, NAME_ONLY)."""
+    name_only=True: Coop-FixSwitch.ps1 as built before 02.12. (package detection by '*-EXPERIMENT' only, NAME_ONLY).
+    before_g5=True: Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 as built before 03.12. (no G/5 coupling, BEFORE_G5)."""
     text = (SOURCE_DIRS.get(name, TOOLS) / name).read_text(encoding='utf-8-sig').replace('\r\n', '\n')
+    if before_g5: text = before_g5_text(name, text)
     if name == 'Coop-FixSwitch.ps1':
         if len(BLOCK.findall(text)) != 1: raise ValueError('Coop-FixSwitch.ps1: catalog block missing or not unique')
         text = BLOCK.sub(lambda _: catalog_block(), text)
@@ -287,13 +358,31 @@ def package_version(dest):
     except (OSError, ValueError, AttributeError): return ''
 
 
-def file_ok(dest, name):
-    """A new file of the package is as generated; a '*-EXPERIMENT' package may carry the name-only Coop-FixSwitch.ps1."""
+def file_kind(dest, name):
+    """'current' = as generated now; only in a '*-EXPERIMENT' package also 'name_only' (Coop-FixSwitch.ps1 before 02.12.) or
+    'before_g5' (Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 before 03.12.); None = missing or different."""
     target = Path(dest) / name
-    if not target.is_file(): return False
+    if not target.is_file(): return None
     data = target.read_bytes()
-    if data == packaged_file(name): return True
-    return name == 'Coop-FixSwitch.ps1' and package_version(dest).endswith('-EXPERIMENT') and data == packaged_file(name, name_only=True)
+    if data == packaged_file(name): return 'current'
+    if not package_version(dest).endswith('-EXPERIMENT'): return None
+    if name in BEFORE_G5 and data == packaged_file(name, before_g5=True): return 'before_g5'
+    if name == 'Coop-FixSwitch.ps1' and data == packaged_file(name, name_only=True): return 'name_only'
+    return None
+
+
+def file_ok(dest, name):
+    """A new file of the package is as generated; a '*-EXPERIMENT' package may carry the name-only Coop-FixSwitch.ps1 or
+    both G/5 files from before 03.12."""
+    return file_kind(dest, name) is not None
+
+
+def g5_coupling(dest):
+    """03.12.: True = both files with the G/5 coupling, False = both without it (older '*-EXPERIMENT' package), None = mixed
+    or a file missing/different."""
+    kinds = {file_kind(dest, name) for name in BEFORE_G5}
+    if kinds <= {'current', 'name_only'}: return True
+    return False if kinds == {'before_g5'} else None
 
 
 INIT_CONTROLS = ("Initialize-CoopFixSwitchControls -Form $form -PackageDirectory $PSScriptRoot -LauncherFile $launcherFile -StateRoot $stateRoot"
@@ -554,8 +643,9 @@ def check_dir(dest):
     dest = Path(dest)
     files = {name: file_ok(dest, name) for name in FILES}
     edits = {name: MARKER[name] in (dest / name).read_bytes() for name in EDITS}
-    return dict(files=files, edits=edits, ok=all(files.values()) and all(edits.values()),
-                letters=''.join(r[0] for r in catalog()), default_off=default_off())
+    g5 = g5_coupling(dest)                       # 03.12.: both G/5 files from the same build
+    return dict(files=files, edits=edits, ok=all(files.values()) and all(edits.values()) and g5 is not None,
+                g5_coupling=g5, letters=''.join(r[0] for r in catalog()), default_off=default_off())
 
 
 def main():

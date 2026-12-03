@@ -47,6 +47,10 @@ of Unlock-Coop-Garage.ps1 inside the client at the frame CALL E60AF7; with 6 off
 before). Read by the adapter's OWN copy of init_code (flags word in .gunlkd, 6 = bit 1): EXPERIMENT_CLIENT_GARAGE_BITS.
 Deliberately NOT in EXPERIMENT_CLIENT_OWN_BITS: those are the bits of the .t41cud word (experiment_switches compares
 them with tunnel1341_catchup_adapter.BITS, experiment_live_stats decodes .t41cud with them), 6 would read as 7 there.
+02.12.2026 (VERDRAHTUNG-2026-12-02.md): D is no longer reserved. The client checkpoint getter .teamcp v2 is not needed as
+long as server code 1 holds (CHECKPOINT-SERVER-2026-11-29.md, live 02.12.), so D is the server crash guard
+gamemode_lan_kick_guard_adapter (own routine copy, bits in experiment_switches.LAN_KICK_BITS like 0/F). RESERVED stays as
+an (empty) dict: a code reserved again later is still kept out of every *_BITS dict by the checks below.
 """
 import struct
 from checkpoint_humans_adapter import Code
@@ -74,7 +78,9 @@ EXPERIMENT_CLIENT_OWN_BITS = {'7': 1, '9': 2}
 # 27.11. abends: code 6 of garage_unlock_native_adapter (own routine copy, own flags word in .gunlkd; not the .t41cud word)
 EXPERIMENT_CLIENT_GARAGE_BITS = {'6': 1}
 CODES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'   # 26.11.: allowed THERUN_FIX_OFF codes (letters and digits)
-RESERVED = {'D': 'client checkpoint team getter .teamcp v2 (checkpoint_coop_finish, only if needed, not wired)'}
+# 02.12.: D freed for the server crash guard (code D, experiment_switches.LAN_KICK_BITS); formerly
+# {'D': 'client checkpoint team getter .teamcp v2 (checkpoint_coop_finish, only if needed, not wired)'}
+RESERVED = {}
 _letters = [*BITS, *EXPERIMENT_CLIENT_BITS, *EXPERIMENT_SERVER_BITS, *EXPERIMENT_CLIENT_OWN_BITS, *EXPERIMENT_CLIENT_GARAGE_BITS]
 if len(set(_letters)) != len(_letters) or any(not b or b & (b - 1) for d in (BITS, EXPERIMENT_CLIENT_BITS, EXPERIMENT_SERVER_BITS, EXPERIMENT_CLIENT_OWN_BITS, EXPERIMENT_CLIENT_GARAGE_BITS) for b in d.values()):
     raise ValueError('THERUN_FIX_OFF letters must be unique, one bit each')

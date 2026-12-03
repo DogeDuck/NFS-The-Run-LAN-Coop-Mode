@@ -1,0 +1,160 @@
+{
+  "FileName": "NFSTR_Server.exe",
+  "OriginalSha256": "0c394aa6f687b3608170d437e6667e6ad274c2d664cb89eca0c4bdda650c96d9",
+  "PatchedSha256": "098176751fbf96aa23d9961f7dfdff0ca3cfb775ed5af3aace692159750083c5",
+  "OriginalLength": 38100992,
+  "PatchedLength": 38103552,
+  "Changes": [
+    {
+      "Offset": 294,
+      "Before": "Rw==",
+      "After": "Sw=="
+    },
+    {
+      "Offset": 317,
+      "Before": "7A==",
+      "After": "8g=="
+    },
+    {
+      "Offset": 321,
+      "Before": "Qg==",
+      "After": "Rg=="
+    },
+    {
+      "Offset": 369,
+      "Before": "sA==",
+      "After": "8A=="
+    },
+    {
+      "Offset": 3376,
+      "Before": "AAAAAAAAAA==",
+      "After": "LmgxNTFzMQ=="
+    },
+    {
+      "Offset": 3384,
+      "Before": "AAA=",
+      "After": "+gE="
+    },
+    {
+      "Offset": 3389,
+      "Before": "AAAA",
+      "After": "sHsC"
+    },
+    {
+      "Offset": 3393,
+      "Before": "AA==",
+      "After": "Ag=="
+    },
+    {
+      "Offset": 3397,
+      "Before": "AAAA",
+      "After": "YEUC"
+    },
+    {
+      "Offset": 3412,
+      "Before": "AA==",
+      "After": "IA=="
+    },
+    {
+      "Offset": 3415,
+      "Before": "AAAAAAAAAAAAAA==",
+      "After": "YC5oMTUxczFkQA=="
+    },
+    {
+      "Offset": 3429,
+      "Before": "AAAA",
+      "After": "wHsC"
+    },
+    {
+      "Offset": 3433,
+      "Before": "AA==",
+      "After": "Ag=="
+    },
+    {
+      "Offset": 3437,
+      "Before": "AAAA",
+      "After": "YkUC"
+    },
+    {
+      "Offset": 3452,
+      "Before": "AA==",
+      "After": "QA=="
+    },
+    {
+      "Offset": 3455,
+      "Before": "AAAAAAAAAAAAAAA=",
+      "After": "wC5sYW5raWNrgAI="
+    },
+    {
+      "Offset": 3469,
+      "Before": "AAAA",
+      "After": "0HsC"
+    },
+    {
+      "Offset": 3473,
+      "Before": "AA==",
+      "After": "BA=="
+    },
+    {
+      "Offset": 3477,
+      "Before": "AAAA",
+      "After": "ZEUC"
+    },
+    {
+      "Offset": 3492,
+      "Before": "AA==",
+      "After": "IA=="
+    },
+    {
+      "Offset": 3495,
+      "Before": "AAAAAAAAAAAA",
+      "After": "YC5sYW5raWNk"
+    },
+    {
+      "Offset": 3505,
+      "Before": "AA==",
+      "After": "Ag=="
+    },
+    {
+      "Offset": 3509,
+      "Before": "AAAA",
+      "After": "4HsC"
+    },
+    {
+      "Offset": 3513,
+      "Before": "AA==",
+      "After": "Ag=="
+    },
+    {
+      "Offset": 3517,
+      "Before": "AAAA",
+      "After": "aEUC"
+    },
+    {
+      "Offset": 3532,
+      "Before": "AA==",
+      "After": "QA=="
+    },
+    {
+      "Offset": 3535,
+      "Before": "AA==",
+      "After": "wA=="
+    },
+    {
+      "Offset": 16606279,
+      "Before": "NT59",
+      "After": "tUt+"
+    },
+    {
+      "Offset": 16720646,
+      "Before": "hoz9/w==",
+      "After": "Nq18AQ=="
+    },
+    {
+      "Offset": 16794542,
+      "Before": "i3sgVYtrJA==",
+      "After": "6U2MewGQkA=="
+    }
+  ],
+  "Append": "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zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVEhFUlVOX0ZJWF9PRkYAAA=="
+}

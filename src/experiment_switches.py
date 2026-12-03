@@ -78,6 +78,7 @@ Server (input: build_handback_package.server_final = the 0.7.14 server d6c61db3)
        jmp 13E835F' at .expsv+2040. .cpfin/.cpfind are appended AFTER .expsv/.expsvd, because the trigger's
        fallback must be the L wrapper, which exists only once .expsv is placed.
     D  reserved for the client checkpoint team getter .teamcp v2 in checkpoint_coop_finish, only if needed, not wired.
+       (02.12.: freed, not needed while code 1 holds; D is now the server crash guard, see the end of this list.)
   26.11. day (PAKET-EXPERIMENT-2026-11-18.md section 13: every finished candidate goes into the package), after 1:
     4  carselect_deadline_adapter  deadline 90 s for the gate C: GameMode::update 1404300 (9 B 'sub esp,3C; movss
        xmm0,[esp+40]') -> 'jmp 4 wrapper; nop x4': fix = .csdl stub (reads .csgd MASK first; with C off or MODE 0 the
@@ -128,6 +129,13 @@ Server (input: build_handback_package.server_final = the 0.7.14 server d6c61db3)
        routine and .gunlkd flags -> pre stub -> the same unlock body -> post stub -> E5C950). E6073A runs on every update,
        in the frontend too, so code 6 also unlocks in the menu before the first stage; E60AF7 stays byte-identical.
        New section .gunlkm (code only, counters in spare .gunlkd bytes +100..+11F) after .gunlkd.
+  03.12. (JACK-REBIND-VERDRAHTUNG-2026-12-03.md, JACK-ENDSZENE-2026-12-02.md), the LAST client link, AFTER the header move:
+    Y  jack_mesh_rebind_adapter (client, no code of its own, follows Y with the .expsw routine and flags): HEAD link at the
+       mesh onEvent base call 8D5DF9 'call 1187FF0' -> 'call .jkrbc' (Y switch -> stub .jkrbc+40: native base onEvent
+       first, then for Enable of a latched hero mesh in a connected LAN story challenge count alive/missing and, by MODE,
+       Hide 8D1FF0 + Show through the 8D5E1D chain = the Y wrapper). Shipped in MODE 0 (count only, JACK_REBIND_MODE
+       below): every register, flag and mesh byte as without the link, only the .jkrbd counters move. With Y off the
+       wrapper jumps straight to 1187FF0. New sections .jkrbc/.jkrbd after .qteshmd (2 of the 5 header slots).
 Server, 29.11. (VERDRAHTUNG-2026-11-29.md, VEGAS-352-VERKEHRSHALT-2026-11-29.md), AFTER the garage cars hold:
     0  vegas352_traffic_hold_adapter (own routine copy, VEGAS_TRAFFIC_BITS below; off in the launcher preset QEHO680F):
        3.52 traffic end EventSync 98c1af74 (and 87b1506a) fires only when every current human reported, timeout 20 s.
@@ -143,8 +151,20 @@ Server, 29.11. late (GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md, GARAGE-SERVER-SHM-
        .expsv wrapper, no chain, no live tool at these four sites; 13EAF90/13EAF50 stay byte-identical (the garage window
        keeps its process-write (WPM) fallback). With F off both wrappers jump straight to 13EAF90 / 13EAF50. New sections
        .garsrv/.garsrvd after .v352td. The bits live here (checked against every *_BITS of fix_switches, 8 and 0).
+Server, 02.12. late (VERDRAHTUNG-2026-12-02.md), AFTER F, in this order:
+    5  story_grid_151_hero_adapter (S1, no code of its own, follows code 5 through the .expsv routine and flags, on in
+       the preset QEHO680F): HEAD link at 13D6446 'call <5 wrapper>' -> 'call .h151s1' (stub -> 5 wrapper -> .cvgrid /
+       .spngrid). In 1.51 LAN the story player (host_first_human: THERUN_HOST_NAME) gets the solo slot #7, every other
+       race and every other caller is register-identical. New sections .h151s1/.h151s1d after .garsrvd.
+    D  gamemode_lan_kick_guard_adapter (own routine copy, LAN_KICK_BITS below; ON in the preset QEHO680F): crash guard
+       for the native 60 s 'ready' timeout of GameMode::update (SERVER-ABSTURZ-CHECKPOINT-2026-12-02.md, crash 1A4A5A3):
+       14043AE 7 bytes -> 'jmp .lankick; nop; nop' (D wrapper -> loop guard: no Blaze session -> skip the first kick loop
+       / with D off the relocated 7 bytes) and the second caller 13F2305 'call 13CAF90' -> 'call .lankick+40' (D wrapper
+       -> call guard: no Blaze session -> 'ret 8' / with D off 13CAF90). No .expsv wrapper, no chain, no live tool at
+       either site. New sections .lankick/.lankicd after .h151s1d, LAST link.
   Codes: letters A-Z and (26.11.) digits 0-9 (fix_switches.CODES); assigned digits 0 1 2 3 4 5 6 7 8 9; with F (29.11.)
-  every code is taken except D (reserved, fix_switches.RESERVED).
+  every code was taken except D (reserved); 02.12.: D is the crash guard, all 36 codes are assigned (33 in the launcher
+  catalog, P R S are the hidden 0.7.14 letters); fix_switches.RESERVED is empty.
 Switch routine: fix_switches.init_code (own copy, own flags word, ready_last) at +0x400 of each experiment section,
 KERNEL32!GetEnvironmentVariableA through IAT 2A8B850 (checked by name in client and server). The 0.7.14 routine for
 P/R/S stays untouched. Data: counters (on, off) per wrapper at +8*i, fix_switches FLAGS/READY/BUF/NAME at +1C0.
@@ -225,7 +245,9 @@ LETTERS = {
     '2': ('Checkpoint-Timer (.cooptmr) zeigt den eigenen Satz, nicht die Zeit von Spieler 0', 'altcode26_cooptmr_own_record'),
     '3': ('Eliminator: neuer START nach Retry kommt an, verworfen wird nur der doppelte START des laufenden Gegners (Codex .btlphg)', 'altcode26b_battle_rival_guard'),
     '4': ('Server: Frist 90 s fuer die Autowahl C ab der ersten Bestaetigung, dann weiter wie nativ (ohne C wirkungslos)', 'carselect_deadline_adapter'),
-    '5': ('Server: Startplaetze fuer Mensch 3 und 4 hinter dem Roster (33 von 39 Rennen), Mensch 1 und 2 wie bisher', 'convoy_spawn_adapter'),
+    # 02.12. late: S1 (story_grid_151_hero_adapter, 1.51 host on the solo slot #7) has no code of its own, it follows 5
+    '5': ('Server: Startplaetze fuer Mensch 3 und 4 hinter dem Roster (33 von 39 Rennen), Mensch 1 und 2 wie bisher; '
+          'dazu 1.51: der Host bekommt im LAN den Solo-Platz #7 (S1, Erkennung ueber THERUN_HOST_NAME)', 'convoy_spawn_adapter'),
     # 27.11. abends (section 16): client code of the adapter's own routine copy (fix_switches.EXPERIMENT_CLIENT_GARAGE_BITS)
     '6': ('Garagenautos im Spiel freischalten (statt Unlock-Coop-Garage.ps1; mit 6 aus startet der Launcher das Skript wie bisher)', 'garage_unlock_native_adapter'),
     # 27.11. (section 15): client codes of the candidate's own routine copy (fix_switches.EXPERIMENT_CLIENT_OWN_BITS)
@@ -237,6 +259,8 @@ LETTERS = {
     '0': ('Server: 3.52 Verkehrs-Ende erst, wenn alle Menschen gemeldet haben (Frist 20 s)', 'vegas352_traffic_hold_adapter'),
     # 29.11. late (GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md): server code of the adapter's own routine copy (GARAGE_SERVER_BITS below)
     'F': ('Server: Garagenautos je Mensch aus der Seite des Garage-Fensters (THERUN_COOP_SERVER_GARAGE_SHM) statt Prozesszugriff; mit F aus schreibt das Fenster wie bisher', 'garage_server_shm_adapter'),
+    # 02.12. late (VERDRAHTUNG-2026-12-02.md): server code of the adapter's own routine copy (LAN_KICK_BITS below), was reserved
+    'D': ('Server: Absturz-Schutz nach einem Level-Wechsel (60 s ohne bereit: kein Blaze-Kick hinter der LAN-Sitzung, Absturz 1A4A5A3); mit D aus bleibt der native Absturz', 'gamemode_lan_kick_guard_adapter'),
 }
 GARAGE_SECTIONS = (b'.csgc', b'.csgcd')          # server (27.11.): carselect_garage_cars_hold, follows C
 TUNNEL_SECTIONS = (b'.t41cu', b'.t41cud')        # client (27.11.): tunnel1341_catchup_adapter, codes 7 / 9
@@ -245,6 +269,14 @@ QTE_SHM_SECTIONS = (b'.qteshm', b'.qteshmd')     # client (29.11.): qte_shm_adap
 GARAGE_MENU_SECTION = b'.gunlkm'                 # client (29.11.): garage_unlock_menu_adapter, code 6 (no own data section)
 VEGAS_TRAFFIC_SECTIONS = (b'.v352t', b'.v352td')  # server (29.11.): vegas352_traffic_hold_adapter, code 0
 GARAGE_SERVER_SECTIONS = (b'.garsrv', b'.garsrvd')  # server (29.11. late): garage_server_shm_adapter, code F
+HERO151_SECTIONS = (b'.h151s1', b'.h151s1d')      # server (02.12. late): story_grid_151_hero_adapter (S1), follows 5
+LAN_KICK_SECTIONS = (b'.lankick', b'.lankicd')    # server (02.12. late): gamemode_lan_kick_guard_adapter, code D
+JACK_REBIND_SECTIONS = (b'.jkrbc', b'.jkrbd')     # client (03.12.): jack_mesh_rebind_adapter, follows Y
+# 03.12.: MODE of the Jack mesh rebind (= the initial .jkrbd+0 dword, nothing else in the build depends on it):
+#   0 = count only (alive/missing at every Enable of a latched hero mesh, no behaviour change; shipped for the live probe),
+#   1 = re-bind only a dead/missing target, 3 = always re-bind (moves Jack to the figure the hero link resolves to now).
+# Switching to 1 or 3 later is this constant alone (test_experiment_switches.JackRebindLink proves the one-dword delta).
+JACK_REBIND_MODE = 0
 # 29.11.: code 8 of qte_shm_adapter (own routine copy, own flags word in .qteshmd). Kept here instead of fix_switches.py;
 # it must not collide with any code there (every *_BITS dict, RESERVED) and must be a fix_switches.CODES character.
 QTE_SHM_BITS = {'8': 1}
@@ -254,7 +286,10 @@ VEGAS_TRAFFIC_BITS = {'0': 1}
 # 29.11. late: server code F of garage_server_shm_adapter (own routine copy, own flags word in .garsrvd), same rules, and it
 # must not collide with 8 or 0 either. It is the last free code (D stays reserved).
 GARAGE_SERVER_BITS = {'F': 1}
-_OWN_BITS = (QTE_SHM_BITS, VEGAS_TRAFFIC_BITS, GARAGE_SERVER_BITS)
+# 02.12. late: server code D of gamemode_lan_kick_guard_adapter (own routine copy, own flags word in .lankicd), same rules;
+# D was reserved until then (fix_switches.RESERVED is empty now). With D every code is taken.
+LAN_KICK_BITS = {'D': 1}
+_OWN_BITS = (QTE_SHM_BITS, VEGAS_TRAFFIC_BITS, GARAGE_SERVER_BITS, LAN_KICK_BITS)
 _fs_codes = {k for n, v in vars(fs).items() if n.endswith('BITS') and isinstance(v, dict)
              and not any(v is own for own in _OWN_BITS) for k in v}
 for _own in _OWN_BITS:
@@ -641,12 +676,33 @@ def client(raw):
     info['8'] = 'QTE mirror over the named page THERUN_COOP_SHM (own code 8 off -> static block, qte_mirror_net.ps1 as before)'
     # ---- 29.11. late (PE-KOPF-PLATZ-2026-11-29.md, review H2): room for more client sections. NT headers and section
     # table move from e_lfanew 0x120 to 0x80 (DOS stub kept, Rich header dropped); every byte from 0x1000 on, every VA and
-    # raw pointer stays. New client pairs go AFTER this point (5 free slots).
+    # raw pointer stays. New client pairs go AFTER this point (5 free slots; 03.12.: .jkrbc/.jkrbd take 2, 3 are left).
     import pe_header_room as hroom
     before_room = out
     out, room_info = hroom.make_header_room(out)
     if not room_info['moved'] or room_info['slots_after'] < 4 or out[0x1000:] != before_room[0x1000:]:
         raise ValueError('header room (H2) not made: %r' % (room_info,))
+    # ---- 03.12. (JACK-REBIND-VERDRAHTUNG-2026-12-03.md): Jack's mesh re-bound when a scene enables it, UNDER Y (no code of
+    # its own), the first pair AFTER the header move. 8D5DF9 'call 1187FF0' -> 'call .jkrbc' (Y wrapper with the .expsw
+    # routine/flags -> stub .jkrbc+40 / 1187FF0 directly); the stub's Show is the CALL target of 8D5E1D = the Y wrapper.
+    import jack_mesh_rebind_adapter as jr
+    if (jr.CODE_SECTION, jr.DATA_SECTION) != JACK_REBIND_SECTIONS or jr.LETTER != 'Y' or jr.LETTER not in bits:
+        raise ValueError('jack_mesh_rebind_adapter sections/letter differ from experiment_switches')
+    if jr.SITE in {h[2] for h in CLIENT_HOOKS} or CLIENT_HOOKS[21] != ('Y', 'call', jr.SHOW_SITE):
+        raise ValueError('8D5DF9 must not carry an .expsw wrapper; 8D5E1D must be the Y wrapper entry 21')
+    if jr.check(out) != 'native' or jr.show_chain(out) != entry(21):
+        raise ValueError('8D5DF9 must call 1187FF0 and 8D5E1D the Y wrapper before the rebind link')
+    if jr.expsw_switch(out) != (code + INIT_OFFSET, data + fs.FLAGS, bits['Y']): raise ValueError('rebind link: not the Y switch')
+    before_jr, lfanew = out, hroom.layout(out)['lfanew']
+    out, jr_info = jr.patch_experiment(out, JACK_REBIND_MODE)
+    site_off = PE32(out).offset(jr.SITE + 1, 4)
+    if jr.check(out) != 'wired' or out[0x1000:site_off] != before_jr[0x1000:site_off] \
+            or out[site_off + 4:len(before_jr)] != before_jr[site_off + 4:]:
+        raise ValueError('rebind link changed more than the rel32 of 8D5DF9')
+    if hroom.layout(out)['lfanew'] != lfanew or hroom.make_header_room(out)[0] != out:     # nothing moves after the header move
+        raise ValueError('rebind link moved the PE headers')
+    jr_info.update(slots_left=hroom.room(out)['slots'], chain='8D5DF9 -> Y switch (.expsw routine) -> .jkrbc+40 / 1187FF0')
+    info['Y+'] = 'Jack mesh rebind 8D5DF9 under Y, mode %d (0 = count only)' % JACK_REBIND_MODE
     added = len(PE32(out).sections) - len(PE32(bytes(raw)).sections)
     return out, dict(sha256=sha(out), switch_code=hex(code), switch_data=hex(data), routine=hex(code + INIT_OFFSET),
                      flags=hex(data + fs.FLAGS), letters={k: bits[k] for k in bits}, wrappers=wrappers, modes=info,
@@ -656,7 +712,7 @@ def client(raw):
                      tunnel_catchup=dict(t_info, own_codes=dict(fs.EXPERIMENT_CLIENT_OWN_BITS)),
                      garage_unlock=dict(g_info, own_codes=dict(fs.EXPERIMENT_CLIENT_GARAGE_BITS)),
                      garage_menu=dict(gm_info, own_codes=dict(fs.EXPERIMENT_CLIENT_GARAGE_BITS)),
-                     qte_shm=dict(q_info, own_codes=dict(QTE_SHM_BITS)), header_room=room_info,
+                     qte_shm=dict(q_info, own_codes=dict(QTE_SHM_BITS)), header_room=room_info, jack_rebind=jr_info,
                      sections=[s['name'] for s in PE32(out).sections][-added:], installed=False, gameplay_verified=False)
 
 
@@ -825,6 +881,29 @@ def server(raw):
     if gs.check(out) != 'patched' or vh.check(out) != 'patched' \
             or f_info['previous'] != dict(getter=hex(gs.GETTER), setter=hex(gs.SETTER)):
         raise ValueError('code F not applied at the three getter calls and the spawn completion')
+    # ---- 02.12. late (VERDRAHTUNG-2026-12-02.md): S1 = head link at 13D6446 in front of the 5 selector wrapper (code 5).
+    # The stub calls the .expsv routine and tests the 5 bit itself, then always jumps to the 5 wrapper (entry 10).
+    import story_grid_151_hero_adapter as s1
+    if s1.SECTIONS != HERO151_SECTIONS or s1.SITE != cv.SELECT_SITE or s1.BIT5 != fs.EXPERIMENT_SERVER_BITS['5']:
+        raise ValueError('story_grid_151_hero_adapter site/sections/bit differ from experiment_switches')
+    if s1.check(out) != 'native': raise ValueError('13D6446 must call the 5 wrapper before S1')
+    five, five_init, five_flags, five_on, five_off = s1.check_anchors(PE32(out))
+    if (five, five_init, five_flags, five_on, five_off) != (code + 10 * ENTRY, code + INIT_OFFSET, data + fs.FLAGS, cv_code, spngrid):
+        raise ValueError('13D6446 does not hold the 5 selector wrapper (.cvgrid / .spngrid) before S1')
+    out, s1_info = s1.patch_server(out)
+    if s1.check(out) != 'patched' or s1_info['previous'] != hex(five): raise ValueError('S1 not applied in front of the 5 wrapper')
+    # ---- 02.12. late: 'D' crash guard (native 60 s ready timeout, 1A4A5A3), LAST link. 14043AE and 13F2305 carry no .expsv
+    # wrapper, no chain and no live tool (test_live_tool_sites); 14043AE lies inside GameMode::update behind 1404309.
+    import gamemode_lan_kick_guard_adapter as lk
+    if lk.BITS != LAN_KICK_BITS or (lk.CODE_SECTION, lk.DATA_SECTION) != LAN_KICK_SECTIONS:
+        raise ValueError('gamemode_lan_kick_guard_adapter code/sections differ from experiment_switches')
+    d_sites = {lk.SITE, lk.CALL_SITE}
+    if d_sites & {h[2] for h in SERVER_HOOKS} or any(s < vh.TICK_RESUME for s in d_sites if s >= vh.TICK_SITE):
+        raise ValueError('the D sites must not carry an .expsv wrapper or touch the 1404300 head links')
+    if lk.check(out) != 'native': raise ValueError('14043AE / 13F2305 must be native before D')
+    out, d_info = lk.patch_server(out)
+    if lk.check(out) != 'patched' or s1.check(out) != 'patched' or gs.check(out) != 'patched' or vh.check(out) != 'patched':
+        raise ValueError('code D not applied at 14043AE / 13F2305 (or an earlier link moved)')
     return out, dict(sha256=sha(out), switch_code=hex(code), switch_data=hex(data), routine=hex(code + INIT_OFFSET),
                      flags=hex(data + fs.FLAGS), letters={k: bits[k] for k in bits}, wrappers=wrappers,
                      racemile=hex(gate), racestat=hex(stats), shipped_gate_copy=hex(code + SHIPPED_GATE_OFFSET),
@@ -842,4 +921,7 @@ def server(raw):
                                        own_codes=dict(VEGAS_TRAFFIC_BITS)),
                      garage_server=dict({k: v for k, v in f_info.items() if k not in ('sha256',)},
                                         own_codes=dict(GARAGE_SERVER_BITS)),
+                     hero151=dict(s1_info, chain='S1 .h151s1 -> 5 wrapper (.expsv entry 10) -> .cvgrid / .spngrid'),
+                     lan_kick=dict({k: v for k, v in d_info.items() if k not in ('sha256', 'base_sha256')},
+                                   own_codes=dict(LAN_KICK_BITS)),
                      installed=False, gameplay_verified=False)

@@ -1,3 +1,71 @@
+# v0.7.16-TEST: Absturz-Schutz für den Server, Held 1.51, Nachholen 13.41, neuer Launcher
+
+**Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.
+
+**Noch nicht live getestet.** Diese Version ist v0.7.15-TEST plus drei Fixes und ein neues Aussehen für Launcher und Garage. Die Fixes sind offline geprüft (Paketprüfung,
+Emulation auf den echten Programmdateien), aber noch in keinem Spiel gelaufen. Zwei getrennte PCs sind nicht neu geprüft.
+
+## Neu gegenüber v0.7.15-TEST
+
+### Server
+- **Absturz-Schutz nach einem Level-Wechsel** (Code `D`, in der Vorauswahl an, noch nicht live getestet):
+  - Nach jedem Level-Wechsel wartet der Server, bis jeder Spieler „bereit“ meldet. Das betrifft die Rückkehr ins Menü,
+    „Continue The Run“ und den Abspann.
+  - Kam diese Meldung 60 s lang nicht, wollte der Server die Nachzügler über den EA-Onlinedienst entfernen und stürzte im
+    LAN ab. Jetzt wartet er einfach weiter.
+  - Meldet ein Spieler nie „bereit“, bleibt das Spiel an dieser Stelle stehen, statt dass der Server abstürzt. Dann die
+    Sitzung beenden und neu starten.
+- **1.51: Das Host-Auto ist der Held der Zwischensequenzen** (Teil von Code `5`, in der Vorauswahl an, noch nicht live
+  getestet):
+  - Der Host startet wie im Solo auf dem Platz des Helden (#7), der Gast auf #1.
+  - Intro, Bergkuppe und End-Sprung zeigen dadurch auf beiden Bildschirmen das Host-Auto statt eines KI-Autos.
+  - Der Host wird an seinem Spitznamen erkannt. Passt der nicht, wird der erste Spieler der Liste zum Helden.
+  - Gehört zu `G` (1.51-Rennstart). Schaltet der Host `G` aus, schaltet sein Start `5` automatisch mit ab; der Gast bekommt nur eine Warnung.
+  - Mit `5` aus startet 1.51 genau wie in v0.7.15-TEST.
+
+### Client
+- **13.41 Tunnel: genaueres Nachholen** (Code `7`, wie bisher in der Vorauswahl an, noch nicht live getestet):
+  - Die Landung des eigenen Nachhol-Teleports kommt über den Server einige Frames später an. Bisher hielt `7` sie für
+    einen unerklärten Sprung, und die Prüfung danach kam erst nach 10 s statt nach 1,5 s. Jetzt gilt die Landung als
+    erwartet.
+  - Neu ist eine Wache: Landet das eigene Auto nach dem Nachholen wieder an der alten Stelle, wird es einmal nachgesetzt.
+    Es geht dabei nur vorwärts, und es gibt höchstens zwei Teleports pro Durchlauf.
+
+### Launcher
+- **Neues Aussehen:**
+  - Seitenleiste mit „Spielen“, „Garage“, „Einstellungen“, „Fixes (Test)“ und „Hilfe und Reparatur“.
+  - Oben stehen die Version und ob der Spielordner gefunden wurde.
+  - Unten stehen der Update-Stand, die abgeschalteten Test-Fixes und der Startknopf, immer an derselben Stelle.
+  - Titelleiste und Auswahlfelder sind dunkel. Esc schließt, Enter startet.
+- Das eigene Hintergrundbild („Bild…“) ist jetzt das Kopfbild der Seite „Spielen“.
+- Die Seite „Garage“ hat einen Knopf „Garage öffnen“. Die Seite „Fixes (Test)“ erklärt ihre beiden Statuszeilen.
+- Die Vorauswahl bleibt `QEHO680F`. Neu ist `D`, es ist an.
+- Eine früher im Launcher gespeicherte Auswahl bekommt `D` eingeschaltet dazu.
+
+### Garage
+- **Autoliste:** nach Tier 1–6 und „Spaß (experimentell)“ gruppiert, Favoriten mit Stern.
+- **Auto-Ansicht:** Tier-Chip neben dem Namen, Pakete als Umschalter.
+- **Fahrzeugsets:** eigene Zeile mit Symbolknöpfen. Titelleiste und Auswahlfelder sind dunkel.
+- Name korrigiert: „Hennessey Venom GT“ (vorher „Heynessey“). Favoriten und gespeicherte Sets bleiben erhalten.
+
+### Unverändert aus v0.7.15-TEST
+Alles aus v0.7.15-TEST bleibt; die Liste steht in PATCH-NOTES-DE.md direkt unter diesem Eintrag. Experimentell und in
+der Vorauswahl aus bleiben `6`, `8`, `0` und `F` (noch nicht live getestet) sowie Q, E, H und O (ältere Versuche).
+
+## Bekannte Probleme
+- **1.51 mit dem neuen Startplatz:** Fährt der Gast als Erster in die Übernahme vor dem Sprung, kann seine KI dort
+  langsam werden, bis sie umgeleitet wird. Das ist eine Vermutung aus der Code-Prüfung, gesehen wurde es noch nicht. Falls
+  es passiert, `5` ausschalten.
+- **13.41:**
+  - Die Szene „One Last Shot“ kurz vor dem Tunnel nimmt nur das Auto des Auslösers mit an die Tunneleinfahrt. Der andere
+    bleibt, wo er war, bis ihn das Nachholen in den Tunnel holt.
+  - Steht ein Spieler im Pausenmenü, kann das Nachholen ausbleiben.
+- **Zwischensequenz nach dem letzten Rennen:** Jack ist unsichtbar, die Tiefenschärfe liegt falsch.
+- **Pausenmenü:** Im Koop pausiert das Spiel nicht, die KI fährt weiter. Steht ein Spieler im Pausenmenü, kann ein
+  Checkpoint-Rennen mit „Try Again“ enden.
+- **Zwei getrennte PCs:** Das Schwarzbild aus v0.7.10 ist nicht neu geprüft.
+- **Züge** werden auf jedem Client einzeln berechnet und stehen deshalb nicht überall gleich. Das ist so im Original.
+
 # v0.7.15-TEST: Story-Koop 1.51 bis zum Ende, Team-Ziel, Autowahl, Tunnel 13.41
 
 **Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.

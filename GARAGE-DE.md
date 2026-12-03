@@ -10,7 +10,7 @@
 
 Wähle am besten zwischen Missionen. Gas stations/Tankstellen sind weiterhin fehlerhaft und sollen gemieden werden. Die Garage verändert keine Spielstands-, INI- oder EXE-Datei; sie setzt die geprüfte Autoauswahl für den jeweiligen Spieler am laufenden Server.
 
-Modellfotos werden bei Verfügbarkeit von Wikimedia Commons geladen und mit Urheber/Lizenz angezeigt. Sie zeigen nicht unbedingt die gewählte Spielvariante. Alternativ eigenes PNG/JPG/BMP hineinziehen oder **Foto aus Spiel** verwenden; dieser Knopf nimmt nur das Spielfenster auf. Bilder bleiben lokal in `%LOCALAPPDATA%\TheRunStoryCoop\previews`.
+Modellfotos werden bei Verfügbarkeit von Wikimedia Commons geladen und mit Urheber/Lizenz angezeigt. Sie zeigen nicht unbedingt die gewählte Spielvariante. Alternativ eigenes PNG/JPG/BMP hineinziehen oder über **Vorschaubild...** auswählen. Bilder bleiben lokal in `%LOCALAPPDATA%\TheRunStoryCoop\previews`.
 
 Stern-Markierung bedeutet experimentelles Spaß-Auto: Polizei, Bus, Taxi, Lkw und weitere Fahrzeuge sind nicht offiziell fahrbar. Physik, Kamera, Spawn und Story können fehlschlagen. Quelle der Fahrzeugauswahl: [Car Changer von Enksx1 / 379Felipe](https://nfsmods.xyz/mod/282); nur Fahrzeugkennungen übernommen. Tier-Zuordnung: [NFS Wiki](https://nfs.fandom.com/wiki/Need_for_Speed:_The_Run/Cars).
 

@@ -32,6 +32,12 @@
 #   Die 31 Zeichen gelten je Prozess (Puffer 32 Byte in Spiel und Server): Get-CoopFixSwitchEnvironment teilt die Auswahl in
 #   den Client- und den Serverteil, Assert-CoopFixSwitchLength prueft beide. Die gespeicherte Auswahl, -FixOff und FixServer
 #   tragen beide Haelften zusammen und duerfen deshalb bis zu 63 Zeichen haben ($script:CoopFixSwitchSettingMaxLength).
+# 02.12. spaet: Server-Code D (Absturz-Schutz nach Level-Wechsel, war reserviert) ist der 33. Code, in der Vorauswahl AN
+#   (QEHO680F bleibt). "Alles aus" hat 33 Codes; je Prozess bleiben es hoechstens 31 (Client 20 + P R S, Server 13).
+# 03.12.2026 (KOPPLUNG-G5-2026-12-03.md): 5 gehoert zu G. Mit 5 setzt S1 den Host in 1.51 auf den Heldenplatz #7, das passt nur
+#   zu G an (SZENEN-AUTO-151-S1-2026-12-02.md Risiko 4). Der Server sieht die Client-Schalter nicht: Ist G im Spiel des Hosts
+#   aus, bekommt der Host-Server 5 mit aus (Add-CoopFixSwitchServerCoupling, launcher.log coupled=5). Der Gast aendert nichts,
+#   er warnt nur, wenn er G aus hat und der Host-Server 5 an (Add-CoopFixSwitchPeerG5Warning).
 
 # BEGIN FIX CATALOG (fix_switch_launcher_edits.py erzeugt diesen Block beim Paketbau neu aus fix_switches.py)
 $script:CoopFixSwitchCatalog=@(
@@ -60,13 +66,14 @@ $script:CoopFixSwitchCatalog=@(
  [ordered]@{Letter='2';Side='Client';De='Checkpoint-Timer zeigt deine eigene Zeit, nicht die von Spieler 0 (.cooptmr)';En='Checkpoint timer shows your own time, not the one of player 0 (.cooptmr)'}
  [ordered]@{Letter='3';Side='Client';De='Eliminator: der neue Gegner nach einem Retry kommt an (nur der doppelte START des laufenden Gegners wird verworfen)';En='Eliminator: the new rival after a retry gets through (only a duplicate START of the running rival is dropped)'}
  [ordered]@{Letter='4';Side='Server';De='Server: Frist 90 s für die Autowahl (C): wer dann noch wählt, behält sein altes Auto; ohne C wirkungslos';En='Server: 90 s deadline for the car select (C): whoever still chooses keeps the old car; no effect without C'}
- [ordered]@{Letter='5';Side='Server';De='Server: Startplätze für Spieler 3 und 4 hinter dem Feld (33 von 39 Rennen), Spieler 1 und 2 wie bisher';En='Server: start slots for players 3 and 4 behind the field (33 of 39 races), players 1 and 2 as before'}
+ [ordered]@{Letter='5';Side='Server';De='Server: Startplätze für Spieler 3 und 4 hinter dem Feld (33 von 39 Rennen), Spieler 1 und 2 wie bisher. Dazu 1.51: der Host startet auf dem Platz des Helden (#7), wie im Solo, der Gast als Gegner auf #1 (gehört zu G)';En='Server: start slots for players 3 and 4 behind the field (33 of 39 races), players 1 and 2 as before. Also 1.51: the host starts on the hero slot (#7) like in solo, the guest as the rival on #1 (belongs to G)'}
  [ordered]@{Letter='6';Side='Client';De='Garagenautos (Ziffer sechs): das Spiel schaltet sie selbst frei, ohne das Hintergrund-Skript Unlock-Coop-Garage.ps1, seit 29.11. auch im Menü vor der ersten Stage. Testfunktion; schaltet das Spiel nicht frei, startet automatisch das Skript. Aus (Vorauswahl) = das Skript läuft wie bisher';En='Garage cars (digit six): the game unlocks them itself, without the background script Unlock-Coop-Garage.ps1, since 29 Nov also in the menu before the first stage. Test function; if the game does not unlock them, the script starts automatically. Off (preset) = the script runs as before'}
  [ordered]@{Letter='7';Side='Client';De='13.41-Tunnel (Ziffer sieben): wer bei der ersten Einfahrt weit hinten ist, wird nach 4,5 s hinter den Führenden geholt, auch mit M';En='13.41 tunnel (digit seven): whoever is far behind at the first entry is brought behind the leader after 4.5 s, also with M'}
  [ordered]@{Letter='9';Side='Client';De='13.41-Tunnel (Ziffer neun, Vergleich zu 7): Nachholen je Spieler; aus = nur der echte Minikarten-Zustand, Nachholen erst bei der ersten Ausfahrt';En='13.41 tunnel (digit nine, comparison for 7): catch-up per player; off = only the real minimap state, catch-up at the first exit'}
  [ordered]@{Letter='8';Side='Client';De='QTE-Spiegel (Ziffer acht): das Spiel legt eine eigene Speicherseite an, der Spiegel nutzt nur diese, ohne Zugriff auf den Spielprozess. Testfunktion; kommt die Seite nicht, startet automatisch der bisherige Spiegel qte_mirror_net.ps1. Aus (Vorauswahl) = qte_mirror_net.ps1 wie bisher';En='QTE mirror (digit eight): the game creates a memory page of its own, the mirror uses only that page, without access to the game process. Test function; if the page does not appear, the previous mirror qte_mirror_net.ps1 starts automatically. Off (preset) = qte_mirror_net.ps1 as before'}
  [ordered]@{Letter='0';Side='Server';De='Server (Ziffer null): 3.52 Vegas, Verkehrs-Ende: wer zuerst ankommt, wartet, bis alle Menschen da sind (höchstens 20 s). Testfunktion. Aus (Vorauswahl) = wie bisher, der Erste am Verkehrs-Ende beendet 3.52 für alle';En='Server (digit zero): 3.52 Vegas, traffic end: whoever arrives first waits until every human is there (at most 20 s). Test function. Off (preset) = as before, the first one at the traffic end ends 3.52 for everybody'}
  [ordered]@{Letter='F';Side='Server';De='Server (Buchstabe F): Garagenautos ohne Zugriff auf den Server-Prozess: das Garage-Fenster des Hosts legt eine Speicherseite an, der Server liest dort bei jedem Spawn das gewählte Auto. Testfunktion; öffnet der Server die Seite nicht, schreibt das Fenster automatisch wie bisher. Aus (Vorauswahl) = wie bisher, das Fenster schreibt in den Server-Prozess';En='Server (letter F): garage cars without access to the server process: the host garage window creates a memory page, the server reads the chosen car there at every spawn. Test function; if the server does not open the page, the window writes as before automatically. Off (preset) = as before, the window writes into the server process'}
+ [ordered]@{Letter='D';Side='Server';De='Server (Buchstabe D): Absturz-Schutz nach einem Level-Wechsel. Meldet sich 60 s lang nicht jeder bereit (z. B. Menü, lange Zwischensequenz, Abspann), wollte der Server Spieler über Blaze entfernen und stürzte im LAN ab. An (Vorauswahl) = der Server wartet weiter; aus = wie bisher, der Server stürzt dann ab';En='Server (letter D): crash guard after a level change. If not everybody reports ready for 60 s (e.g. menu, long cutscene, credits), the server tried to remove players through Blaze and crashed in LAN. On (preset) = the server keeps waiting; off = as before, the server then crashes'}
 )
 $script:CoopFixSwitchDefaultOff='QEHO680F'
 $script:CoopFixSwitchLegacyClient='PRS'
@@ -183,9 +190,9 @@ function Get-CoopFixSwitchEnvironment{
     if($inheritedValue -and !$parsed.Valid){$result.Warnings=@($result.Warnings)+(Format-CoopFixOffWarning $parsed)}
     if($FixOff){$result.Source='launcher';$selected=ConvertFrom-CoopFixOffArgument $FixOff}
     elseif($inheritedValue -and $parsed.Valid){
-        # von Hand gesetzt und gueltig: unveraendert wie bisher (Entwickler-Konsole); nur die W/I-Kopplung greift
+        # von Hand gesetzt und gueltig: unveraendert wie bisher (Entwickler-Konsole); nur die W/I- und die G/5-Kopplung greifen
         $result.Source='environment'
-        return (Assert-CoopFixSwitchLength (Add-CoopFixSwitchCoupling $result $result.Server))
+        return (Assert-CoopFixSwitchLength (Add-CoopFixSwitchServerCoupling (Add-CoopFixSwitchCoupling $result $result.Server) -Raw))
     }
     elseif($inheritedValue -and ($parsed.Letters -or $parsed.AllOn)){$result.Source='environment';$selected=ConvertTo-CoopFixOffLetters $parsed.Letters}   # nur die gueltigen Woerter
     else{
@@ -197,7 +204,7 @@ function Get-CoopFixSwitchEnvironment{
     $server=ConvertTo-CoopFixOffLetters $selected (Get-CoopFixSwitchLetters Server)
     $result.Managed=$true;$result.Selected=$selected;$result.Kept=$kept;$result.Client=$client
     if($Role -eq 'Host'){$result.Server=$server}else{$result.Server=$null;$result.IgnoredServer=$server}
-    return (Assert-CoopFixSwitchLength (Add-CoopFixSwitchCoupling $result $result.Server))
+    return (Assert-CoopFixSwitchLength (Add-CoopFixSwitchServerCoupling (Add-CoopFixSwitchCoupling $result $result.Server)))
 }
 function Assert-CoopFixSwitchLength($Result){
     foreach($value in @($Result.Client,$Result.Server)){
@@ -219,6 +226,33 @@ function Add-CoopFixSwitchCoupling($Result,[AllowNull()][AllowEmptyString()][str
     $Result.Warnings=@($Result.Warnings)+('W abgeschaltet, W wirkt nur zusammen mit I ({0}) / W switched off, it only works together with I' -f $why)
     return $Result
 }
+# 03.12.2026 (KOPPLUNG-G5-2026-12-03.md): G/5-Kopplung. 5 setzt mit S1 den Host in 1.51 auf den Heldenplatz #7. Das passt nur zu
+# G an (SZENEN-AUTO-151-S1-2026-12-02.md Risiko 4): mit G aus setzt .spnfix den Gast stehend 4-8 m vor die Freigabestelle, an der
+# der Host-Held mit 27 m/s herauskommt. Das Host-Auto selbst braucht G nicht (#7 liegt ausserhalb des .spnfix-Zweigs). Der Server
+# sieht die Client-Schalter nicht und startet vor dem Gast; der Launcher empfiehlt beiden Spielern dieselben Spiel-Fixes, im
+# lokalen Test ist es genau die Auswahl beider Clients. Deshalb: G im Spiel des Hosts aus -> 5 im Host-Server aus (S1 und die
+# Startplaetze fuer Spieler 3/4 wie ohne 5, 1.51 wie live am 02.12.). -Raw: von Hand gesetzte Variable (Fall 2), der Server
+# bekommt den geerbten Wert + 5, das Spiel behaelt den geerbten Wert. Ohne G oder 5 im Katalog (aelteres Paket) bleibt alles.
+function Test-CoopFixSwitchG5Catalog{return [bool]((Get-CoopFixSwitchEntry 'G') -and (Get-CoopFixSwitchEntry '5'))}
+function Add-CoopFixSwitchServerCoupling($Result,[switch]$Raw){
+    if(!$Result.Experiment -or $Result.Role -ne 'Host' -or !(Test-CoopFixSwitchG5Catalog)){return $Result}
+    if((ConvertTo-CoopFixOffLetters $Result.Client 'G') -ne 'G' -or (ConvertTo-CoopFixOffLetters $Result.Server '5') -eq '5'){return $Result}
+    if($Raw){$Result.Managed=$true;$Result.Server=[string]$Result.Server+'5'}   # geerbter Wert + 5 (wie W bei der W/I-Kopplung)
+    else{$Result.Server=ConvertTo-CoopFixOffLetters ([string]$Result.Server+'5') (Get-CoopFixSwitchLetters Server)}
+    $Result.Coupled=[string]$Result.Coupled+'5'
+    $Result.Warnings=@($Result.Warnings)+'5 abgeschaltet, 5 (S1: Host in 1.51 auf #7) wirkt nur zusammen mit G (G ist im Spiel des Hosts aus) / 5 switched off, it only works together with G (G is off in the host''s game)'
+    return $Result
+}
+# Gast (nach der Versionspruefung, $ServerOff = FixServer der Host-Antwort): G hier aus und 5 im Host-Server an ist Risiko 4.
+# Den laufenden Host-Server kann der Gast nicht aendern, und G schaltet der Start nie gegen die Auswahl ein (jede Kopplung
+# schaltet nur ab, aus = wie bisher). Deshalb nur eine Warnung (launcher.log, session.json). Host-Auswahl unbekannt: keine
+# Warnung (ein Host ohne FixServer hat kein S1).
+function Add-CoopFixSwitchPeerG5Warning($Result,[AllowNull()][AllowEmptyString()][string]$ServerOff){
+    if(!$Result.Experiment -or $Result.Role -ne 'Guest' -or !(Test-CoopFixSwitchG5Catalog)){return $Result}
+    if((ConvertTo-CoopFixOffLetters $Result.Client 'G') -ne 'G' -or (ConvertTo-CoopFixOffLetters $ServerOff '5') -eq '5'){return $Result}
+    $Result.Warnings=@($Result.Warnings)+'G ist hier aus, der Host-Server hat 5 an: in 1.51 steht dein Auto ohne G vor der Garagen-Ausfahrt des Host-Helden (Auffahrgefahr), G anlassen oder beim Host G und 5 aus / G is off here but the host server has 5 on: in 1.51 your car stands in front of the host hero''s garage exit (rear-end risk), keep G on or switch G and 5 off on the host'
+    return $Result
+}
 # Server-Buchstaben aus der Antwort des Hosts (Test-CoopPeerVersion, Feld FixServer). Fehlt oder ungueltig -> $null.
 function Get-CoopFixSwitchPeerServer($Reply){
     if($null -eq $Reply){return $null}
@@ -235,7 +269,7 @@ function Add-CoopFixSwitchPeerCoupling($FixEnvironment,$HostReply){
     $server=Get-CoopFixSwitchPeerServer $HostReply
     $FixEnvironment.HostServer=$server
     if($null -eq $server){return (Add-CoopFixSwitchCoupling $FixEnvironment $null -Unknown)}
-    return (Add-CoopFixSwitchCoupling $FixEnvironment $server)
+    return (Add-CoopFixSwitchPeerG5Warning (Add-CoopFixSwitchCoupling $FixEnvironment $server) $server)
 }
 # Lokaler 2-Client-Test (start_local_checkpoint_test.ps1, testlauf.ps1): Host und Gast auf einem PC, ein Server.
 function Get-CoopFixSwitchLocalTest{

@@ -107,14 +107,21 @@ class Catalog(unittest.TestCase):
                   **fs.EXPERIMENT_CLIENT_GARAGE_BITS, **x.QTE_SHM_BITS}               # 27.11. abends: 6 as well; 29.11.: 8
         self.assertEqual([r[0] for r in rows if r[1] == 'Client'], [k for k in [r[0] for r in rows] if k in client])
         self.assertEqual({r[0] for r in rows}, set(fs.EXPERIMENT_CLIENT_BITS) | set(fs.EXPERIMENT_SERVER_BITS) | set(fs.EXPERIMENT_CLIENT_OWN_BITS)
-                         | set(fs.EXPERIMENT_CLIENT_GARAGE_BITS) | set(x.QTE_SHM_BITS) | set(x.VEGAS_TRAFFIC_BITS) | set(x.GARAGE_SERVER_BITS))
+                         | set(fs.EXPERIMENT_CLIENT_GARAGE_BITS) | set(x.QTE_SHM_BITS) | set(x.VEGAS_TRAFFIC_BITS) | set(x.GARAGE_SERVER_BITS)
+                         | set(x.LAN_KICK_BITS))
         self.assertEqual({r[0]: r[1] for r in rows}['6'], 'Client')
         # 29.11.: code 8 (QTE mirror over the game's page) is a client code, test function, off in the preset
         self.assertEqual(({r[0]: r[1] for r in rows}['8'], e.qte_shm_bits()), ('Client', {'8': 1}))
-        # 29.11. (VERDRAHTUNG-2026-11-29.md): server code 0 (3.52 traffic hold) is the last catalog entry, off in the preset
-        self.assertEqual(({r[0]: r[1] for r in rows}['0'], rows[-2][0], rows[-3][0], e.vegas_traffic_bits()), ('Server', '0', '8', {'0': 1}))
-        # 29.11. late (GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md): server code F (garage over the page) is the last catalog entry
-        self.assertEqual(({r[0]: r[1] for r in rows}['F'], rows[-1][0], e.garage_server_bits()), ('Server', 'F', {'F': 1}))
+        # 29.11. (VERDRAHTUNG-2026-11-29.md): server code 0 (3.52 traffic hold), off in the preset
+        self.assertEqual(({r[0]: r[1] for r in rows}['0'], rows[-3][0], rows[-4][0], e.vegas_traffic_bits()), ('Server', '0', '8', {'0': 1}))
+        # 29.11. late (GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md): server code F (garage over the page), off in the preset
+        self.assertEqual(({r[0]: r[1] for r in rows}['F'], rows[-2][0], e.garage_server_bits()), ('Server', 'F', {'F': 1}))
+        # 02.12. late (VERDRAHTUNG-2026-12-02.md): server code D (crash guard, was reserved) is the last entry, ON in the preset
+        self.assertEqual(({r[0]: r[1] for r in rows}['D'], rows[-1][0], e.lan_kick_bits()), ('Server', 'D', {'D': 1}))
+        for de_en, words in ((e.DESCRIPTIONS['D'][0], ('Buchstabe D', 'Absturz', '60 s', 'An (Vorauswahl)', 'aus = wie bisher')),
+                             (e.DESCRIPTIONS['D'][1], ('letter D', 'crash', '60 s', 'On (preset)', 'off = as before'))):
+            for w in words: self.assertIn(w, de_en)
+        self.assertIn('1.51', e.DESCRIPTIONS['5'][0]); self.assertIn('#7', e.DESCRIPTIONS['5'][1])        # 02.12.: S1 follows 5
         for de_en, words in ((e.DESCRIPTIONS['F'][0], ('Buchstabe F', 'Garage-Fenster', 'Testfunktion', 'Aus (Vorauswahl)')),
                              (e.DESCRIPTIONS['F'][1], ('letter F', 'garage window', 'Test function', 'Off (preset)'))):
             for w in words: self.assertIn(w, de_en)
@@ -130,7 +137,8 @@ class Catalog(unittest.TestCase):
         self.assertIn('also in the menu before the first stage. Test function; if the game does not unlock them, the script starts automatically', e.DESCRIPTIONS['6'][1])
         self.assertNotIn('gesperrt', e.DESCRIPTIONS['6'][0]); self.assertNotIn('stays locked', e.DESCRIPTIONS['6'][1])
         self.assertIn('Aus (Vorauswahl)', e.DESCRIPTIONS['6'][0]); self.assertIn('Off (preset)', e.DESCRIPTIONS['6'][1])
-        self.assertEqual({r[0] for r in rows if r[1] == 'Server'}, set(fs.EXPERIMENT_SERVER_BITS) | set(x.VEGAS_TRAFFIC_BITS) | set(x.GARAGE_SERVER_BITS))
+        self.assertEqual({r[0] for r in rows if r[1] == 'Server'}, set(fs.EXPERIMENT_SERVER_BITS) | set(x.VEGAS_TRAFFIC_BITS) | set(x.GARAGE_SERVER_BITS)
+                         | set(x.LAN_KICK_BITS))
         self.assertEqual(len({r[0] for r in rows}), len(rows))
         for letter, side, de, en in rows:
             self.assertTrue(de and en, letter)
@@ -146,7 +154,19 @@ class Catalog(unittest.TestCase):
         letters = ''.join(r[0] for r in e.catalog())
         self.assertEqual(e.default_off(), ''.join(k for k in letters if k in 'HQEO680F'))   # catalog order
         self.assertEqual(e.default_off(), 'QEHO680F')
-        for on in '79C12345': self.assertNotIn(on, e.default_off())               # every other code stays on
+        for on in '79C12345D': self.assertNotIn(on, e.default_off())              # every other code stays on (02.12.: D too)
+
+    def test_33_codes_fit_31_per_process(self):
+        """02.12. late (code D is the 33rd code, pure Python, no PowerShell): 'all off' has 33 characters, the client part
+        with the kept P R S 23, the server part 13; both stay below the 31 the game and the server read."""
+        import experiment_switches as x
+        self.assertEqual((len(LETTERS), len(CLIENT), len(SERVER)), (33, 20, 13))
+        self.assertEqual(SERVER, 'HVINOCL1450FD'); self.assertEqual(LETTERS[-1], 'D')
+        self.assertLessEqual(len(CLIENT) + len(fs.BITS), 31); self.assertLessEqual(len(SERVER), 31)
+        self.assertLessEqual(len(LETTERS), 63)
+        self.assertEqual(set(LETTERS) | set(fs.BITS), set(fs.CODES))                      # every code is taken
+        self.assertEqual(fs.RESERVED, {}); self.assertEqual(e.lan_kick_bits(), dict(x.LAN_KICK_BITS))
+        self.assertNotIn('D', e.default_off()); self.assertEqual(e.default_off(), 'QEHO680F')
 
     def test_c_text_says_no_timeout_and_server_restart(self):
         """Review 26.11. Befund 4: C stays on by default, the text tells how to leave a hanging garage."""
@@ -197,6 +217,74 @@ class Catalog(unittest.TestCase):
                 if k in e.DESCRIPTIONS: self.assertEqual(rows[k][2:], e.DESCRIPTIONS[k])
             self.assertIn("Letter='%s';Side='Client'" % client, e.catalog_block())
         self.assertEqual(e.catalog(), before)
+
+
+class G5PackageCheck(unittest.TestCase):
+    """03.12. (KOPPLUNG-G5-2026-12-03.md): BEFORE_G5 gives exactly the two files as built before the G/5 coupling; check_dir
+    accepts them only together and only in a '*-EXPERIMENT' package (like NAME_ONLY). Pure Python, temp folders only."""
+    MARKS = {'Coop-FixSwitch.ps1': ('KOPPLUNG-G5', 'Add-CoopFixSwitchServerCoupling', 'Add-CoopFixSwitchPeerG5Warning', 'Test-CoopFixSwitchG5Catalog'),
+             'Coop-FixSwitchDialog.ps1': ('KOPPLUNG-G5', 'FixSwitchNeedsG', 'FixSwitchesCouplingG5', 'Get-CoopFixSwitchDialogNote', 'NoteBase', '$needsG')}
+    # the only lines the coupling changed (as they read before 03.12.); everything else was only added
+    OLD_LINES = {'Coop-FixSwitch.ps1': {'        # von Hand gesetzt und gueltig: unveraendert wie bisher (Entwickler-Konsole); nur die W/I-Kopplung greift',
+                                        '        return (Assert-CoopFixSwitchLength (Add-CoopFixSwitchCoupling $result $result.Server))',
+                                        '    return (Assert-CoopFixSwitchLength (Add-CoopFixSwitchCoupling $result $result.Server))',
+                                        '    return (Add-CoopFixSwitchCoupling $FixEnvironment $server)'},
+                 'Coop-FixSwitchDialog.ps1': {'        $label.Text=$text;$label.ForeColor=$(if($box.Checked -and !$needsI){$C.Accent}else{$C.Muted})'}}
+
+    def test_before_g5_copies(self):
+        self.assertEqual(set(e.BEFORE_G5), set(self.MARKS)); self.assertTrue(set(e.BEFORE_G5) <= set(e.FILES))
+        for name in e.BEFORE_G5:
+            with self.subTest(name=name):
+                new, old = e.packaged_file(name), e.packaged_file(name, before_g5=True)
+                for data in (new, old):
+                    self.assertTrue(data.startswith(b'\xef\xbb\xbf')); self.assertNotIn(b'\n', data.replace(b'\r\n', b''))   # BOM, CRLF
+                new, old = new[3:].decode('utf-8'), old[3:].decode('utf-8')
+                for mark in self.MARKS[name]: self.assertIn(mark, new); self.assertNotIn(mark, old)
+                self.assertEqual(set(old.split('\r\n')) - set(new.split('\r\n')), self.OLD_LINES[name])
+                self.assertLess(len(old), len(new))
+        self.assertIn(e.catalog_block().replace('\n', '\r\n'), e.packaged_file('Coop-FixSwitch.ps1', before_g5=True).decode('utf-8-sig'))
+        with self.assertRaises(ValueError): e.before_g5_text('Coop-FixSwitch.ps1', 'a source without the coupling')   # drift is loud
+
+    @unittest.skipUnless(PKG.is_dir(), 'experiment package not built')
+    def test_built_experiment_carries_one_of_the_copies(self):
+        """The experiment built 02.12. late (4a1c4a6f/09817675) carries both files without the coupling, a rebuild with it."""
+        self.assertIn(e.file_kind(PKG, 'Coop-FixSwitchDialog.ps1'), ('current', 'before_g5'))
+        if e.catalog_block().replace('\n', '\r\n').encode('utf-8') not in (PKG / 'Coop-FixSwitch.ps1').read_bytes():
+            self.skipTest('catalog changed since the package was built (rebuild pending)')
+        self.assertEqual(e.file_kind(PKG, 'Coop-FixSwitch.ps1'), e.file_kind(PKG, 'Coop-FixSwitchDialog.ps1'))
+        r = e.check_dir(PKG)
+        self.assertTrue(r['ok'], r); self.assertIn(r['g5_coupling'], (True, False))
+
+    def fake(self, tmp, version, flags=None, kinds=None):
+        pkg = Path(tmp) / ('pkg-%d' % time.perf_counter_ns()); pkg.mkdir()
+        (pkg / 'package-manifest.json').write_text(json.dumps(dict({'version': version}, **(flags or {}))), encoding='utf-8')
+        for name in e.FILES: (pkg / name).write_bytes(e.packaged_file(name))
+        for name in e.EDITS: (pkg / name).write_bytes(b'x ' + e.MARKER[name] + b' y')
+        for name, kind in (kinds or {}).items():
+            (pkg / name).write_bytes(e.packaged_file(name, **{kind: True}) if kind else e.packaged_file(name) + b'# changed\r\n')
+        return pkg
+
+    def test_check_dir_rules(self):
+        both = {'Coop-FixSwitch.ps1': 'before_g5', 'Coop-FixSwitchDialog.ps1': 'before_g5'}
+        cases = ((('0.7.15-EXPERIMENT', None, {}), (True, True)),
+                 (('0.7.15-EXPERIMENT', None, both), (True, False)),                                  # built before 03.12.
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_g5'}), (False, None)),   # mixed: never from one build
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitchDialog.ps1': 'before_g5'}), (False, None)),
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'name_only'}), (True, True)),    # 02.12. rule unchanged
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitchDialog.ps1': None}), (False, None)),     # any other bytes
+                 (('0.7.16-TEST', {'fix_switches': True}, {}), (True, True)),
+                 (('0.7.16-TEST', {'fix_switches': True}, both), (False, None)))                     # public: only the new copies
+        with tempfile.TemporaryDirectory() as tmp:
+            for (version, flags, kinds), (ok, g5) in cases:
+                with self.subTest(version=version, kinds=kinds):
+                    r = e.check_dir(self.fake(tmp, version, flags, kinds))
+                    self.assertEqual((r['ok'], r['g5_coupling']), (ok, g5), r)
+                    self.assertTrue(all(r['edits'].values()))
+            pkg = self.fake(tmp, '0.7.15-EXPERIMENT', None, both)
+            self.assertEqual({n: e.file_kind(pkg, n) for n in e.FILES},
+                             {'Coop-FixSwitch.ps1': 'before_g5', 'Coop-FixSwitchDialog.ps1': 'before_g5', 'Coop-FixSwitchExport.ps1': 'current', 'qte_mirror_shm.ps1': 'current'})
+            self.assertTrue(e.apply_dir(pkg)['Coop-FixSwitch.ps1'])                                  # a rebuild writes the new copies
+            self.assertEqual(e.check_dir(pkg)['g5_coupling'], True)
 
 
 PURE = r"""
@@ -256,9 +344,53 @@ $all=Get-CoopFixSwitchLetters;$ae=Get-CoopFixSwitchEnvironment -Role Host -FixOf
 $o.AllOff=[ordered]@{Letters=$all;Saved=(Resolve-CoopFixSwitchSetting $all $all);Argument=(ConvertTo-CoopFixOffArgument $all);Client=$ae.Client;Server=$ae.Server
   Long=(Resolve-CoopFixSwitchSetting ($all+('Q'*(63-$all.Length))) $all);TooLongSaved=(Resolve-CoopFixSwitchSetting ('Q'*64) $all)
   PeerAll=(Get-CoopFixSwitchPeerServer @{FixServer=$all});PeerTooLong=(Get-CoopFixSwitchPeerServer @{FixServer=('Q'*64)})
-  KnownWithoutF=(Resolve-CoopFixSwitchSetting ($all -replace 'F','') ($all -replace 'F',''));OldSaved=(Resolve-CoopFixSwitchSetting 'QEHO680' ($all -replace 'F',''))}
+  KnownWithoutF=(Resolve-CoopFixSwitchSetting ($all -replace 'F','') ($all -replace 'F',''));OldSaved=(Resolve-CoopFixSwitchSetting 'QEHO680' ($all -replace 'F',''))
+  KnownWithoutD=(Resolve-CoopFixSwitchSetting ($all -replace 'D','') ($all -replace 'D',''));OldSavedBeforeD=(Resolve-CoopFixSwitchSetting 'QEHO680F' ($all -replace 'D',''))}
 $o.CoupleLog=Format-CoopFixSwitchLogLine $o.Peer[0] 'Guest' '0.7.15-EXPERIMENT'
 $o.Protect2=Protect-CoopFixSwitchText ('{"Nickname":"Yasin","HostNickname":"Stranger7","dir":"X:\\Logs\\20261125-Host-RallyFox","peer":"rally fox rallyfox2 RALLYFOX","pc":"MYPC01 seen","v6":"fe80::1c2b:3a4d:5e6f:7a8b%%12","g6":"2001:db8:85a3::8a2e:370:7334","lo":"::1","t":"21:00:00.5","ps":"[Net.IPAddress]::Any","mac":"00-1A-2B-3C-4D-5E","mac2":"aa:bb:cc:dd:ee:ff","hash":"c17de2f0106ce55c","short":"ab"}') 'C:\Users\Tester1' @('RallyFox','Yasin','ab','yasin') 'MYPC01'
+# 03.12. (KOPPLUNG-G5-2026-12-03.md): G off in the host's game -> 5 off in the host's server; a guest only warns
+function G5Short($r){[ordered]@{Role=$r.Role;Source=$r.Source;Managed=$r.Managed;Client=$r.Client;Server=$r.Server;Coupled=$r.Coupled;HostServer=$r.HostServer;Warnings=(@($r.Warnings) -join ' | ')}}
+$g5file=Join-Path '%(dir)s' 'g5-launcher.json'
+[ordered]@{FixOff='G';FixKnown=$all}|ConvertTo-Json|Set-Content -LiteralPath $g5file -Encoding UTF8
+$g5saved=Read-CoopFixSwitchSetting $g5file
+$g5peer=@{FixServer='HO0F'}
+$o.G5=[ordered]@{
+  HostG=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff 'G'));HostOn=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff '-'))
+  HostDefault=(G5Short (Get-CoopFixSwitchEnvironment -Role Host));HostDefaultG=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff ($script:CoopFixSwitchDefaultOff+'G')))
+  HostG5=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff 'g5'));Host5=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff '5'))
+  HostGI=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff 'GI'))
+  HostAll=(G5Short $ae);HostAllBut5=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff ($all -replace '5','')))
+  HostRaw=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -Inherited 'qeg'));HostRawW=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -Inherited 'prsgi'))
+  HostRaw5=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -Inherited 'g5'));HostWords=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -Inherited 'G none'))
+  HostNoExperiment=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff 'G' -Experiment $false))
+  Guest=(G5Short (Get-CoopFixSwitchEnvironment -Role Guest -FixOff 'G'))
+  GuestHost5On=(G5Short (Add-CoopFixSwitchPeerCoupling (Get-CoopFixSwitchEnvironment -Role Guest -FixOff 'G') $g5peer))
+  GuestHost5Off=(G5Short (Add-CoopFixSwitchPeerCoupling (Get-CoopFixSwitchEnvironment -Role Guest -FixOff 'G') @{FixServer='HO50F'}))
+  GuestHostUnknown=(G5Short (Add-CoopFixSwitchPeerCoupling (Get-CoopFixSwitchEnvironment -Role Guest -FixOff 'G') @{Status='compatible'}))
+  GuestGOn=(G5Short (Add-CoopFixSwitchPeerCoupling (Get-CoopFixSwitchEnvironment -Role Guest -FixOff 'Q5') $g5peer))
+  GuestRaw=(G5Short (Add-CoopFixSwitchPeerCoupling (Get-CoopFixSwitchEnvironment -Role Guest -Inherited 'g') ([pscustomobject]@{FixServer='h'})))
+  GuestHostRaw=(G5Short (Add-CoopFixSwitchPeerCoupling (Get-CoopFixSwitchEnvironment -Role Guest -FixOff 'G') @{FixServer='qeg5'}))
+  LocalG=[ordered]@{Host=(G5Short (Get-CoopFixSwitchLocalTest -FixOff 'G').Host);Guest=(G5Short (Get-CoopFixSwitchLocalTest -FixOff 'G').Guest)}
+  LocalAll=[ordered]@{Host=(G5Short (Get-CoopFixSwitchLocalTest -FixOff $all).Host);Guest=(G5Short (Get-CoopFixSwitchLocalTest -FixOff $all).Guest)}
+  Saved=$g5saved;SavedHost=(G5Short (Get-CoopFixSwitchEnvironment -Role Host -Setting $g5saved))
+  SavedLocal=[ordered]@{Host=(G5Short (Get-CoopFixSwitchLocalTest -Setting $g5saved).Host);Guest=(G5Short (Get-CoopFixSwitchLocalTest -Setting $g5saved).Guest)}
+  Log=(Format-CoopFixSwitchLogLine (Get-CoopFixSwitchEnvironment -Role Host -FixOff 'GI') 'Host' '0.7.15-EXPERIMENT')
+  GuestLog=(Format-CoopFixSwitchLogLine (Add-CoopFixSwitchPeerCoupling (Get-CoopFixSwitchEnvironment -Role Guest -FixOff 'G') $g5peer) 'Guest' '0.7.15-EXPERIMENT')
+  Record=(Get-CoopFixSwitchRecord (Get-CoopFixSwitchEnvironment -Role Host -FixOff 'G')).Coupled}
+# every single code off, every code but one off, all off: host (with its guest) at most 31 per process
+$g5max=[ordered]@{Client=0;Server=0;GuestClient=0;Cases=0}
+foreach($sel in @(@($all.ToCharArray()|ForEach-Object{[string]$_})+@($all.ToCharArray()|ForEach-Object{$all.Replace([string]$_,'')})+@($all))){
+  $pair=Get-CoopFixSwitchLocalTest -FixOff $sel;$g5max.Cases++
+  $g5max.Client=[Math]::Max($g5max.Client,([string]$pair.Host.Client).Length);$g5max.Server=[Math]::Max($g5max.Server,([string]$pair.Host.Server).Length)
+  $g5max.GuestClient=[Math]::Max($g5max.GuestClient,([string]$pair.Guest.Client).Length)}
+$o.G5Max=$g5max
+# a hand-set variable of 31 codes with G and without 5: the server would get 32 characters (and ignore them) -> the start stops
+$g5c=(Get-CoopFixSwitchLetters Client)+'PRS';$g5raw=$g5c+((Get-CoopFixSwitchLetters Server) -replace '5','').Substring(0,31-$g5c.Length)
+try{[void](Get-CoopFixSwitchEnvironment -Role Host -Inherited $g5raw);$o.G5RawTooLong='no error'}catch{$o.G5RawTooLong='error'}
+$o.G5Raw30=G5Short (Get-CoopFixSwitchEnvironment -Role Host -Inherited $g5raw.Substring(0,30));$o.G5Raw=$g5raw
+# an older catalog without 5 (or G): nothing is coupled
+$g5catalog=$script:CoopFixSwitchCatalog;$script:CoopFixSwitchCatalog=@($g5catalog|Where-Object{$_.Letter -ne '5'})
+try{$o.G5NoCode=G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff 'G')}finally{$script:CoopFixSwitchCatalog=$g5catalog}
 $o|ConvertTo-Json -Depth 5
 """
 
@@ -284,7 +416,7 @@ class PureFunctions(unittest.TestCase):
             self.assertEqual(r['Letters'], letters)
             client = {**fs.EXPERIMENT_CLIENT_BITS, **fs.EXPERIMENT_CLIENT_OWN_BITS, **fs.EXPERIMENT_CLIENT_GARAGE_BITS,   # 27.11.: 7/9, 27.11. abends: 6
                       **e.qte_shm_bits()}                                                                             # 29.11.: 8
-            server = {**fs.EXPERIMENT_SERVER_BITS, **e.vegas_traffic_bits(), **e.garage_server_bits()}                      # 29.11.: 0, late: F
+            server = {**fs.EXPERIMENT_SERVER_BITS, **e.vegas_traffic_bits(), **e.garage_server_bits(), **e.lan_kick_bits()}  # 29.11.: 0, late: F; 02.12.: D
             self.assertEqual(r['ClientLetters'] + r['ServerLetters'], ''.join([k for k in letters if k in client] + [k for k in letters if k in server]))
             expected = (('', ''), ('A', 'A'), ('HQE', 'QEH'), ('hqe', 'QEH'), ('ATUQJKEGHV', pick('ATUQJKEGHV', letters)), ('1!-q #', pick('Q1', letters)), ('QQEE', 'QE'), ('PRS', ''))   # 26.11. early: '1' is a code now
             self.assertEqual([c['In'] for c in r['Cases']], [v for v, _ in expected])
@@ -312,7 +444,7 @@ class PureFunctions(unittest.TestCase):
             self.assertEqual((guest['Client'], guest['Server'], guest['IgnoredServer']), ('QE', None, 'H'))   # guests never get server letters
             self.assertEqual((host_on['Client'], host_on['Server']), ('', ''))
             self.assertEqual((guest_kept['Client'], guest_kept['Kept'], guest_kept['Server']), ('PRS', 'PRS', None))
-            self.assertEqual((host_all['Client'], host_all['Server']), ('ATUQJKEG', 'HV'))
+            self.assertEqual((host_all['Client'], host_all['Server'], host_all['Coupled']), ('ATUQJKEG', 'HV5', '5'))   # 03.12.: G off -> 5 off
             self.assertEqual((inherited['Managed'], inherited['Source'], inherited['Client'], inherited['Server']), (False, 'environment', 'aj', 'aj'))
             self.assertEqual((saved['Source'], saved['Client'], saved['Server']), ('saved', 'T', None))
             self.assertEqual((default['Source'], default['Client'], default['Server']), ('default', pick(DEFAULT, CLIENT), pick(DEFAULT, SERVER)))
@@ -345,7 +477,7 @@ class PureFunctions(unittest.TestCase):
     def test_strict_parsing_of_a_hand_set_variable(self):
         """Review 25.11. finding 11: 'none' (N O E) / 'keine' (K E I N) must not switch fixes off letter by letter."""
         expected = {'none': (False, ''), 'keine': (False, ''), 'QE': (True, 'QE'), 'qe none': (False, 'QE'), '-': (True, ''),
-                    'on': (False, ''), 'QEF': (True, pick('QEF', LETTERS)), 'QED': (False, ''),   # 29.11. late: F is a server code, D stays reserved
+                    'on': (False, ''), 'QEF': (True, pick('QEF', LETTERS)), 'QED': (True, pick('QED', LETTERS)),   # 29.11. late: F; 02.12.: D is a server code now
                     'Q,E;H': (True, pick('QEH', LETTERS)), 'HQEO': (True, pick('HQEO', LETTERS)),
                     'nix': (False, ''), 'AA': (False, ''), 'Q' * 32: (False, ''),
                     'QE3': (True, pick('QE3', LETTERS)),               # 26.11. day: 3 is a client code now
@@ -379,9 +511,11 @@ class PureFunctions(unittest.TestCase):
     def test_every_code_off_fits_the_limits(self):
         """29.11. late (code F is the 32nd code): 'all off' has 32 characters. The saved setting ({0,63}), the -FixOff argument
         (Start-Coop.ps1 ValidatePattern {1,63} after the extra pair) and FixServer carry both halves; each process gets only
-        its part, at most 31 characters (the game and the server ignore a longer THERUN_FIX_OFF)."""
+        its part, at most 31 characters (the game and the server ignore a longer THERUN_FIX_OFF).
+        02.12. late: code D (crash guard) is the 33rd code: 33 characters, client 20 + P R S, server 13."""
         import re
-        self.assertEqual(len(LETTERS), 32)
+        self.assertEqual(len(LETTERS), 33)
+        self.assertEqual((len(CLIENT), len(SERVER)), (20, 13))
         self.assertTrue(re.fullmatch(r'[A-Za-z0-9]{1,63}', LETTERS))
         self.assertLessEqual(max(len(CLIENT) + len(fs.BITS), len(SERVER)), 31)            # per process, with P R S kept
         text = "')\n$ErrorActionPreference='Stop'\n"
@@ -396,8 +530,11 @@ class PureFunctions(unittest.TestCase):
             self.assertEqual((a['Client'], a['Server']), (CLIENT, SERVER), runtime)
             self.assertLessEqual(max(len(a['Client']), len(a['Server'])), 31)
             self.assertEqual((a['Long']['Source'], a['TooLongSaved']['Source'], a['PeerAll'], a['PeerTooLong']), ('saved', 'invalid', LETTERS, None), runtime)
-            self.assertEqual((a['KnownWithoutF']['Off'], a['KnownWithoutF']['NewLetters']), (pick(LETTERS[:-1] + 'F', LETTERS), 'F'), runtime)
+            self.assertEqual((a['KnownWithoutF']['Off'], a['KnownWithoutF']['NewLetters']), (LETTERS, 'F'), runtime)   # F new: preset (off)
             self.assertEqual(a['OldSaved']['Off'], pick('QEHO680F', LETTERS), runtime)    # saved before F: F gets the preset (off)
+            # 02.12. late: a choice saved before D does not know D: D gets the preset, which is ON
+            self.assertEqual((a['KnownWithoutD']['Off'], a['KnownWithoutD']['NewLetters']), (without('D', LETTERS), 'D'), runtime)
+            self.assertEqual((a['OldSavedBeforeD']['Off'], a['OldSavedBeforeD']['Source']), (pick('QEHO680F', LETTERS), 'saved'), runtime)
 
     def test_w_needs_i_on_the_host_server(self):
         """Review 25.11. finding 4: W on a client while the host server has I off locks the far player's input."""
@@ -423,6 +560,87 @@ class PureFunctions(unittest.TestCase):
             self.assertEqual((d['Host']['Source'], d['Host']['Client'], d['Host']['Server'], d['Guest']['Client'], d['Guest']['Server']),
                              ('default', pick(DEFAULT, CLIENT), pick(DEFAULT, SERVER), pick(DEFAULT, CLIENT), None))
             self.assertIn('coupled=W', r['CoupleLog']); self.assertIn('host_server=HI', r['CoupleLog']); self.assertIn('WARN: W abgeschaltet', r['CoupleLog'])
+
+    def g5(self, r, key, **want):
+        got = r['G5'][key] if isinstance(key, str) else r['G5'][key[0]][key[1]]
+        self.assertEqual({k: got[k] for k in want}, want, key)
+        return got
+
+    def test_g_off_switches_5_off_on_the_host_server(self):
+        """03.12. (KOPPLUNG-G5-2026-12-03.md): S1 under server code 5 needs G (SZENEN-AUTO-151-S1-2026-12-02.md risk 4); the
+        server never sees the client switches, so G off in the host's game takes 5 off in the host's server."""
+        if 'G' not in CLIENT or '5' not in SERVER: self.skipTest('G/5 not in this catalog')
+        g5_warning = '5 abgeschaltet, 5 (S1: Host in 1.51 auf #7) wirkt nur zusammen mit G'
+        for runtime, r in self.results.items():
+            with self.subTest(runtime=runtime):
+                got = self.g5(r, 'HostG', Source='launcher', Managed=True, Client='G', Server='5', Coupled='5')
+                self.assertIn(g5_warning, got['Warnings'])
+                self.g5(r, 'HostOn', Client='', Server='', Coupled='', Warnings='')                           # G on: unchanged
+                self.g5(r, 'HostDefault', Source='default', Client=pick(DEFAULT, CLIENT), Server=pick(DEFAULT, SERVER), Coupled='', Warnings='')
+                self.assertNotIn('G', DEFAULT); self.assertNotIn('5', DEFAULT)                             # the preset keeps both on
+                self.g5(r, 'HostDefaultG', Client=pick(DEFAULT + 'G', CLIENT), Server=pick(DEFAULT + '5', SERVER), Coupled='5')
+                self.g5(r, 'HostG5', Client='G', Server='5', Coupled='', Warnings='')                       # 5 already off: nothing to couple
+                self.g5(r, 'Host5', Client='', Server='5', Coupled='', Warnings='')                          # 5 off with G on: harmless
+                got = self.g5(r, 'HostGI', Client='GW', Server='I5', Coupled='W5')                           # both couplings at once
+                self.assertIn('W abgeschaltet', got['Warnings']); self.assertIn(g5_warning, got['Warnings'])
+                self.g5(r, 'HostAll', Client=CLIENT, Server=SERVER, Coupled='', Warnings='')                 # "all off": nothing to couple
+                self.g5(r, 'HostAllBut5', Client=CLIENT, Server=SERVER, Coupled='5')                         # every code but 5 off
+                # hand-set variable (the developer console): the game keeps it, the server gets it + 5 (like W with W/I)
+                self.g5(r, 'HostRaw', Source='environment', Managed=True, Client='qeg', Server='qeg5', Coupled='5')
+                self.g5(r, 'HostRawW', Managed=True, Client='prsgiW', Server='prsgi5', Coupled='W5')
+                self.g5(r, 'HostRaw5', Managed=False, Client='g5', Server='g5', Coupled='', Warnings='')
+                got = self.g5(r, 'HostWords', Source='environment', Managed=True, Client='G', Server='5', Coupled='5')
+                self.assertIn("'none'", got['Warnings'])
+                self.g5(r, 'HostNoExperiment', Managed=False, Source='none', Client='', Server='', Coupled='')
+                self.assertEqual(r['G5NoCode'], dict(r['G5NoCode'], Client='G', Server='', Coupled='', Warnings=''))   # older catalog
+                self.assertIn('coupled=W5', r['G5']['Log']); self.assertIn('server THERUN_FIX_OFF=I5', r['G5']['Log'])
+                self.assertIn('WARN: ' + g5_warning, r['G5']['Log'])
+                self.assertEqual(r['G5']['Record'], '5')                                                      # session.json / testlauf
+
+    def test_g5_guest_case_only_warns(self):
+        """03.12.: a guest with G off whose host server has 5 on is risk 4 (its own exit in front of the host hero). It cannot
+        change the running host server and no coupling switches a fix on, so it only warns; unknown host choice: no warning."""
+        if 'G' not in CLIENT or '5' not in SERVER: self.skipTest('G/5 not in this catalog')
+        for runtime, r in self.results.items():
+            with self.subTest(runtime=runtime):
+                self.g5(r, 'Guest', Client='G', Server=None, Coupled='', Warnings='')                          # the host decides
+                got = self.g5(r, 'GuestHost5On', Client='G', Server=None, Coupled='', HostServer='HO0F')      # values unchanged
+                self.assertIn('G ist hier aus, der Host-Server hat 5 an', got['Warnings']); self.assertIn('Auffahrgefahr', got['Warnings'])
+                self.assertIn('rear-end risk', got['Warnings'])
+                self.g5(r, 'GuestHost5Off', Client='G', HostServer='HO50F', Warnings='')
+                got = self.g5(r, 'GuestHostUnknown', Client=pick('GW', CLIENT), Coupled='W', HostServer=None)   # only W/I as before
+                self.assertNotIn('Auffahrgefahr', got['Warnings'])
+                self.g5(r, 'GuestGOn', Client='Q', HostServer='HO0F', Warnings='')                             # G on: nothing to say
+                got = self.g5(r, 'GuestRaw', Managed=False, Client='g', HostServer='h')
+                self.assertIn('Auffahrgefahr', got['Warnings'])
+                self.g5(r, 'GuestHostRaw', HostServer='qeg5', Warnings='')
+                self.assertIn('host_server=HO0F', r['G5']['GuestLog']); self.assertIn('WARN: G ist hier aus', r['G5']['GuestLog'])
+                self.assertNotIn('coupled=', r['G5']['GuestLog'])
+
+    def test_g5_local_test_saved_choice_and_limits(self):
+        """03.12.: the local 2-client test (one choice for both clients, start_local_checkpoint_test.ps1 / testlauf.ps1) couples
+        exactly; a saved choice with G off stays G off (the coupling only happens at the start); 31 per process."""
+        if 'G' not in CLIENT or '5' not in SERVER: self.skipTest('G/5 not in this catalog')
+        for runtime, r in self.results.items():
+            with self.subTest(runtime=runtime):
+                self.g5(r, ('LocalG', 'Host'), Client='G', Server='5', Coupled='5')
+                self.g5(r, ('LocalG', 'Guest'), Client='G', Server=None, HostServer='5', Coupled='', Warnings='')   # 5 off: no risk
+                self.g5(r, ('LocalAll', 'Host'), Client=CLIENT, Server=SERVER, Coupled='')
+                self.g5(r, ('LocalAll', 'Guest'), Client=CLIENT, HostServer=SERVER, Warnings='')
+                self.assertEqual(r['G5']['Saved'], {'Off': 'G', 'Source': 'saved', 'NewLetters': ''})
+                self.g5(r, 'SavedHost', Source='saved', Client='G', Server='5', Coupled='5')
+                self.g5(r, ('SavedLocal', 'Host'), Source='saved', Client='G', Server='5', Coupled='5')
+                self.g5(r, ('SavedLocal', 'Guest'), Source='saved', Client='G', HostServer='5', Warnings='')
+                m = r['G5Max']
+                self.assertEqual(m['Cases'], 2 * len(LETTERS) + 1)
+                self.assertEqual((m['Client'], m['Server'], m['GuestClient']), (len(CLIENT), len(SERVER), len(CLIENT)))
+                self.assertLessEqual(max(m['Client'], m['Server'], m['GuestClient']), 31)
+                # a hand-set 31-code variable with G and without 5 would give the server 32 characters (ignored there):
+                # the start stops with the length error instead; with 30 codes the server gets exactly 31
+                self.assertEqual((len(r['G5Raw']), r['G5RawTooLong']), (31, 'error'))
+                raw30 = r['G5Raw30']
+                self.assertEqual((raw30['Client'], raw30['Server'], raw30['Coupled']), (r['G5Raw'][:30], r['G5Raw'][:30] + '5', '5'))
+                self.assertIn('G', r['G5Raw'][:30]); self.assertIn('W', r['G5Raw'][:30])                     # W/I stays quiet
 
     def test_redaction_names_ipv6_mac(self):
         for runtime, r in self.results.items():
@@ -669,7 +887,7 @@ class DialogLayout(unittest.TestCase):
         chrome = 48
         hd, big, small, tiny = self.r['Layouts']
         n = len(LETTERS)
-        self.assertEqual(n, 32)                                                           # 29.11. late: F is the 32nd code
+        self.assertEqual(n, 33)                                                           # 29.11. late: F is the 32nd code, 02.12.: D the 33rd
         for lay in (hd, big, small, tiny):
             self.assertEqual((lay['Rows'], lay['RowsHeight'], lay['Step'], lay['Top']), (n, n * 30, 30, 66))
             self.assertEqual(lay['ViewHeight'] % 30, 0)                                   # whole rows only
@@ -712,6 +930,88 @@ class DialogLayout(unittest.TestCase):
         path = Path(self.tmp) / 'Coop-FixSwitchDialog.ps1'
         code = "$t=$null;$x=$null;[void][Management.Automation.Language.Parser]::ParseFile(%s,[ref]$t,[ref]$x);@{Errors=@($x|ForEach-Object{$_.Message})}|ConvertTo-Json" % q(path)
         self.assertEqual(ps_json(WINPS, code, self.tmp)['Errors'], [])
+
+
+# 03.12. (KOPPLUNG-G5-2026-12-03.md): unticking G in the dialog (real controls, never shown; CheckedChanged runs as on a click)
+G5DIALOG = DIALOG.split('$o=[ordered]@{}')[0] + r"""
+Remove-Item Env:THERUN_FIX_OFF -ErrorAction SilentlyContinue
+function Snap($d){[ordered]@{State5=$d.States['5'].Text;StateG=$d.States['G'].Text;Muted5=($d.States['5'].ForeColor -eq $C.Muted);Note=$d.Note.Text
+  Environment=$d.Environment.Text;Off=(Get-CoopFixSwitchDialogOff $d)}}
+$o=[ordered]@{}
+foreach($lang in 'de','en'){
+  $script:CoopLanguage=$lang
+  $h=New-CoopFixSwitchDialog -Off $script:CoopFixSwitchDefaultOff -Role 'Host' -WorkingHeight 1032
+  try{
+    $s=[ordered]@{Start=(Snap $h)}
+    $h.Boxes['G'].Checked=$false;$s.GOff=Snap $h
+    $h.Boxes['5'].Checked=$false;$s.G5Off=Snap $h
+    $h.Boxes['5'].Checked=$true;$h.Boxes['G'].Checked=$true;$s.Back=Snap $h
+    Set-CoopFixSwitchDialogAll $h $false;$s.AllOff=Snap $h
+    Set-CoopFixSwitchDialogRecommended $h;$s.Recommended=Snap $h
+  }finally{$h.Form.Dispose()}
+  $g=New-CoopFixSwitchDialog -Off $script:CoopFixSwitchDefaultOff -Role 'Guest' -WorkingHeight 1032
+  try{$t=[ordered]@{Start=(Snap $g)};$g.Boxes['G'].Checked=$false;$t.GOff=Snap $g;$g.Boxes['G'].Checked=$true;$t.Back=Snap $g}finally{$g.Form.Dispose()}
+  $o[$lang]=[ordered]@{Host=$s;Guest=$t}
+}
+# the note label (628 x 36 px, Segoe UI 8.5) holds each new text in at most two lines
+$noteFont=New-Object Drawing.Font('Segoe UI',8.5)
+$o.Fit=[ordered]@{};foreach($lang in 'de','en'){foreach($key in 'FixSwitchesCouplingG5Host','FixSwitchesCouplingG5Guest'){
+  $o.Fit[$lang+'.'+$key]=[Windows.Forms.TextRenderer]::MeasureText($script:CoopStrings[$lang][$key],$noteFont,(New-Object Drawing.Size(628,1000)),[Windows.Forms.TextFormatFlags]::WordBreak).Height}}
+$o.LineHeight=[Windows.Forms.TextRenderer]::MeasureText('Xg',$noteFont).Height
+$o|ConvertTo-Json -Depth 5
+"""
+
+
+@unittest.skipUnless(PWSH, 'PowerShell 7 missing')
+class G5Dialog(unittest.TestCase):
+    """03.12.: unticking G on the host marks 5 'aus (braucht G)' and explains the coupling; on the guest the note names the
+    risk (the host's choice is only known at the start). Ticking G again restores everything."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix='fixswitch-g5dialog-')
+        for name in ('Coop-FixSwitch.ps1', 'Coop-FixSwitchDialog.ps1'):
+            (Path(cls.tmp) / name).write_bytes(e.packaged_file(name))
+        cls.r = ps_json(PWSH, G5DIALOG % dict(dir=cls.tmp), cls.tmp)
+
+    @classmethod
+    def tearDownClass(cls): shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_host_unticks_g(self):
+        if 'G' not in CLIENT or '5' not in SERVER: self.skipTest('G/5 not in this catalog')
+        for lang, on, off, needs, note, env in (('de', 'aktiv', 'aus', 'aus (braucht G)', 'G aus: Der Start schaltet den Server-Fix 5 mit ab', 'Spiel: %s  ·  Server: %s'),
+                                                ('en', 'active', 'off', 'off (needs G)', 'G off: the start switches server fix 5 off, too', 'game: %s  ·  server: %s')):
+            with self.subTest(lang=lang):
+                h = self.r[lang]['Host']
+                self.assertEqual((h['Start']['State5'], h['Start']['Muted5'], h['Start']['Note']), (on, False, ''))
+                self.assertIn(env % (pick(DEFAULT, CLIENT), pick(DEFAULT, SERVER)), h['Start']['Environment'])
+                g = h['GOff']
+                self.assertEqual((g['StateG'], g['State5'], g['Muted5']), (off, needs, True))   # ticked, but the start switches it off
+                self.assertTrue(g['Note'].startswith(note), g['Note']); self.assertIn('#7', g['Note'])
+                self.assertEqual(g['Off'], pick(DEFAULT + 'G', LETTERS))                         # the choice itself keeps 5 on
+                self.assertIn(env % (pick(DEFAULT + 'G', CLIENT), pick(DEFAULT + '5', SERVER)), g['Environment'])
+                both = h['G5Off']
+                self.assertEqual((both['State5'], both['Note'], both['Off']), (off, '', pick(DEFAULT + 'G5', LETTERS)))   # nothing to couple
+                self.assertEqual(h['Back'], h['Start'])
+                self.assertEqual((h['AllOff']['Note'], h['AllOff']['State5'], h['AllOff']['Off']), ('', off, LETTERS))
+                self.assertEqual(h['Recommended'], h['Start'])
+
+    def test_guest_unticks_g(self):
+        if 'G' not in CLIENT or '5' not in SERVER: self.skipTest('G/5 not in this catalog')
+        for lang, state5, note, base in (('de', 'aktiv · nur Host', 'G aus: Hat der Host 5 an', 'W wirkt nur zusammen'),
+                                         ('en', 'active · host only', 'G off: if the host has 5 on', 'W only works together')):
+            with self.subTest(lang=lang):
+                g = self.r[lang]['Guest']
+                self.assertTrue(g['Start']['Note'].startswith(base))                             # the W/I note as before
+                self.assertTrue(g['GOff']['Note'].startswith(note), g['GOff']['Note'])
+                self.assertEqual((g['GOff']['State5'], g['GOff']['Off']), (state5, pick(DEFAULT + 'G', LETTERS)))   # 5 stays the host's
+                self.assertEqual(g['Back'], g['Start'])
+        self.assertIn('Auffahrgefahr', self.r['de']['Guest']['GOff']['Note'])
+        self.assertIn('rear-end risk', self.r['en']['Guest']['GOff']['Note'])
+
+    def test_notes_fit_two_lines(self):
+        for key, height in self.r['Fit'].items():
+            with self.subTest(key=key):
+                self.assertLessEqual(height, 36); self.assertLessEqual(height, 2 * self.r['LineHeight'])
 
 
 @unittest.skipUnless(PKG.is_dir() and PWSH, 'experiment package not built or PowerShell 7 missing')
@@ -917,6 +1217,21 @@ class PackagedEdits(unittest.TestCase):
         self.assertIn('Spiel: W  ·  Server: I', r['Status'])
         self.assertEqual(guest['States'][LETTERS.index('W')], 'aktiv')                             # the guest's start asks the host
         self.assertIn('Host-Server-Fix I', guest['Note'])
+
+    def test_dialog_shows_the_g5_coupling(self):
+        """03.12. (KOPPLUNG-G5-2026-12-03.md): a saved choice with G off, as the launcher shows it (-ValidateForm)."""
+        if 'G' not in CLIENT or '5' not in SERVER: self.skipTest('G/5 not in this catalog')
+        with tempfile.TemporaryDirectory() as state:
+            (Path(state) / 'launcher.json').write_text(json.dumps({'FixOff': 'G', 'FixKnown': LETTERS}), encoding='utf-8')
+            r = self.validate(state)['FixSwitches']
+        host, guest = r['Dialogs']['Host'], r['Dialogs']['Guest']
+        self.assertEqual((r['Off'], r['Source'], r['Argument']), ('G', 'saved', 'G'))                # the saved choice keeps 5 on
+        self.assertEqual(host['States'][LETTERS.index('5')], 'aus (braucht G)')
+        self.assertTrue(host['Note'].startswith('G aus: Der Start schaltet den Server-Fix 5 mit ab'), host['Note'])
+        self.assertIn('Spiel: G  ·  Server: 5', host['Environment'])
+        self.assertIn('Spiel: G  ·  Server: 5', r['Status'])
+        self.assertEqual(guest['States'][LETTERS.index('5')], 'aktiv · nur Host')
+        self.assertIn('Auffahrgefahr', guest['Note'])
 
 
 def make_fake(root):

@@ -5,22 +5,23 @@ $script:GarageText=@{
     'Favorit'='Favorite';'Nur Favoriten'='Favorites only';'Set speichern'='Save preset';'Set laden'='Load preset';'Set löschen'='Delete preset'
     'Fahrzeugset gespeichert.'='Vehicle preset saved.';'Fahrzeugset nicht gefunden.'='Vehicle preset not found.'
     'Fahrzeugset ausgewählt – mit Übernehmen bestätigen.'='Vehicle preset selected. Confirm with Apply.';'Fahrzeugset gelöscht.'='Vehicle preset deleted.'
+    'Fahrzeugsets'='Vehicle presets';'Spaß (experimentell)'='Fun (experimental)';'Weitere Autos'='Other cars'
     'The Run Koop – Garage'='The Run Co-op – Garage'
     'Suche dein Spiel ...'='Looking for your game ...'; 'Warte auf dein Spiel ...'='Waiting for your game ...'
     'Auto suchen'='Search cars'; 'Paket'='Pack'; 'Variante / Lack'='Variant / paint'
     'Fürs nächste Rennen übernehmen'='Apply for the next race'; 'Story-Auto'='Story car'
-    'Vorschaubild...'='Choose image...'; 'Foto aus Spiel'='Capture game'
+    'Vorschaubild...'='Choose image...'
     'Du wählst nur dein eigenes Auto. Es kommt beim nächsten Etappenstart und bleibt auch nach Retry, solange dieses Fenster offen ist. Der Host muss sein Garage-Fenster ebenfalls offen haben.'='Choose only your own car. It appears at the next stage start and stays selected after Retry while this window is open. The host must also keep their garage open.'
     'Lade Foto von Wikimedia Commons ...'='Loading a photo from Wikimedia Commons ...'
-    'Kein Foto gefunden – "Foto aus Spiel" oder eigenes Bild hineinziehen.'='No photo found. Use "Capture game" or drag your own image here.'
-    'Kein Vorschaubild – "Foto aus Spiel" klicken oder ein Bild ins Fenster ziehen.'='No preview. Click "Capture game" or drag an image into this window.'
+    'Kein Foto gefunden – eigenes Bild hineinziehen oder "Vorschaubild..." wählen.'='No photo found. Drag your own image here or use "Choose image...".'
+    'Kein Vorschaubild – ein Bild ins Fenster ziehen oder "Vorschaubild..." wählen.'='No preview. Drag an image into this window or use "Choose image...".'
     'Serie'='Stock'; 'Einzeln'='Single'; 'Style-Pack 1'='Style Pack 1'; 'Style-Pack 2'='Style Pack 2'; 'Style-Pack 3'='Style Pack 3'
     'Gast'='Guest'; ' · wird gehalten'=' · selection held'; ' · aktuell '=' · current '
     'Dein Spieler ist noch nicht im Rennen.'='Your player is not in the race yet.'
     'Auto wird nicht mehr gehalten – die Story wählt wieder selbst.'='Your car is no longer held. The story chooses it again.'
     'Story-Auto: nur der Host kann das Halten beenden (oder einfach ein anderes Auto wählen).'='Story car: only the host can stop holding the selection. Guests can choose another car instead.'
     'Host-Adresse unbekannt.'='Host address is unknown.'; 'Kein Spiel gefunden.'='No game found.'
-    'Vorschaubild aus dem Spiel gespeichert.'='Game preview saved.'; 'Eigenes Vorschaubild gespeichert.'='Your preview image was saved.'
+    'Eigenes Vorschaubild gespeichert.'='Your preview image was saved.'
     'Garage-Fenster.ps1 fehlt.'='Garage-Fenster.ps1 is missing.'
     'Garage-Katalog ist zu gross.'='The garage catalogue is too large.'; 'Ungueltiger Garage-Eintrag.'='Invalid garage catalogue entry.'
     'Ungueltige oder doppelte Fahrzeug-Kennung.'='Invalid or duplicate vehicle key.'; 'Ungueltiger Datenbankname.'='Invalid database entry name.'
@@ -51,6 +52,7 @@ $script:GaragePatterns=@(
     @('^Kennung: (.+)$','Key: {0}'),
     @('^Spaß \(experimentell, nicht offiziell fahrbar\) – Liste aus: (.+)$','Fun vehicle (experimental, not officially driveable). Source: {0}'),
     @('^Tier (.+) von 6 \(Serienversion laut NFS-Wiki\)$','Tier {0} of 6 (stock version, according to the NFS Wiki)'),
+    @('^Tier (\d+)$','Tier {0}'),
     @('^Dein Auto \((.+)\) – warte, bis du im Rennen bist \.\.\.$','Your car ({0}) – waiting for you to enter a race ...'),
     @('^Dein Auto · Spieler (\d+) \((.+)\)(.*)$','Your car · Player {0} ({1}){2}'),
     @('^Spieler (\d+) ist gerade nicht im Rennen\.$','Player {0} is not in the race right now.'),

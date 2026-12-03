@@ -344,7 +344,13 @@ class Placement(unittest.TestCase):
         sg, ss, sp = section(pe, '.spngrid')[0], section(pe, '.spnstat')[0], section(pe, '.spnpose')[0]
         for va, blob in ((sg, s2.selector_code(sg, ss, guids, True)), (sp, s2.matrix_code(sp, ss, guids))):   # S2 untouched
             self.assertEqual(rd(va, len(blob)), blob); self.assertEqual(PE32(self.s).read(va, len(blob)), blob)
-        self.assertEqual(rd(cv.SELECT_SITE, 5), x.rel('e8', cv.SELECT_SITE, self.entry(10, True)))
+        # 02.12. late: S1 (.h151s1) is the head link at 13D6446 in front of the 5 selector wrapper (entry 10)
+        import story_grid_151_hero_adapter as s1
+        h151, h151d = section(pe, '.h151s1')[0], section(pe, '.h151s1d')[0]
+        self.assertEqual(rd(cv.SELECT_SITE, 5), x.rel('e8', cv.SELECT_SITE, h151))
+        blob = s1.make_code(h151, h151d, self.entry(10, True), code + x.INIT_OFFSET, int(self.rs['flags'], 16))
+        self.assertEqual(rd(h151, len(blob)), blob); self.assertEqual(rd(h151d, s1.STATS_SIZE), s1.stats_init())
+        self.assertEqual(s1.check(self.xs), 'patched')
         self.assertEqual(rd(cv.MATRIX_SITE, 9), x.rel('e9', cv.MATRIX_SITE, self.entry(11, True)) + b'\x90' * 4)
         self.assertEqual(PE32(self.s).read(cv.SELECT_SITE, 5), x.rel('e8', cv.SELECT_SITE, sg))      # 0.7.14: CALL .spngrid
         self.assertEqual(PE32(self.s).read(cv.MATRIX_SITE, 9), x.rel('e9', cv.MATRIX_SITE, sp) + b'\x90' * 4)
@@ -418,12 +424,17 @@ class Wrappers(unittest.TestCase):
                                                      '2': 0x8000, '3': 0x10000})
         self.assertEqual(fs.EXPERIMENT_SERVER_BITS, {'H': 1, 'V': 2, 'I': 4, 'N': 8, 'O': 0x10, 'C': 0x20, 'L': 0x40, '1': 0x80,
                                                      '4': 0x100, '5': 0x200})
-        self.assertEqual(''.join(x.LETTERS), 'ATUQJKEGBZYMWXHVINOCL1234567980F')    # launcher catalog order (27.11.: 7, 9; 27.11. abends: 6; 29.11.: 8, 0, late F)
+        self.assertEqual(''.join(x.LETTERS), 'ATUQJKEGBZYMWXHVINOCL1234567980FD')   # launcher catalog order (27.11.: 7, 9; 27.11. abends: 6; 29.11.: 8, 0, late F; 02.12.: D)
+        self.assertEqual((x.LAN_KICK_BITS, x.LETTERS['D'][1]), ({'D': 1}, 'gamemode_lan_kick_guard_adapter'))   # 02.12. late: server code D
+        self.assertFalse(set(x.LAN_KICK_BITS) & (set(fs.EXPERIMENT_CLIENT_BITS) | set(fs.EXPERIMENT_SERVER_BITS) | set(fs.EXPERIMENT_CLIENT_OWN_BITS)
+                                                 | set(fs.EXPERIMENT_CLIENT_GARAGE_BITS) | set(fs.BITS) | set(x.QTE_SHM_BITS)
+                                                 | set(x.VEGAS_TRAFFIC_BITS) | set(x.GARAGE_SERVER_BITS)))
         self.assertEqual((x.GARAGE_SERVER_BITS, x.LETTERS['F'][1]), ({'F': 1}, 'garage_server_shm_adapter'))   # 29.11. late: server code F
         self.assertFalse(set(x.GARAGE_SERVER_BITS) & (set(fs.EXPERIMENT_CLIENT_BITS) | set(fs.EXPERIMENT_SERVER_BITS) | set(fs.EXPERIMENT_CLIENT_OWN_BITS)
                                                      | set(fs.EXPERIMENT_CLIENT_GARAGE_BITS) | set(fs.BITS) | set(fs.RESERVED) | set(x.QTE_SHM_BITS)
                                                      | set(x.VEGAS_TRAFFIC_BITS)))
-        self.assertEqual(set(fs.CODES) - set(x.LETTERS) - set(fs.BITS), set(fs.RESERVED))   # with F every code is taken but D
+        self.assertEqual(set(fs.CODES) - set(x.LETTERS) - set(fs.BITS), set(fs.RESERVED))   # 02.12.: with D every code is taken
+        self.assertEqual(set(fs.CODES) - set(x.LETTERS) - set(fs.BITS), set())
         self.assertEqual((x.VEGAS_TRAFFIC_BITS, x.LETTERS['0'][1]), ({'0': 1}, 'vegas352_traffic_hold_adapter'))   # 29.11.: server code 0
         self.assertFalse(set(x.VEGAS_TRAFFIC_BITS) & (set(fs.EXPERIMENT_CLIENT_BITS) | set(fs.EXPERIMENT_SERVER_BITS) | set(fs.EXPERIMENT_CLIENT_OWN_BITS)
                                                      | set(fs.EXPERIMENT_CLIENT_GARAGE_BITS) | set(fs.BITS) | set(fs.RESERVED) | set(x.QTE_SHM_BITS)))
@@ -437,14 +448,15 @@ class Wrappers(unittest.TestCase):
         self.assertFalse(set(fs.EXPERIMENT_CLIENT_GARAGE_BITS) & set(fs.EXPERIMENT_CLIENT_OWN_BITS))   # 6 is not a .t41cud bit
         self.assertEqual([x.LETTERS[k][1] for k in '2345'], ['altcode26_cooptmr_own_record', 'altcode26b_battle_rival_guard',
                                                             'carselect_deadline_adapter', 'convoy_spawn_adapter'])
-        self.assertNotIn(0x4000, fs.EXPERIMENT_CLIENT_BITS.values())                 # left free for the reserved D
+        self.assertNotIn(0x4000, fs.EXPERIMENT_CLIENT_BITS.values())                 # was left free for the reserved D (still free)
         self.assertEqual(x.LETTERS['1'][1], 'checkpoint_coop_finish')
-        self.assertEqual(set(fs.RESERVED), {'D'}); self.assertNotIn('D', x.LETTERS)  # D reserved (.teamcp)
+        self.assertEqual(fs.RESERVED, {}); self.assertIn('D', x.LETTERS)            # 02.12.: D freed (server crash guard)
+        self.assertIn('S1', x.LETTERS['5'][0])                                       # 02.12.: S1 follows code 5
         self.assertEqual(fs.CODES, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')
         self.assertEqual(fs.BITS, {'P': 1, 'R': 2, 'S': 4})
         self.assertEqual(set(x.LETTERS), set(fs.EXPERIMENT_CLIENT_BITS) | set(fs.EXPERIMENT_SERVER_BITS) | set(fs.EXPERIMENT_CLIENT_OWN_BITS)
                          | set(fs.EXPERIMENT_CLIENT_GARAGE_BITS) | set(x.QTE_SHM_BITS) | set(x.VEGAS_TRAFFIC_BITS)
-                         | set(x.GARAGE_SERVER_BITS))   # 29.11.: 8, 0; late: F
+                         | set(x.GARAGE_SERVER_BITS) | set(x.LAN_KICK_BITS))   # 29.11.: 8, 0; late: F; 02.12.: D
         self.assertIn('Garagenautos', x.LETTERS['C'][0])                              # 27.11.: the hold follows C
 
 
@@ -584,7 +596,8 @@ class ReviewedCandidates27(unittest.TestCase):
         import carselect_garage_cars_hold as gh
         pe, rd = self.ps, self.ps.read
         code, data = section(pe, '.csgc')[0], section(pe, '.csgcd')[0]
-        self.assertEqual([s['name'] for s in pe.sections][-6:], ['.csgc', '.csgcd', '.v352t', '.v352td', '.garsrv', '.garsrvd'])   # 29.11.: code 0 after the hold, late: F last
+        self.assertEqual([s['name'] for s in pe.sections][-10:], ['.csgc', '.csgcd', '.v352t', '.v352td', '.garsrv', '.garsrvd',
+                                                                  '.h151s1', '.h151s1d', '.lankick', '.lankicd'])   # 29.11.: code 0 after the hold, late: F; 02.12.: S1, D last
         g = {k: int(v, 16) for k, v in self.rs['garage_cars'].items() if isinstance(v, str) and v.startswith('0x')}
         sw = dict(mode=g['csgd_mode'], init=g['switch_init'], flags=g['switch_flags'], bit=g['c_bit'])
         self.assertEqual(sw['init'], int(self.rs['routine'], 16)); self.assertEqual(sw['flags'], int(self.rs['flags'], 16))
@@ -597,13 +610,14 @@ class ReviewedCandidates27(unittest.TestCase):
         # 29.11.: the server with the hold alone was e3e77294 (= the reviewed candidate on 7ff97db8); code 0 follows it, the
         # built server is exactly vegas352_traffic_hold_adapter.patch_server(e3e77294) (test_vegas352_traffic_hold_adapter) = 458ebe3c;
         # 29.11. late: code F follows as the last link, garage_server_shm_adapter.patch_server(458ebe3c) = 0c394aa6
-        self.assertEqual(self.rs['sha256'][:8], '0c394aa6')
+        # 02.12. late: then S1 (under 5) and D (crash guard) = 09817675
+        self.assertEqual(self.rs['sha256'][:8], '09817675')
 
     def test_tunnel_catchup_stubs_and_sites(self):
         import tunnel1341_catchup_adapter as tc
         pe, rd = self.pc, self.pc.read
         code, data = section(pe, '.t41cu')[0], section(pe, '.t41cud')[0]
-        self.assertEqual([s['name'] for s in pe.sections][-7:-3], ['.t41cu', '.t41cud', '.gunlk', '.gunlkd'])   # 27.11. abends: 6 after 7 (29.11.: then .gunlkm, 8)
+        self.assertEqual([s['name'] for s in pe.sections][-9:-5], ['.t41cu', '.t41cud', '.gunlk', '.gunlkd'])   # 27.11. abends: 6 after 7 (29.11.: then .gunlkm, 8; 03.12.: .jkrbc/.jkrbd)
         blob = tc.block(code, data); self.assertEqual(rd(code, len(blob)), blob)
         self.assertEqual(rd(data, tc.DATA_SIZE), tc.data_init())
         self.assertEqual(rd(tc.SITE, 10), tc.site_patch(code))
@@ -612,10 +626,12 @@ class ReviewedCandidates27(unittest.TestCase):
         self.assertEqual(self.rc['tunnel_catchup']['own_codes'], {'7': 1, '9': 2})
         # 27.11. abends: = the previous experiment 41745363 with exactly the v2 of 7 and then code 6 (no other byte);
         # 29.11.: then the menu link of 6 and code 8, in build order; 29.11. late: then the header move (H2)
+        # 03.12.: then the Jack mesh rebind link under Y (jack_mesh_rebind_adapter.patch_experiment, JACK_REBIND_MODE)
         import frozen_builds, garage_unlock_native_adapter as gu, garage_unlock_menu_adapter as gm, qte_shm_adapter as qs
-        import pe_header_room as hroom
+        import pe_header_room as hroom, jack_mesh_rebind_adapter as jr
         expected = gu.patch_client(tc.patch_client(frozen_builds.image(frozen_builds.EXPERIMENT_0715['client']))[0])[0]
         expected = hroom.make_header_room(qs.patch_client(gm.patch_client(expected)[0])[0])[0]
+        expected = jr.patch_experiment(expected, x.JACK_REBIND_MODE)[0]
         self.assertEqual(self.rc['sha256'], x.sha(expected))
         # the own routine knows exactly 7 and 9 (bits 1/2 in .t41cud), the .expswd routine neither
         self.assertEqual(rd(code + tc.INIT_OFFSET, len(fs.init_code(0, 0, bits=tc.BITS, ready_last=True))),
@@ -627,7 +643,7 @@ class ReviewedCandidates27(unittest.TestCase):
         import garage_unlock_native_adapter as gu
         pe, rd = self.pc, self.pc.read
         code, data = section(pe, '.gunlk')[0], section(pe, '.gunlkd')[0]
-        self.assertEqual([s['name'] for s in pe.sections][-5:-3], ['.gunlk', '.gunlkd'])   # 29.11.: then .gunlkm, .qteshm/.qteshmd
+        self.assertEqual([s['name'] for s in pe.sections][-7:-5], ['.gunlk', '.gunlkd'])   # 29.11.: then .gunlkm, .qteshm/.qteshmd; 03.12.: .jkrbc/.jkrbd
         y = int(self.rc['switch_code'], 16) + x.ENTRY * 22                             # Y wrapper (CLIENT_HOOKS entry 22)
         self.assertEqual(x.CLIENT_HOOKS[22], ('Y', 'call', gu.FRAME_SITE))
         blob = gu.make_code(code, data, y); self.assertEqual(rd(code, len(blob)), blob)
@@ -660,7 +676,8 @@ class LiveStatsReader(unittest.TestCase):
                                                      '4:0/0', '5:0/0', '5:0/0'])
         import carselect_deadline_adapter as dl                                        # 26.11. day: codes 4 and 5
         self.assertEqual(row['4'], dict(calls=0, armed=0, stale=0, timeout=0, gated=0, elapsed_ms=0, busy=0, deadline_ms=dl.DEADLINE_MS))
-        self.assertEqual(row['5'], dict(selections=0, matrix=[0, 0, 0, 0], fallback=0, reserved=0, enabled=0))
+        self.assertEqual({k: v for k, v in row['5'].items() if k != 'hero151'},
+                         dict(selections=0, matrix=[0, 0, 0, 0], fallback=0, reserved=0, enabled=0))   # 02.12.: + hero151 (S1)
         self.assertEqual(row['racemile']['fired'], 0)
         self.assertEqual(row['1'], dict(forced=0, native=0, inherited=0, bank_native=0))  # 26.11. early: .cpfind
         self.assertEqual(row['C'], dict(mode=1, calls=0, native=0, waiting=0, released=0, no_sender=0, single=0, too_many=0,
@@ -707,10 +724,39 @@ class LiveStatsReader(unittest.TestCase):
                          (0, None, 0, 0, 0, -1, '0x0'))
         self.assertNotIn('view', f); self.assertEqual(live.letters_off(0x1, x.GARAGE_SERVER_BITS), 'F')
         self.assertEqual(live.garage_server_row(ps.read, {}), {})
+        # 02.12. late (VERDRAHTUNG-2026-12-02.md): server row D (.lankicd), S1 inside row 5 (.h151s1d), client row intro
+        d = row['D']
+        self.assertEqual((d['switch_ready'], d['switch_off'], d['entered'], d['skipped'], d['native'], d['last_vt'], d['session'],
+                          d['sw_on'], d['sw_off'], d['c_calls']), (0, None, 0, 0, 0, '0x0', '', 0, 0, 0))
+        self.assertEqual(live.letters_off(0x1, x.LAN_KICK_BITS), 'D'); self.assertEqual(live.lan_kick_row(ps.read, {}), {})
+        h = row['5']['hero151']
+        self.assertEqual((h['mode'], h['calls'], h['hero'], h['matched'], h['last_slot'], h['last_player']), (1, 0, 0, 0, 0, '0x0'))
+        self.assertEqual(live.hero151_part(ps.read, {}), {})
+        self.assertEqual(h['host_first'], dict(calls=0, host_hits=0, native=0, role=0))   # .storyst of host_first_human
+        self.assertNotIn('.lankicd', live.sections(fb_image_458(), live.SERVER_SECTIONS))
+        import build_handback_package as bp, intro_catchup_adapter as ic
+        self.assertEqual(live.INTRO_DATA, bp.INTRO_DATA)
+        intro = crow['intro']
+        self.assertEqual(intro, dict(layout_ok=1, state=0, frozen=0, saw_sequence=0, saw_pause=0, mode=0, scenes=0, teleports=0,
+                                     behind_teleports=0, skip_not_moved=0, skip_near=0, skip_ahead=0, retry_armed=0,
+                                     retry_guard=0, snap_retries=0))
+        self.assertEqual(live.intro_row(lambda a, n: bytes(n), {'.handbkd': 0}), {'intro': dict(layout_ok=0)})
+        self.assertEqual(live.intro_row(pc.read, {}), {})
+        self.assertEqual(pc.read(live.sections(xc, ('.handbkd',))['.handbkd'] + live.INTRO_DATA + ic.CONST, 20), ic.data_init()[ic.CONST:ic.CONST + 20])
         self.assertNotIn('.garsrvd', live.sections(fb_image_458(), live.SERVER_SECTIONS))
         import frozen_builds as fb                                                       # e3e77294 / f9c78023 stay readable
         self.assertNotIn('.v352td', live.sections(fb.image(fb.EXPERIMENT_0715B['server']), live.SERVER_SECTIONS))
-        self.assertFalse({'.gunlkm', '.qteshmd'} & set(live.sections(fb.image('f9c78023'), live.CLIENT_SECTIONS)))
+        self.assertFalse({'.gunlkm', '.qteshmd', '.jkrbd'} & set(live.sections(fb.image('f9c78023'), live.CLIENT_SECTIONS)))
+        # 03.12. (JACK-REBIND-VERDRAHTUNG-2026-12-03.md): client row 'rebind' (.jkrbd, follows Y), optional
+        import jack_mesh_rebind_adapter as jr
+        rb = crow['rebind']
+        self.assertEqual(rb, dict({k: 0 for k in jr.NAMES}, mode=x.JACK_REBIND_MODE, last_mesh='0x0', last_before='0x0',
+                                  last_after='0x0', last_state=0))
+        self.assertEqual(live.jack_rebind_row(pc.read, {}), {})
+        raw = bytearray(jr.data_init(0)); struct.pack_into('<3I', raw, jr.LAST_MESH, 0x6000040, 0, 0)
+        self.assertEqual(live.jack_rebind_row(lambda a, n: bytes(raw), {'.jkrbd': 0})['rebind']['last_state'], 2)   # missing
+        struct.pack_into('<I', raw, jr.LAST_BEFORE, 0x6000400)
+        self.assertEqual(live.jack_rebind_row(lambda a, n: bytes(raw), {'.jkrbd': 0})['rebind']['last_state'], 1)   # alive
         import frozen_builds                                                            # the installed 8e4fd973 stays readable
         self.assertNotIn('.gunlkd', live.sections(frozen_builds.image(frozen_builds.EXPERIMENT_0715B['client']), live.CLIENT_SECTIONS))
         self.assertEqual(live.tunnel_row(pc.read, {}), {}); self.assertEqual(live.garage_row(ps.read, {}), {})
@@ -1230,7 +1276,7 @@ class QteShmHead(unittest.TestCase):
         pe, rd = self.pc, self.pc.read
         code, data = section(pe, '.qteshm')[0], section(pe, '.qteshmd')[0]
         (old, osec), (static, ssec) = section(pe, '.qtehud'), section(pe, '.qtehudr')
-        self.assertEqual([s['name'] for s in pe.sections][-5:], ['.gunlk', '.gunlkd', '.gunlkm', '.qteshm', '.qteshmd'])   # 8 after 6 (+ menu link)
+        self.assertEqual([s['name'] for s in pe.sections][-7:-2], ['.gunlk', '.gunlkd', '.gunlkm', '.qteshm', '.qteshmd'])   # 8 after 6 (+ menu link); 03.12.: then .jkrbc/.jkrbd
         blob = qs.make_code(code, data, old, static); self.assertEqual(rd(code, len(blob)), blob)
         self.assertEqual(rd(data, qs.DATA_SIZE), qs.data_init())
         self.assertEqual(rd(qs.SITE, 5), x.rel('e8', qs.SITE, code + qs.ENTRY_SWITCH))
@@ -1262,6 +1308,67 @@ class QteShmHead(unittest.TestCase):
                 self.assertEqual((m.getenv, rd(fs.READY)), (1, 1))
                 stopped, *_ = m.run(code + qs.ENTRY_SWITCH)                                # second frame: no second read
                 self.assertEqual((m.getenv, rd(qs.SW_ON) + rd(qs.SW_OFF)), (1, 2))
+
+
+class JackRebindLink(unittest.TestCase):
+    """03.12. (JACK-REBIND-VERDRAHTUNG-2026-12-03.md): jack_mesh_rebind_adapter = HEAD link at 8D5DF9 under Y (no code of its
+    own), the LAST client link, after the header move, with the module's exact bytes, shipped in JACK_REBIND_MODE 0. On
+    Unicorn (real wrapper + the real .expsw routine): Y on -> the stub (.jkrbc+40), Y off -> exactly 1187FF0; registers,
+    EFLAGS and the stack unchanged, THERUN_FIX_OFF read once. Behaviour of the stub (mode 0 = unlinked, Y off = native,
+    mode 1/3 = one dword): test_jack_mesh_rebind_adapter.Wired."""
+    @classmethod
+    def setUpClass(cls):
+        cls.c, cls.s, cls.xc, cls.xs, cls.rc, cls.rs = images()
+        cls.pc = PE32(cls.xc)
+
+    def test_stub_site_and_report(self):
+        import jack_mesh_rebind_adapter as jr, pe_header_room as hroom
+        pe, rd = self.pc, self.pc.read
+        code, data = section(pe, '.jkrbc')[0], section(pe, '.jkrbd')[0]
+        expsw, expswd = section(pe, '.expsw')[0], section(pe, '.expswd')[0]
+        self.assertEqual([s['name'] for s in pe.sections][-2:], ['.jkrbc', '.jkrbd'])
+        self.assertEqual(self.rc['sections'][-2:], ['.jkrbc', '.jkrbd'])
+        y_show = expsw + x.ENTRY * 21                                                    # Y wrapper at 8D5E1D
+        self.assertEqual((x.CLIENT_HOOKS[21], self.rc['wrappers'][21]['wrapper']), (('Y', 'call', jr.SHOW_SITE), hex(y_show)))
+        blob = jr.make_wired(code, data, y_show, expsw + x.INIT_OFFSET, expswd + fs.FLAGS, fs.EXPERIMENT_CLIENT_BITS['Y'])
+        self.assertEqual(rd(code, len(blob)), blob)
+        self.assertEqual(rd(data, jr.DATA_SIZE), jr.data_init(x.JACK_REBIND_MODE))
+        self.assertEqual((x.JACK_REBIND_MODE, jr.decode(rd(data, jr.DATA_SIZE))['mode']), (jr.OBSERVE, 0))   # shipped: count only
+        self.assertEqual(rd(jr.SITE, 5), x.rel('e8', jr.SITE, code + jr.ENTRY_SWITCH))
+        self.assertEqual(PE32(self.c).read(jr.SITE, 5), jr.SITE_CALL)                    # 0.7.14: the native base call
+        self.assertEqual((jr.check(self.xc), jr.check(self.c)), ('wired', 'native'))
+        with self.assertRaises(ValueError): jr.expsw_switch(self.c)                       # plain 0.7.14: no .expsw
+        self.assertNotIn(jr.SITE, {h[2] for h in x.CLIENT_HOOKS})
+        r = self.rc['jack_rebind']
+        self.assertEqual((r['code'], r['data'], r['wrapper'], r['stub'], r['previous'], r['show_target']),
+                         (hex(code), hex(data), hex(code), hex(code + jr.ENTRY_STUB), hex(jr.BASE_EVENT), hex(y_show)))
+        self.assertEqual((r['init'], r['flags'], r['bit'], r['letter'], r['mode'], r['wired'], r['slots_left']),
+                         (self.rc['routine'], self.rc['flags'], hex(fs.EXPERIMENT_CLIENT_BITS['Y']), 'Y', x.JACK_REBIND_MODE, True, 3))
+        self.assertEqual(self.rc['modes']['Y+'], 'Jack mesh rebind 8D5DF9 under Y, mode 0 (0 = count only)')
+        # after the header move nothing moves again: e_lfanew 0x80, make_header_room is a no-op, 3 header slots left
+        self.assertEqual((hroom.layout(self.xc)['lfanew'], hroom.room(self.xc)['slots']), (0x80, 3))
+        again, info = hroom.make_header_room(self.xc)
+        self.assertEqual((again, info['moved']), (self.xc, False))
+
+    def test_wrapper_y_on_stub_y_off_native_call(self):
+        import jack_mesh_rebind_adapter as jr
+        code = section(self.pc, '.jkrbc')[0]
+        for env, off in ((None, False), ('', False), ('QEHO680F', False), ('QEHO6', False), ('J', False), ('7', False),
+                         ('Y', True), ('y', True), ('QEHOY', True), ('QEHO680FY', True), ('Y' * 32, False)):   # 32: ignored
+            with self.subTest(env=env):
+                # 1187FF0 sits 16 bytes before its page end: the next page is mapped too (Unicorn decodes past the stop)
+                m = Machine(self.xc, '.jkrbc', '.jkrbd', env, [jr.BASE_EVENT, code + jr.ENTRY_STUB, jr.BASE_EVENT + 0x10],
+                            extra=('.expsw', '.expswd'))
+                stopped, before, after, desp, stack = m.run(code + jr.ENTRY_SWITCH)
+                self.assertEqual(stopped, jr.BASE_EVENT if off else code + jr.ENTRY_STUB)
+                self.assertEqual((before, desp, stack), (after, 0, struct.pack('<II', 0x13572468, 0x2468ACE0)))
+                rd = lambda va: struct.unpack('<I', m.u.mem_read(va, 4))[0]
+                expswd = section(m.pe, '.expswd')[0]
+                self.assertEqual((rd(m.data + jr.SW_ON), rd(m.data + jr.SW_OFF)), (0, 1) if off else (1, 0))
+                self.assertEqual(bool(rd(expswd + fs.FLAGS) & fs.EXPERIMENT_CLIENT_BITS['Y']), off)
+                self.assertEqual((m.getenv, rd(expswd + fs.READY)), (1, 1))
+                m.run(code + jr.ENTRY_SWITCH)                                            # second event: no second read
+                self.assertEqual((m.getenv, rd(m.data + jr.SW_ON) + rd(m.data + jr.SW_OFF)), (1, 2))
 
 
 class DigitCodes(unittest.TestCase):
