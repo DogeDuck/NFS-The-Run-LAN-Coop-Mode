@@ -66,6 +66,8 @@ the EXE on disk, so it needs no hard-coded addresses:
               snap_retries; layout_ok = the five constants of intro_catchup_adapter.data_init are where expected (else
               the block is not read). Aborts of code 7 like run 1 in 13.41 (TUNNEL-1341-ZUGSZENE-2026-12-02.md: TP0 =
               intro_catchup teleported after the phase began) are visible directly as 'intro.teleports' rising.
+              05.12. (MISSION-1341-ZUG-SIEG-2026-12-05.md, optional): client row '7blk' = code 7 Part 6 (block_row: no
+              intro_catchup catch-up at the end of One Last Shot; blocks +1 there, intro.teleports unchanged).
               03.12. (JACK-REBIND-VERDRAHTUNG-2026-12-03.md, optional, missing in 4a1c4a6f and older): client row
               'rebind' = .jkrbd of jack_mesh_rebind_adapter (Jack's mesh re-bound when a scene enables it; no code of its
               own, it follows Y: its switch state is 'Y' in switch.off). enables = Enable of a hero mesh (VT 2480458),
@@ -74,6 +76,26 @@ the EXE on disk, so it needs no hard-coded addresses:
               changed = re-binds (MODE 1/3 only; the build ships MODE 0 = count only), sw_on/sw_off = Y wrapper passes,
               last_state = 1 alive / 2 missing at the LAST latched Enable (0 none yet), last_mesh/last_before/last_after
               as hex (pointers: only equal / different / zero carry information).
+              05.12. (client_pair_0512, optional, missing in 5ae8b683 and older): client rows from .p0512d
+              'jkshow' (JACK-SICHTBAR-2026-12-05.md, follows Y): mode (3), calls, story, shown / would_show (show rule),
+              kept / would_keep (drivers rule), hidden, last_shown/last_figure/last_hidden (hex), sw_on/sw_off (Y wrapper);
+              'qsel' (QUIT-SELECT-2026-12-05.md, no letter): mode_quit, mode_select, quit_redirected (Pause -> Quit went
+              the single-player way), quit_native, select_local (Select = own road reset), select_native;
+              'scswap' (S1-NEU-2026-12-05.md, follows A): mode (1), calls, seen, matched, swap7, swap2, observed, no_own,
+              no_partner, from_cache, from_scan, stale, not_human2, human7, same, cache7/cache2/last_hero/last_bg (hex),
+              sw_on/sw_off (A wrapper). Server S1-neu: '5'.hero151 as before plus skipped; last_slot 1 = host on #2.
+              05.12. night: 'pcguard' (ABSTURZ-GAST-151-2026-12-05.md, no letter, only in pairs built after a813952c):
+              mode (1), checked (children of the parenting camera loop passed through the guard), skipped (children
+              without pose buffers, each one the guest crash of 05.12.), pose_invalid (pose flagged invalid, counted
+              only), last_anim/last_comp (hex); loop_mode (1), loops_skipped (camera loop passes skipped in LAN,
+              many per second during a parented scene), loops_native, last_entity (hex). An older pair shows no row.
+              06.12.: 'cpmusic' (CHECKPOINT-MUSIK-2026-12-06.md, no letter, only in pairs built after 3998cb1e):
+              timed-race music filter at 5D7127. mode (1 filter, 2 observe, 0 native), seen (stage events in a
+              connected LAN client), passed (reached the song), dropped (same or lower stage: another player at a
+              checkpoint already passed; in mode 2 counted, not dropped), native (stage events in single player / not
+              connected), stage (1..4 last played), resume (1 = a death state allows the same stage once), deaths,
+              entities (new music SoundEntity = fresh state), last_entity/last_passed/last_dropped (hex; the last two
+              are stage event ids). An older pair shows no row.
 Prints one JSON line whenever a value changes. Usage (after a local 2-client start with the experiment installed):
   python -I experiment_live_stats.py --session <outputs/local-checkpoint-...> [--seconds 1800]
 """
@@ -98,7 +120,8 @@ CLIENT_SECTIONS = ('.expswd', '.gridals', '.gridtrs', '.tkgates', '.jkpard', '.s
                    '.gunlkm',                                     # 29.11.: code 6 menu link (optional, presence only)
                    '.qteshmd',                                    # 29.11.: code 8 (optional)
                    '.handbkd',                                    # 02.12.: intro_catchup block at +200 (optional)
-                   '.jkrbd')                                      # 03.12.: Jack mesh rebind under Y (optional)
+                   '.jkrbd',                                      # 03.12.: Jack mesh rebind under Y (optional)
+                   '.p0512d')                                     # 05.12.: shared pair Jack show / Quit-Select / swap (optional)
 SERVER_SECTIONS = ('.expsvd', '.racesta', '.heliod', '.ipld', '.wrpd', '.exalltd', '.csgd', '.teamfst', '.racefst', '.cpfind',
                    '.csdld', '.cvstat',                           # 26.11. day: codes 4 and 5
                    '.csgcd',                                      # 27.11.: garage cars hold, follows C (optional)
@@ -107,9 +130,9 @@ SERVER_SECTIONS = ('.expsvd', '.racesta', '.heliod', '.ipld', '.wrpd', '.exalltd
                    '.h151s1d', '.lankicd',                        # 02.12. late: S1 (follows 5) and code D (optional)
                    '.storyst')                                    # 02.12. late: host_first_human counters for S1 (optional)
 # missing in the superseded 41745363 / 7ff97db8 (.gunlkd: 8e4fd973; .gunlkm/.qteshmd/.v352td: f9c78023 / e3e77294;
-# .garsrvd: 458ebe3c; .h151s1d/.lankicd: 0c394aa6; .jkrbd: 4a1c4a6f)
+# .garsrvd: 458ebe3c; .h151s1d/.lankicd: 0c394aa6; .jkrbd: 4a1c4a6f; .p0512d: 5ae8b683)
 OPTIONAL_SECTIONS = ('.t41cud', '.csgcd', '.gunlkd', '.gunlkm', '.qteshmd', '.v352td', '.garsrvd', '.handbkd', '.h151s1d', '.lankicd',
-                     '.storyst', '.jkrbd')
+                     '.storyst', '.jkrbd', '.p0512d')
 INTRO_DATA = 0x200                                                # build_handback_package.INTRO_DATA (checked in the test)
 
 
@@ -192,8 +215,31 @@ def digit_client_rows(read, at):
     t = read(at['.ac26td'], ac26.STATS_SIZE); b = read(at['.btlrgd'], rg.STATS_SIZE)
     td = lambda off: struct.unpack_from('<I', t, off)[0]; bd = lambda off: struct.unpack_from('<I', b, off)[0]
     return {'2': dict(own_skips=td(ac26.OWN_SKIPS), no_own=td(ac26.NO_OWN)),
-            '3': dict(dropped=bd(rg.DROPPED), passed=bd(rg.PASSED), calls=bd(rg.CALLS)), **tunnel_row(read, at), **ols_row(read, at),
-            **garage_unlock_row(read, at), **qte_shm_row(read, at), **intro_row(read, at), **jack_rebind_row(read, at)}
+            '3': dict(dropped=bd(rg.DROPPED), passed=bd(rg.PASSED), calls=bd(rg.CALLS)), **tunnel_row(read, at), **ols_row(read, at), **block_row(read, at),
+            **garage_unlock_row(read, at), **qte_shm_row(read, at), **intro_row(read, at), **jack_rebind_row(read, at),
+            **pair0512_rows(read, at)}
+
+
+def pair0512_rows(read, at):
+    """05.12.: the shared pair .p0512d (client_pair_0512): 'jkshow' (Jack visible in scenes, follows Y: sw_on/sw_off are
+    the passes of its Y wrapper), 'qsel' (Quit MP / Select, no letter: mode_quit/mode_select are the switch) and 'scswap'
+    (1.51 scene swap #7<->#2, follows A: sw_on/sw_off of its A wrapper), 05.12. night 'pcguard' (parenting child guard,
+    no letter; missing in a pair without it, i.e. mode 0 and no counts), 06.12. 'cpmusic' (checkpoint music filter, no
+    letter; missing the same way in 3998cb1e and older). Pointers and event ids as hex (only equal / different / zero)."""
+    if '.p0512d' not in at: return {}
+    import client_pair_0512 as p5
+    d = p5.decode(read(at['.p0512d'], p5.DATA_SIZE))
+    for key in ('last_shown', 'last_figure', 'last_hidden'): d['jkshow'][key] = hex(d['jkshow'][key])
+    for key in ('cache7', 'cache2', 'last_hero', 'last_bg'): d['scswap'][key] = hex(d['scswap'][key])
+    pg = d.get('pcguard')
+    if pg is not None and not any(pg.values()): del d['pcguard']        # a813952c and older: no guard in the pair
+    elif pg is not None:
+        for key in ('last_anim', 'last_comp', 'last_entity'): pg[key] = hex(pg[key])
+    cm = d.get('cpmusic')
+    if cm is not None and not any(cm.values()): del d['cpmusic']        # 3998cb1e and older: no music filter in the pair
+    elif cm is not None:
+        for key in ('last_entity', 'last_passed', 'last_dropped'): cm[key] = hex(cm[key])
+    return d
 
 
 def jack_rebind_row(read, at):
@@ -220,7 +266,7 @@ def intro_row(read, at):
                           saw_pause=u(ic.SAW_PAUSE), mode=u(ic.MODE), scenes=u(ic.SCENES), teleports=u(ic.TELEPORTS),
                           behind_teleports=u(ic.BEHIND_TP), skip_not_moved=u(ic.SKIP_MOVED), skip_near=u(ic.SKIP_NEAR),
                           skip_ahead=u(ic.SKIP_AHEAD), retry_armed=u(ic.RETRY_ARMED), retry_guard=u(ic.RETRY_GUARD),
-                          snap_retries=u(ic.SNAP_RETRIES))}
+                          snap_retries=u(ic.SNAP_RETRIES), skip_151=u(ic.SKIP_151))}       # 06.12.: 0 on older builds
 
 
 def ols_row(read, at):
@@ -235,6 +281,22 @@ def ols_row(read, at):
     for k in ('along', 'entry_gap', 'lead_loc', 'entry_d', 'speed'):
         if k in d: d[k] = round(d[k], 1)
     return {'7ols': dict(layout_ok=1, **d)}
+
+
+def block_row(read, at):
+    """05.12. (MISSION-1341-ZUG-SIEG-2026-12-05.md): code 7 Part 6 (.t41cud+700..+73F), no intro_catchup catch-up at the
+    end of One Last Shot. mode 1 = on (preset), 0 = off; edges = OLS-like hide ends, blocks = intro_catchup's scene ended
+    without a teleport, far / idle = not blocked (nobody near the NIS locator / intro_catchup not in a scene), best = m
+    from the locator to the nearest human at the last end, dur = its hide (ms), ic_tp = intro.teleports when it blocked.
+    Clients built before Part 6 (5ae8b683 and older): layout_ok 0."""
+    if '.t41cud' not in at: return {}
+    import tunnel1341_catchup_adapter as tc
+    try: raw = read(at['.t41cud'], tc.DATA_SIZE)
+    except Exception: return {'7blk': dict(layout_ok=0)}
+    if not tc.block_layout_ok(raw): return {'7blk': dict(layout_ok=0)}
+    d = tc.decode_block(raw)
+    if d['best'] is not None: d['best'] = round(d['best'], 1)
+    return {'7blk': dict(layout_ok=1, **d)}
 
 
 def tunnel_row(read, at):

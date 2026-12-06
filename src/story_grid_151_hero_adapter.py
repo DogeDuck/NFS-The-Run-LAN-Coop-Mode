@@ -37,6 +37,10 @@ Candidate: head link in front of the code 5 wrapper, nothing else changes (no po
   nickname, start_local_checkpoint_test.ps1: CoopHost), else the first non-bot of [mgr+78..7C] (list order).
   It only increments its own counters (.storyst) and reads the variable once (FXSAVE inside).
 
+05.12.2026 (S1-NEU-2026-12-05.md): the old S1 (host ON #7) took away the host's control live (scripted drive of the
+  spawner #7). experiment_switches.server now builds S1-neu instead: patch_server(..., target_slot=S1_TARGET_SLOT = 1),
+  host on #2, the AI keeps #7; the client half is scene_swap_151_candidate (under A, client_pair_0512). Same head link,
+  same code 5; built_target_slot(raw) tells the variants apart. target_slot=None still gives the old bytes (tests only).
 Code: no letter of its own (all codes are taken; D became the crash guard on 02.12.). It runs under server code 5 ('start slots'):
   5 in THERUN_FIX_OFF switches convoy AND this off. With 2 humans '5 off' is byte-for-byte the shipped S2 for humans
   1/2 (test_experiment_switches.ConvoySpawn), so '-FixOff ...5' is the exact A/B for S1. MODE in the data section
@@ -61,10 +65,11 @@ SECTIONS = (b'.h151s1', b'.h151s1d')
 OFF, ON, OBSERVE = 0, 1, 2
 MODE, CALLS, OFFC, MATCHED, HERO, OTHER, OBSERVED, OCCUPIED, NO_STORY = 0, 4, 8, 0x0C, 0x10, 0x14, 0x18, 0x1C, 0x20
 LAST_SLOT, LAST_PLAYER, LAST_STORY, LAST_ORDINAL, LAST_CHAL = 0x24, 0x28, 0x2C, 0x30, 0x34
+SKIPPED = 0x38                            # S1-neu only: another human moved past slot k (never counts in the shipped S1)
 STATS_SIZE = 0x40
 NAMES = dict(mode=MODE, calls=CALLS, off=OFFC, matched=MATCHED, hero=HERO, other=OTHER, observed=OBSERVED,
              occupied=OCCUPIED, no_story=NO_STORY, last_slot=LAST_SLOT, last_player=LAST_PLAYER,
-             last_story=LAST_STORY, last_ordinal=LAST_ORDINAL, last_chal=LAST_CHAL)
+             last_story=LAST_STORY, last_ordinal=LAST_ORDINAL, last_chal=LAST_CHAL, skipped=SKIPPED)
 
 # Native context the stub relies on (checked in check_anchors).
 ANCHORS = {
@@ -86,9 +91,15 @@ def absolute(c, op, value):
     c.emit(op); c.data += struct.pack('<I', value)
 
 
-def make_code(base, stats, five_wrapper, init, flags, guid=GUID_151):
-    """Head link for 'call <five_wrapper>' at 13D6446. init/flags: experiment switch routine and its flags dword."""
+def make_code(base, stats, five_wrapper, init, flags, guid=GUID_151, target_slot=None):
+    """Head link for 'call <five_wrapper>' at 13D6446. init/flags: experiment switch routine and its flags dword.
+    target_slot (S1-neu, Claude 05.12.2026, S1-NEU-2026-12-05.md): None = the shipped bytes (S = min(P, M) - 1 = #7);
+    k (1..31) = the story player gets grid index k instead (k = 1: #2, so the AI keeps #7 and the client scene swap
+    scene_swap_151_candidate gives the #7 scene role to the human on #2). Every other gate and counter stays the same;
+    in addition another human whose native pick would be k (3/4 humans, loop step before the story player) gets pref
+    k+1 (counter +38 skipped), so k stays free."""
     if BIT5 >> 8 != 2: raise ValueError('code 5 bit moved')
+    if target_slot is not None and not 1 <= target_slot < 32: raise ValueError('target_slot 1..31 (0 is the native pref)')
     c = Code(base)
     c.branch('e8', init)                                  # routine keeps all registers and EFLAGS
     c.emit('9c')
@@ -118,12 +129,15 @@ def make_code(base, stats, five_wrapper, init, flags, guid=GUID_151):
     c.emit('f6c103'); c.branch('0f85', 'native')
     c.emit('c1e902'); c.branch('0f84', 'native')          # ecx = grid entries
     c.emit('83f940'); c.branch('0f87', 'native')
-    c.emit('8b83cc05000085c0'); c.branch('0f84', 'native')
-    c.emit('8b93c805000085d2'); c.branch('0f84', 'native')
-    c.emit('484a39d0'); c.branch('0f86', 'clamped')       # S = min(P, M) - 1
-    c.emit('89d0')
-    c.label('clamped')
-    c.emit('85c0'); c.branch('0f84', 'native')            # solo slot #1: nothing to move
+    if target_slot is None:
+        c.emit('8b83cc05000085c0'); c.branch('0f84', 'native')
+        c.emit('8b93c805000085d2'); c.branch('0f84', 'native')
+        c.emit('484a39d0'); c.branch('0f86', 'clamped')   # S = min(P, M) - 1
+        c.emit('89d0')
+        c.label('clamped')
+        c.emit('85c0'); c.branch('0f84', 'native')        # solo slot #1: nothing to move
+    else:
+        c.emit('b8'); c.data += struct.pack('<I', target_slot)   # S = k (S1-neu)
     c.emit('39c8'); c.branch('0f83', 'occupied')          # S outside the grid
     c.emit('8b564885d2'); c.branch('0f84', 'occupied')    # bitmap
     c.emit('0fa302'); c.branch('0f82', 'occupied')        # bt [edx],eax: slot S taken
@@ -140,7 +154,17 @@ def make_code(base, stats, five_wrapper, init, flags, guid=GUID_151):
     c.emit('896c2428')                                    # pushed pref = S
     absolute(c, 'ff05', stats + HERO); c.branch('e9', 'native')
     c.label('observe'); absolute(c, 'ff05', stats + OBSERVED); c.branch('e9', 'native')
-    c.label('other'); absolute(c, 'ff05', stats + OTHER); c.branch('e9', 'native')
+    c.label('other'); absolute(c, 'ff05', stats + OTHER)
+    if target_slot is not None:
+        # S1-neu: another human (loop step before the story player) whose native pick 13DAD50(0) = first free slot
+        # would be k gets pref k+1, so k stays free for the story player (3/4 humans, host joined first = last step).
+        absolute(c, '833d', stats + MODE); c.emit('01'); c.branch('0f85', 'native')
+        c.emit('8b564885d2'); c.branch('0f84', 'native')  # edx = bitmap (esi = settings, kept by 132AC60)
+        c.emit('8b02f7d00fbcc0'); c.branch('0f84', 'native')   # eax = first free slot (bsf ~[bitmap])
+        c.emit('39e8'); c.branch('0f85', 'native')         # == k (ebp)?
+        c.emit('8d4501' '89442428')                        # pushed pref = k + 1
+        absolute(c, 'ff05', stats + SKIPPED)
+    c.branch('e9', 'native')
     c.label('no_story'); absolute(c, 'ff05', stats + NO_STORY); c.branch('e9', 'native')
     c.label('occupied'); absolute(c, 'ff05', stats + OCCUPIED)
     c.label('native')
@@ -206,8 +230,9 @@ def check(raw):
     return 'patched'
 
 
-def patch_server(raw, mode=ON):
-    """Appends .h151s1/.h151s1d and points 13D6446 at the stub. Returns (bytes, info); writes nothing."""
+def patch_server(raw, mode=ON, target_slot=None):
+    """Appends .h151s1/.h151s1d and points 13D6446 at the stub. Returns (bytes, info); writes nothing.
+    target_slot: see make_code (None = the shipped S1, bytes unchanged)."""
     from patch_cutscene_ai import append_sections
     from pe_image_readonly import PE32
     pe = PE32(bytes(raw))
@@ -216,13 +241,34 @@ def patch_server(raw, mode=ON):
     wrapper, init, flags, on, off = check_anchors(pe)
 
     def factory(code_va, data_va):
-        return make_code(code_va, data_va or code_va + 0x10000, wrapper, init, flags)
+        return make_code(code_va, data_va or code_va + 0x10000, wrapper, init, flags, target_slot=target_slot)
     out, code_va, data_va = append_sections(bytes(raw), factory, stats_init(mode), *SECTIONS)
     o = PE32(bytes(out)).offset(SITE, 5)
     out[o:o + 5] = b'\xe8' + struct.pack('<i', code_va - SITE - 5)
-    return bytes(out), dict(code=hex(code_va), stats=hex(data_va), site=hex(SITE), previous=hex(wrapper),
-                            init=hex(init), flags=hex(flags), five_on=hex(on), five_off=hex(off), mode=mode,
-                            guid=str(GUID_151), code_off='5', wired=True, installed=False, gameplay_verified=False)
+    info = dict(code=hex(code_va), stats=hex(data_va), site=hex(SITE), previous=hex(wrapper),
+                init=hex(init), flags=hex(flags), five_on=hex(on), five_off=hex(off), mode=mode,
+                guid=str(GUID_151), code_off='5', wired=True, installed=False, gameplay_verified=False)
+    if target_slot is not None: info.update(target_slot=target_slot, wired=False)   # S1-neu stand-alone (experiment_switches sets wired)
+    return bytes(out), info
+
+
+def built_target_slot(raw, candidates=range(1, 32)):
+    """Which variant .h151s1 holds: None (the shipped S1, #7) or the target_slot k it was built with. Raises unless
+    13D6446 calls .h151s1 and the code equals make_code for one variant (5 wrapper, routine and flags of this image)."""
+    from pe_image_readonly import PE32
+    if check(raw) != 'patched': raise ValueError('no S1 head link')
+    pe = PE32(bytes(raw))
+    names = {s['name']: pe.base + s['rva'] for s in pe.sections}
+    code, stats = names[SECTIONS[0].decode()], names[SECTIONS[1].decode()]
+    for k in (None,) + tuple(candidates):
+        n = len(make_code(code, stats, 0, 0, 0, target_slot=k))   # the length does not depend on the addresses
+        five = code + n + struct.unpack('<i', pe.read(code + n - 4, 4))[0]     # last instruction: jmp <5 wrapper>
+        try:
+            init, flags, _on, _off = five_wrapper_parts(pe, five)
+        except ValueError:
+            continue
+        if pe.read(code, n) == make_code(code, stats, five, init, flags, target_slot=k): return k
+    raise ValueError('.h151s1 is neither the shipped S1 nor an S1-neu variant')
 
 
 def read_stats(blob):

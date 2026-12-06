@@ -73,6 +73,34 @@ SCOPE_CONVERT = {   # Stufe 1: nicht gewertet, TimedRace, Abschluss nur fuer den
     '11.4': '4553fe47-5cde-4b92-94ff-b7b9612a6631',
 }
 SCOPE_1_51 = {'1.51': '6f244028-7f50-4db1-b7c1-4ce150b0b77d'}   # == orphan_spawn_release_adapter.GUID
+# 05.12.2026 (MISSION-1341-ZUG-SIEG-2026-12-05.md): Stufe 2 nur fuer 13.41. Gewertetes Rennen (Race, TimedRace,
+# MinPosition 1). Live 05.12. kam je Lauf nur EIN Mensch ins Ziel, 13CA2F0 wartete auf den zweiten (Zeile 0.0),
+# danach Retry. Mit der Tabelle beendet der erste Mensch im Ziel das Rennen fuer alle; der Client wertet den
+# zweiten Menschen ueber .team4 mit dem Platz des ersten (Sieg genau dann, wenn der Erste gewinnt).
+SCOPE_SHARED_WIN = {'13.41': 'ea240523-7973-41a8-a760-78d8ee0da69e'}
+# Vorrat fuer eine spaetere Stufe 2 auf allen gewerteten TimedRace-Rennen (== scope('timed') ohne 1.51/1.2/11.4,
+# Test vergleicht mit Atlas und scope). 10.31 endet schon ueber ForceRaceFinish (eventsync), schadet nicht.
+# NICHT verdrahtet: L traegt nur L_GUIDS.
+SCOPE_TIMED_RACES = {
+    '2.2': '6e4465d5-c4f7-4dd6-9a96-611969216152', '2.3A': 'ab6472b4-55f5-415b-9435-2c0d25d688b3',
+    '2.4': 'ae29a7bb-76ec-422d-9e82-cea570e43597', '2.5': 'a50adedb-c5ac-4489-9917-087d9e8ceb69',
+    '3.1': 'a879cf15-a57a-4dfb-acf7-63c43f24e329', '3.3': '9a6fd91f-70cd-4876-8d03-413064286eb4',
+    '3.41': '1289338c-c4b2-4123-83a5-f4c1ce9bff58', '3.5': '6be7deda-d431-4a04-a184-1689dd69b0d2',
+    '4.3A': 'afec441b-b481-4449-a024-71e5a9181777', '5.1': '09a09070-5f2b-4c78-bcd7-0a196e687d6f',
+    '5.2': '5252017e-4681-49d6-ae3d-8a85ab8ea274', '6.1': '1fc46f13-2cdc-4ae0-b7e9-0937a779dc5b',
+    '6.2': '3b39a225-26ed-4fb2-9f04-bcdd7e3f7fbb', '6.21': '7026f4b9-d357-4f8d-8fe0-0ac25a41e1ee',
+    '6.3': '5bccc9e0-4cb8-4584-aa6d-2b8033fb4636', '9.0': '1fb33f57-4774-43ba-a8a4-af1100c40637',
+    '9.21': 'bb6ad963-2173-4e0a-b79c-0b18127592dc', '9.3': '70d54b95-9604-47a2-b16c-d0572ae6cef6',
+    '10.1': '39b49ce4-6ca3-4e45-b4e9-33cbed0bcdf3', '10.2': 'f630307b-183d-4b34-85cb-5ca561db596b',
+    '10.31': '3e2c57e0-ed14-47e3-b63a-805c8b53ec28', '11.0': 'c94e574a-8a86-4d08-98bd-260deec5eff1',
+    '11.11': '4f52b248-96f3-4b30-81bc-b3877e5a17e8', '11.2': 'b5639684-74df-40c8-b056-85f8477b8961',
+    '12.1': '3bf7e4df-48b7-4fff-8752-286c4886c927', '12.2': '5a5439cf-6b96-44fb-b3e8-a703279d60b4',
+    '12.31': '20f7d137-8b4f-4b83-ab9d-90d68214e01b', '13.1': '5d408f56-f54b-4d8e-bda4-fd58884dbd1f',
+    '13.2': '40ebc864-ea75-4be3-baca-12fe4de8e695', '13.31': '3ddfa5a6-654b-433b-9c13-6145985061e2',
+    '13.4': '2d707c7e-7383-4558-a927-631457df7960', '13.41': 'ea240523-7973-41a8-a760-78d8ee0da69e',
+}
+L_SCOPE = dict(SCOPE_CONVERT, **SCOPE_SHARED_WIN)   # Tabelle des Buchstabens L: 1.2, 11.4, 13.41
+L_GUIDS = tuple(L_SCOPE.values())
 
 
 def rule_type(title):
@@ -241,10 +269,11 @@ def patch_server(raw, guids):
 TEAMFIN_CODE, TEAMFIN_DATA = b'.teamfin', b'.teamfst'
 
 
-def patch_server_chained(raw, guids=tuple(SCOPE_CONVERT.values())):
+def patch_server_chained(raw, guids=L_GUIDS):
     """Experiment-Vorschlag (eigener Buchstabe): auf einem Server, der .racefin schon traegt (0.7.14 d6c61db3), den
     CALL 13CC31E auf .teamfin umbiegen. Tabelle trifft -> ForceEndRace, sonst JMP auf das bisherige .racefin
-    (1.51 wie gehabt, sonst nativ). Aus = CALL zeigt wieder auf .racefin."""
+    (1.51 wie gehabt, sonst nativ). Aus = CALL zeigt wieder auf .racefin.
+    05.12.: Standardtabelle L_GUIDS = 1.2, 11.4 und 13.41 (gemeinsamer Sieg)."""
     import race_first_human_finish as rf
     from pe_adapter import append_adapter
     from pe_image_readonly import PE32

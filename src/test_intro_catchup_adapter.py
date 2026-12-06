@@ -18,9 +18,9 @@ FWD = (0.6, 0.0, 0.8)
 
 
 class IntroCatchup(unittest.TestCase):
-    def machine(self, humans=2, local=1, scene=0, online=True):
+    def machine(self, humans=2, local=1, scene=0, online=True, skip_151=False, challenge=None):
         u = Uc(UC_ARCH_X86, UC_MODE_32)
-        for p in (0x2880000, 0x2888000, 0x2A8B000, 0xF1A000): u.mem_map(p, 0x1000)
+        for p in (0x2880000, 0x2882000, 0x2888000, 0x2A8B000, 0xF1A000): u.mem_map(p, 0x1000)
         for base, size in ((CODE, 0x1000), (DATA, 0x1000), (H, 0x40000), (STACK, 0x10000), (RET, 0x1000), (TICKFN, 0x1000)):
             u.mem_map(base, size)
         put = lambda at, *v: u.mem_write(at, struct.pack('<%dI' % len(v), *v))
@@ -38,7 +38,10 @@ class IntroCatchup(unittest.TestCase):
         put(NIGHT + ai.QUIET, 30); put(NIGHT + ai.QUIET_LIMIT, 15)
         put(ai.CTL_GETTICK_IAT, TICKFN); u.mem_write(TICKFN, b'\xa1' + struct.pack('<I', TICKFN + 0x100) + b'\xc3')
         u.mem_write(NEXT, b'\xc3')
-        u.mem_write(CODE, a.make_code(CODE, DATA, NEXT, night=NIGHT, pause_data=PAUSE)); u.mem_write(DATA, a.data_init())
+        u.mem_write(CODE, a.make_code(CODE, DATA, NEXT, night=NIGHT, pause_data=PAUSE, skip_151=skip_151)); u.mem_write(DATA, a.data_init())
+        if challenge is not None:                         # [28824E8] -> challenge, [+10] -> data, GUID at data-0x10
+            chal, cdata = H + 0xA00, H + 0xB10
+            put(a.CHALLENGE, chal); put(chal + 0x10, cdata); u.mem_write(cdata - 0x10, challenge.bytes_le)
         def hook(emu, pc, size, d):
             if pc == a.TELEPORT:
                 sp = emu.reg_read(UC_X86_REG_ESP); back, m, v, w, ghost, byte = struct.unpack('<6I', emu.mem_read(sp, 24))
@@ -156,6 +159,26 @@ class IntroCatchup(unittest.TestCase):
         # live 17.11.: one client paused while the other drove on -> paused player must not be teleported on resume
         self.machine(); self.put(PAUSE, 1); self.intro(seconds=10, speed=30.0, sequence=False, night=False)
         self.assertEqual(self.calls, [])
+
+    def test_151_scene_end_never_teleports_with_skip_151(self):
+        """06.12.: in 1.51 G1 places the cars; a catch-up teleport on top led to a checkpoint rewind and a black screen."""
+        self.machine(skip_151=True, challenge=a.CHALLENGE_151); self.intro()
+        for _ in range(200): self.frame(False, drive=30.0)                # no snapback retry either
+        st = self.stats()
+        self.assertEqual((self.calls, st['skip_151'], st['teleports'], st['snapback_retries']), ([], 1, 0, 0))
+        self.machine(skip_151=True, challenge=a.CHALLENGE_151); self.intro(seconds=10, speed=30.0, sequence=False, night=False)
+        self.assertEqual((self.calls, self.stats()['skip_151']), ([], 1))   # long control loss without sequence too
+
+    def test_skip_151_leaves_every_other_race_and_a_missing_challenge_alone(self):
+        import uuid
+        for challenge in (uuid.UUID('11111111-2222-3333-4444-555555555555'), None):
+            with self.subTest(challenge=challenge):
+                self.machine(skip_151=True, challenge=challenge); self.intro()
+                self.assertEqual((len(self.calls), self.stats()['skip_151']), (1, 0))
+        self.machine(challenge=a.CHALLENGE_151); self.intro()              # without the option: old behaviour in 1.51
+        self.assertEqual((len(self.calls), self.stats()['skip_151']), (1, 0))
+        self.assertEqual(a.make_code(CODE, DATA, NEXT), a.make_code(CODE, DATA, NEXT, skip_151=False))
+        self.assertLessEqual(0x200 + a.DATA_SIZE, 0x500)                     # handback INTRO_DATA .. ROADBLOCK_DATA
 
     def test_offline_and_once_per_scene(self):
         self.machine(online=False); self.intro(); self.assertEqual(self.calls, [])

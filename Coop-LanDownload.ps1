@@ -1,10 +1,17 @@
 ﻿# Download the user-provided original LAN archive. Never execute its scripts.
 $script:CoopLanArchiveSha='785524270197f92cf2438b600f83a610dde7dbfe0c91372de343abd095bbc44d'
+function Get-CoopCachedLanArchive {
+ # 05.12.: verified archive of an earlier download, without network (SETUP-LAN-MOD-INTEGRIERT-2026-12-05.md).
+ param([Parameter(Mandatory)][string]$CacheDirectory)
+ $output=Join-Path $CacheDirectory 'NFSTR_LANScript_v1_May292024.7z'
+ if((Test-Path -LiteralPath $output -PathType Leaf) -and (Get-FileHash -LiteralPath $output).Hash -ieq $script:CoopLanArchiveSha){return $output}
+ return $null
+}
 function Get-CoopOriginalLanArchive {
  param([Parameter(Mandatory)][string]$CacheDirectory)
  [void][IO.Directory]::CreateDirectory($CacheDirectory)
  $output=Join-Path $CacheDirectory 'NFSTR_LANScript_v1_May292024.7z'
- if((Test-Path -LiteralPath $output) -and (Get-FileHash -LiteralPath $output).Hash -ieq $script:CoopLanArchiveSha){return $output}
+ if(Get-CoopCachedLanArchive $CacheDirectory){return $output}
  $response=Invoke-RestMethod -Uri 'https://g.api.mega.co.nz/cs?id=2061115' -Method Post -Body '[{"a":"g","g":1,"ssl":1,"p":"C9xEUY4I"}]' -ContentType 'application/json' -TimeoutSec 30
  $meta=@($response)[0]
  if(!$meta.g -or [long]$meta.s -ne 16271509){throw 'LAN download unavailable / LAN-Download nicht verfuegbar.'}

@@ -26,6 +26,7 @@ away from the scene car (user: GAST snapped back after server teleports) it is t
 Not live-tested. Combine with the snapback probe on the first test.
 """
 import struct
+import uuid
 import cutscene_ai_adapter as ai
 from cutscene_ai_adapter import Asm, EAX, ECX, EDX, EBX, ESP, EBP, ESI, EDI
 
@@ -46,7 +47,10 @@ SCENE_T, MIN_SCENE_MS = CONST + 0x40, 4000   # live 16.11.: R2 night block never
 SAW_PAUSE = CONST + 0x44                     # live 17.11.: a pause menu also drops control; never a scene
 PAUSE_DATA, PAUSE_ACTIVE = 0x2B85000, 0      # installed pause helper (pause_ai_adapter ACTIVE)
 RETRY_MS = 1500                     # snapback check: one re-teleport if still >= MIN_MOVE_M from the scene car
-DATA_SIZE = CONST + 0x48
+SKIP_151 = CONST + 0x48                      # 06.12.: scene ends in 1.51 skipped (make_code skip_151)
+DATA_SIZE = CONST + 0x4C
+CHALLENGE = 0x28824E8                        # [[CHALLENGE]+10] = challenge data, its GUID at -0x10
+CHALLENGE_151 = uuid.UUID('6f244028-7f50-4db1-b7c1-4ce150b0b77d')
 
 
 def data_init():
@@ -90,7 +94,12 @@ def player(c, index_reg, fail):
     c.cmpm(ESI, 0, ai.VEHICLE_VT); c.branch('0f85', fail)
 
 
-def make_code(base, data, next_frame, night=NIGHT_DATA, pause_data=PAUSE_DATA):
+def make_code(base, data, next_frame, night=NIGHT_DATA, pause_data=PAUSE_DATA, skip_151=False):
+    """skip_151 (06.12.2026, live 14:48:56 / 14:53:24): in 1.51 the experiment's G1 already puts every car on its lane at
+    the intro end; a catch-up teleport on top (plus the snapback retry) moved the car again, the game then rewound it
+    to the checkpoint (reason 0) and the server's 1.51 mode left it black. With skip_151 a scene end in the 1.51
+    challenge ([[28824E8]+10], GUID 6f244028) never teleports (counter SKIP_151); every other race is unchanged and a
+    missing challenge fails open (old behaviour)."""
     c = Asm(base, data)
     def slot_addr():                                                 # edi = data + SLOTS + ebx*0x40
         c.mov(EDI, EBX); c.emit('c1e706'); c.emit('81c7'); c.imm(data + SLOTS)
@@ -158,6 +167,13 @@ def make_code(base, data, next_frame, night=NIGHT_DATA, pause_data=PAUSE_DATA):
     c.seti(STATE, 0)
     c.lda(EAX, FROZEN); c.emit('83f001'); c.sta(MODE, EAX)          # MODE 0 = frozen rule, 1 = behind rule
     c.cmpi(SAW_PAUSE, 1); c.branch('0f84', 'out')                    # pause phases never teleport
+    if skip_151:                                                     # 06.12.: 1.51 scene ends belong to G1
+        c.ldg(EAX, CHALLENGE); c.emit('85c0'); c.branch('0f84', 'not_151')
+        c.emit('8b401085c0'); c.branch('0f84', 'not_151')
+        for i, word in enumerate(struct.unpack('<4I', CHALLENGE_151.bytes_le)):
+            c.emit('8178' + bytes([0xF0 + 4 * i]).hex()); c.imm(word); c.branch('0f85', 'not_151')
+        c.inc(SKIP_151); c.branch('e9', 'out')
+        c.label('not_151')
     c.cmpi(SAW_SEQ, 1); c.branch('0f84', 'scene_ok')
     # No sequence seen (live 16.11.: also true for real intros). Count it only if control was gone >= 4 s,
     # and then only with the strict behind rule (>= 60 m behind the scene car). Short wrecks/countdowns: never.
@@ -237,5 +253,6 @@ def decode(raw):
     names = ('state', 'frozen', 'saw_sequence', 'teleports', 'scenes', 'skip_not_moved', 'skip_near', 'last_tick')
     d = dict(zip(names, struct.unpack_from('<8I', raw)))
     if len(raw) >= DATA_SIZE: d.update(skip_ahead=struct.unpack_from('<I', raw, SKIP_AHEAD)[0], behind_teleports=struct.unpack_from('<I', raw, BEHIND_TP)[0],
-                                        snapback_retries=struct.unpack_from('<I', raw, SNAP_RETRIES)[0])
+                                        snapback_retries=struct.unpack_from('<I', raw, SNAP_RETRIES)[0],
+                                        skip_151=struct.unpack_from('<I', raw, SKIP_151)[0])
     return d

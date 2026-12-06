@@ -33,20 +33,39 @@ try{
     $row.Hashes=@($delta.OriginalSha256)
    }
   }
-  if(!$request.LanSource -and $request.DownloadLan){
-   Write-CoopSetupResult $result @{Status='working';Phase='downloading'}
-   $request.LanSource=Get-CoopOriginalLanArchive (Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop\LANBase')
+  # 05.12.: integrated LAN base (SETUP-LAN-MOD-INTEGRIERT-2026-12-05.md): ASI loader and helper come with the package,
+  # the client from an existing LAN/co-op installation or install backup, the server from the client. The original LAN
+  # archive (cache, MEGA download, own archive/folder) is only needed for what is still missing.
+  $integrated=$null
+  $lanBaseScript=Join-Path $PSScriptRoot 'Coop-LanBase.ps1'
+  if(Test-Path -LiteralPath $lanBaseScript -PathType Leaf){
+   . $lanBaseScript
+   $integrated=New-CoopIntegratedLanBase -PackageDirectory $PSScriptRoot -Destination (Join-Path ([IO.Path]::GetDirectoryName($result)) ('lan-base-'+[Guid]::NewGuid().ToString('N'))) -GameDirectory $game
+   if(!$integrated.Complete){$missing=@($integrated.Missing|ForEach-Object{[pscustomobject]@{RelativePath=$_.RelativePath;Hashes=@($_.Hashes)}})}
   }
-  if(!$request.LanSource){Write-CoopSetupResult $result @{Status='needs-lan';Files=@($missing|ForEach-Object RelativePath)};exit 2}
-  Write-CoopSetupResult $result @{Status='working';Phase='importing'}
-  $base=[IO.Path]::GetFullPath([string]$request.LanSource)
-  if(Test-Path -LiteralPath $base -PathType Leaf){
-   $extension=[IO.Path]::GetExtension($base)
-   if($extension -notin @('.zip','.7z')){throw 'Select a LAN ZIP/7z archive or extracted folder / LAN-ZIP/7z oder entpackten Ordner auswaehlen.'}
-   $unpacked=Join-Path ([IO.Path]::GetDirectoryName($result)) ('lan-import-'+[Guid]::NewGuid().ToString('N'))
-   if($extension -ieq '.7z'){Expand-CoopOriginalLanArchive $base $unpacked}else{Expand-CoopSetupArchive $base $unpacked};$base=$unpacked
+  if($integrated -and $integrated.Complete){$base=$integrated.Directory}
+  else{
+   if(!$request.LanSource -and (Get-Command Get-CoopCachedLanArchive -ErrorAction SilentlyContinue)){$request.LanSource=Get-CoopCachedLanArchive (Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop\LANBase')}
+   if(!$request.LanSource -and $request.DownloadLan){
+    Write-CoopSetupResult $result @{Status='working';Phase='downloading'}
+    $request.LanSource=Get-CoopOriginalLanArchive (Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop\LANBase')
+   }
+   if(!$request.LanSource){Write-CoopSetupResult $result @{Status='needs-lan';Files=@($missing|ForEach-Object RelativePath)};exit 2}
+   Write-CoopSetupResult $result @{Status='working';Phase='importing'}
+   $base=[IO.Path]::GetFullPath([string]$request.LanSource)
+   if(Test-Path -LiteralPath $base -PathType Leaf){
+    $extension=[IO.Path]::GetExtension($base)
+    if($extension -notin @('.zip','.7z')){throw 'Select a LAN ZIP/7z archive or extracted folder / LAN-ZIP/7z oder entpackten Ordner auswaehlen.'}
+    $unpacked=Join-Path ([IO.Path]::GetDirectoryName($result)) ('lan-import-'+[Guid]::NewGuid().ToString('N'))
+    if($extension -ieq '.7z'){Expand-CoopOriginalLanArchive $base $unpacked}else{Expand-CoopSetupArchive $base $unpacked};$base=$unpacked
+   }
+   $base=Find-CoopSetupBaseFolder $base $missing
+   if($integrated){
+    $integrated=New-CoopIntegratedLanBase -PackageDirectory $PSScriptRoot -Destination $integrated.Directory -GameDirectory $game -ExtraDirectory @($base)
+    if(!$integrated.Complete){throw ('Matching LAN files not found / Passende LAN-Dateien nicht gefunden: '+(($integrated.Missing|ForEach-Object RelativePath) -join ', '))}
+    $base=$integrated.Directory
+   }
   }
-  $base=Find-CoopSetupBaseFolder $base $missing
  }
  $published=Publish-CoopUpdatePackage -GameDirectory $game -SourcePackage $PSScriptRoot -Version $manifest.version -CurrentPackageDirectory (Join-Path ([IO.Path]::GetDirectoryName($result)) 'not-active') -VerifyPackage {param($directory) [void](Assert-CoopRepairPackage $directory)}
  $package=$published.PackageDirectory
@@ -64,6 +83,8 @@ try{
  [IO.File]::WriteAllText((Join-Path ([IO.Path]::GetDirectoryName($result)) 'install.txt'),$plain)
  if($code -ne 0){throw $plain}
  foreach($file in $saveBackup.Files){if(!(Test-Path -LiteralPath $file.Path) -or (Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Sha256){throw 'Save changed; backup retained. No save restored / Spielstand geaendert; Sicherung erhalten, nichts zurueckgespielt.'}}
+ # 05.12.: the staged LAN base of this run (own GUID folder in the setup session) is no longer needed
+ if($integrated -and (Split-Path -Leaf $integrated.Directory) -like 'lan-base-*' -and (Test-Path -LiteralPath $integrated.Directory -PathType Container)){Remove-Item -LiteralPath $integrated.Directory -Recurse -Force -ErrorAction SilentlyContinue}
  if($request.Language -in @('de','en')){. (Join-Path $PSScriptRoot 'Coop-Language.ps1');Save-CoopLanguage ([string]$request.Language)}
  if($request.DesktopShortcut){
   $shell=New-Object -ComObject WScript.Shell

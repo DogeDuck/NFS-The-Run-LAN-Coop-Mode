@@ -211,15 +211,50 @@ function Show-Preview{
     }
 }
 
+# 05.12.2026 (G2, GARAGE-LACKFARBEN-2026-12-05.md): Lackvarianten als Farbfelder. PaintRgb (sRGB 'RRGGBB') und der grobe
+# Farbname PaintDe/PaintEn kommen aus Garage-Cars.json (build_paint_colours.py: paintColor der Lackierung im Spiel).
+# Ohne gueltigen Wert bleibt die Zahl. Nummer, Name und Wert stehen im Tooltip; die Auswahl zeigt Akzentrahmen und Haken.
+function Get-GaragePaintColor($v){
+    $rgb=[string]$v.PaintRgb
+    if($rgb -notmatch '^[0-9A-Fa-f]{6}$'){return $null}
+    return [Drawing.Color]::FromArgb([Convert]::ToInt32($rgb.Substring(0,2),16),[Convert]::ToInt32($rgb.Substring(2,2),16),[Convert]::ToInt32($rgb.Substring(4,2),16))
+}
+function Get-GaragePaintName($v){
+    if(!(Get-GaragePaintColor $v)){return ''}
+    $name=if($script:CoopLanguage -eq 'en'){[string]$v.PaintEn}else{[string]$v.PaintDe}
+    if($name){return $name};return '#'+([string]$v.PaintRgb).ToUpperInvariant()
+}
+function Get-GaragePaintTip($v){
+    if(!(Get-GaragePaintColor $v)){return Get-GarageUiText ('Lack {0}: Farbe unbekannt' -f $v.N)}
+    return Get-GarageUiText ('Lack {0}: {1} (#{2})' -f $v.N,(Get-GaragePaintName $v),([string]$v.PaintRgb).ToUpperInvariant())
+}
+function Set-GarageSwatchBorder($b,[bool]$Hover=$false){
+    $selected=$b.Tag -eq $state.Variant
+    $b.FlatAppearance.BorderSize=if($selected){3}else{1}
+    $b.FlatAppearance.BorderColor=if($selected){$C.Accent}elseif($Hover){$C.Text}else{[Drawing.Color]::FromArgb(70,70,75)}
+}
 function Show-Variants{
-    # 03.12.2026 (G1): Lackvarianten bleiben Zahlen; Garage-Cars.json enthaelt (noch) keine Farbe je Variante.
     $vars.Controls.Clear()
     foreach($v in $state.Pack.Variants){
-        $b=New-Btn ([string]$v.N) 44;$b.Tag=$v
-        Set-On $b ($v -eq $state.Variant)
+        $color=Get-GaragePaintColor $v
+        if($color){
+            $b=New-Btn '' 44;$b.Tag=$v;$b.Cursor=[Windows.Forms.Cursors]::Hand
+            $b.BackColor=$color;$b.FlatAppearance.MouseOverBackColor=$color;$b.FlatAppearance.MouseDownBackColor=$color
+            $b.ForeColor=if(0.299*$color.R+0.587*$color.G+0.114*$color.B -gt 140){[Drawing.Color]::Black}else{[Drawing.Color]::White}
+            if($v -eq $state.Variant){$b.Text=[string][char]0x2713}
+            $b.Add_MouseEnter({param($s,$e)Set-GarageSwatchBorder $s $true});$b.Add_MouseLeave({param($s,$e)Set-GarageSwatchBorder $s $false})
+            Set-GarageSwatchBorder $b
+        }else{
+            $b=New-Btn ([string]$v.N) 44;$b.Tag=$v
+            Set-On $b ($v -eq $state.Variant)
+        }
+        $tip=Get-GaragePaintTip $v;$tips.SetToolTip($b,$tip);$b.AccessibleName=$tip
         $b.Add_Click({param($s,$e)$state.Variant=$s.Tag;Show-Variants;Show-Preview})
         $vars.Controls.Add($b)
     }
+    $caption=Get-GarageUiText 'Variante / Lack'
+    if($state.Variant){$name=Get-GaragePaintName $state.Variant;$caption+=' · '+$state.Variant.N+$(if($name){' '+$name}else{''})}
+    $lblVar.Text=$caption
     $lblKey.Text=if($state.Variant){Get-GarageUiText ('Kennung: {0}  (0x{1:X8})' -f $state.Variant.DatabaseEntry,[uint32]$state.Variant.VehicleKey)}else{''}
 }
 
@@ -389,15 +424,33 @@ $lst.SelectedItem=$startCar
 
 if($SelfTest){
     $total=($catalog.Cars|ForEach-Object{$_.Packs}|ForEach-Object{$_.Variants}).Count
-    if(!$JsonSelfTest){"SELFTEST ok cars=$($catalog.Cars.Count) variants=$total packs=$($packs.Controls.Count) variantButtons=$($vars.Controls.Count) selected=$($state.Variant.DatabaseEntry)"}
+    $painted=@($catalog.Cars|ForEach-Object{$_.Packs}|ForEach-Object{$_.Variants}|Where-Object{Get-GaragePaintColor $_}).Count
+    if(!$JsonSelfTest){"SELFTEST ok cars=$($catalog.Cars.Count) variants=$total packs=$($packs.Controls.Count) variantButtons=$($vars.Controls.Count) selected=$($state.Variant.DatabaseEntry) painted=$painted"}
     if($JsonSelfTest){
+        # 05.12.2026 (G2): Farbfelder je Sprache, dazu ein Paket mit bekannten und unbekannten Farben (Zahl als Rueckfall).
+        function Get-GarageVariantButtons{@(foreach($b in $vars.Controls){[ordered]@{N=[int]$b.Tag.N;Entry=[string]$b.Tag.DatabaseEntry;Swatch=[bool](Get-GaragePaintColor $b.Tag)
+            Text=$b.Text;Back=('{0:X6}' -f ($b.BackColor.ToArgb() -band 0xFFFFFF));Border=$b.FlatAppearance.BorderSize;Tip=$tips.GetToolTip($b);Name=$b.AccessibleName}})}
+        function Get-GaragePaintProbe{
+            $keepCar=$state.Car;$keepPack=$state.Pack.Pack;$keepN=$state.Variant.N
+            $probe=[ordered]@{Caption=$lblVar.Text;Buttons=Get-GarageVariantButtons}
+            $mixed=@(foreach($car in $catalog.Cars){foreach($p in $car.Packs){
+                if(@($p.Variants|Where-Object{!(Get-GaragePaintColor $_)}).Count -and @($p.Variants|Where-Object{Get-GaragePaintColor $_}).Count){[pscustomobject]@{Car=$car;Pack=$p}}}})[0]
+            if($mixed){
+                $unknown=@($mixed.Pack.Variants|Where-Object{!(Get-GaragePaintColor $_)})[0];Select-Car $mixed.Car $mixed.Pack.Pack $unknown.N
+                $probe.Mixed=[ordered]@{Car=[string]$mixed.Car.Name;Pack=[string]$mixed.Pack.Pack;Caption=$lblVar.Text;Buttons=Get-GarageVariantButtons}
+            }
+            Select-Car $keepCar $keepPack $keepN
+            return $probe
+        }
         $states=[ordered]@{};$originalLanguage=$script:CoopLanguage
         foreach($code in 'de','en'){
             $script:CoopLanguage=$code;Update-GarageLanguage
             $states[$code]=[ordered]@{Title=$form.Text;Apply=$btnApply.Text;Story=$btnStory.Text;Search=$txtSearch.PlaceholderText;Hint=$lblHint.Text;Pack=$packs.Controls[0].Text;Selected=$state.Variant.DatabaseEntry
                 Headers=@($lst.Items|Where-Object{Test-GarageHeader $_}|ForEach-Object{[string]$_.Label});Presets=$lblPresets.Text;TierChip=$tierChip.Text
-                PresetTips=@(foreach($b in @($btnPresetSave,$btnPresetLoad,$btnPresetDelete)){$tips.GetToolTip($b)})}
+                PresetTips=@(foreach($b in @($btnPresetSave,$btnPresetLoad,$btnPresetDelete)){$tips.GetToolTip($b)});Paint=Get-GaragePaintProbe}
         }
+        $paintRejects=@(foreach($raw in @('zz1234','12345','1234567','#A9B0B4','',$null)){$null -eq (Get-GaragePaintColor ([pscustomobject]@{PaintRgb=$raw}))})
+        $paintRejects+=$null -eq (Get-GaragePaintColor ([pscustomobject]@{N=1}))
         $script:CoopLanguage=$originalLanguage;Update-GarageLanguage
         # 03.12.2026 (G1): Gruppenzeilen der Autoliste (nur Fenster, kein Speichern): Klick und Tasten lassen nie eine Gruppenzeile ausgewaehlt.
         $keepCar=$state.Car;$keepPack=$state.Pack.Pack;$keepN=$state.Variant.N;$list=[ordered]@{}
@@ -415,7 +468,8 @@ if($SelfTest){
         $txtSearch.Text='kein-auto-xyz';$list.NoMatchRows=$lst.Items.Count
         $txtSearch.Text='';$onlyFavorites.Checked=$true;$list.FavoritesShape=Test-GarageListShape;$onlyFavorites.Checked=$false
         Select-Car $keepCar $keepPack $keepN;$lst.SelectedItem=$keepCar;$list.Restored=$state.Variant.DatabaseEntry
-        [ordered]@{Language=$script:CoopLanguage;Cars=$catalog.Cars.Count;Variants=$total;Languages=$states;List=$list;IconButtons=[bool]$script:GarageIconFont;StartsGame=$false;TouchesGame=$false}|ConvertTo-Json -Depth 5
+        [ordered]@{Language=$script:CoopLanguage;Cars=$catalog.Cars.Count;Variants=$total;Painted=$painted;PaintRejects=$paintRejects;Languages=$states;List=$list
+            IconButtons=[bool]$script:GarageIconFont;StartsGame=$false;TouchesGame=$false}|ConvertTo-Json -Depth 8
     }
     # 03.12.2026 (G1): Bild ueber Save-CoopFormSnapshot (unsichtbar ausserhalb des Bildschirms, ohne Aktivieren, PrintWindow mit
     # Titelleiste und selbst gezeichneten Feldern). Nur wenn das scheitert, der alte Weg ueber DrawToBitmap.

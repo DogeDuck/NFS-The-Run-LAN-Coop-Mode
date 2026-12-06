@@ -1,0 +1,72 @@
+{
+  "format": 1,
+  "note": "Integrated LAN base (SETUP-LAN-MOD-INTEGRIERT-2026-12-05.md). No EA executable is shipped.",
+  "lan_script": {
+    "name": "LAN Script (Online-play) for The Run v1 (May 29 2024)",
+    "authors": "Hypercycle, And799, mRally2",
+    "page": "https://nfsmods.xyz/mod/5541",
+    "archive": "NFSTR_LANScript_v1_May292024.7z",
+    "archive_sha256": "785524270197f92cf2438b600f83a610dde7dbfe0c91372de343abd095bbc44d",
+    "archive_bytes": 16271509
+  },
+  "files": [
+    {
+      "RelativePath": "dinput8.dll",
+      "PackagePath": "addons/lan-base/dinput8.dll",
+      "Component": "Ultimate ASI Loader 7.4.0",
+      "Author": "ThirteenAG",
+      "License": "MIT",
+      "Notice": "addons/lan-base/LICENSE-UltimateASILoader.txt",
+      "Source": "https://github.com/ThirteenAG/Ultimate-ASI-Loader",
+      "Sha256": "785fb89b3af54d8d02c75c967596d29c331c7655b3f6100198babc7cd5568e03",
+      "Bytes": 2213376
+    },
+    {
+      "RelativePath": "Scripts\\NFSTR_LANOnlineHelper.asi",
+      "PackagePath": "addons/lan-base/NFSTR_LANOnlineHelper.asi",
+      "Component": "NFSTR_LANOnlineHelper (LAN Script v1)",
+      "Author": "Hypercycle",
+      "License": "MIT",
+      "Notice": "addons/lan-base/LICENSE-LANOnlineHelper.txt",
+      "Source": "https://github.com/hypernucle/NFSTR_LANOnlineHelper",
+      "Sha256": "04c08719749bed0fd0f79d190dc02eb0ed85957677efaa1f5f54c825fcf85002",
+      "Bytes": 88064
+    }
+  ],
+  "derived": [
+    {
+      "RelativePath": "NFSTR_Server.exe",
+      "From": "Need For Speed The Run.exe",
+      "Delta": {
+        "FileName": "NFSTR_Server.exe",
+        "OriginalSha256": "33853c17cb5850cc7deb9fb8e7d013815a60026be0ff3b3f6b70071cb56215e9",
+        "PatchedSha256": "198c0d478dab01898d3dd487e1ee483c8ae0fd6bf2ed3fb03d409de5b2f1fe5e",
+        "OriginalLength": 38027264,
+        "PatchedLength": 38027264,
+        "Changes": [
+          {
+            "Offset": 98506,
+            "Before": "agBS",
+            "After": "UmoB"
+          }
+        ],
+        "Append": ""
+      },
+      "Note": "3 bytes at file offset 0x180CA (VA 0x4180CA): push 0; push edx -> push edx; push 1"
+    }
+  ],
+  "external": [
+    {
+      "RelativePath": "Need For Speed The Run.exe",
+      "Sha256": "33853c17cb5850cc7deb9fb8e7d013815a60026be0ff3b3f6b70071cb56215e9",
+      "Bytes": 38027264,
+      "Reason": "Electronic Arts executable of the LAN script archive; never shipped, also not as a delta from an original EXE",
+      "Sources": [
+        "game folder or install backup with a LAN or co-op EXE (package co-op deltas, reverse)",
+        "cached original LAN archive",
+        "MEGA download of the original LAN archive",
+        "own LAN archive or folder"
+      ]
+    }
+  ]
+}

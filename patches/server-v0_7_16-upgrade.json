@@ -1,0 +1,375 @@
+{
+  "FileName": "NFSTR_Server.exe",
+  "OriginalSha256": "098176751fbf96aa23d9961f7dfdff0ca3cfb775ed5af3aace692159750083c5",
+  "PatchedSha256": "57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75",
+  "OriginalLength": 38103552,
+  "PatchedLength": 38104064,
+  "Changes": [
+    {
+      "Offset": 317,
+      "Before": "8g==",
+      "After": "9A=="
+    },
+    {
+      "Offset": 2744,
+      "Before": "AA==",
+      "After": "EA=="
+    },
+    {
+      "Offset": 3384,
+      "Before": "+gE=",
+      "After": "CQI="
+    },
+    {
+      "Offset": 3393,
+      "Before": "Ag==",
+      "After": "BA=="
+    },
+    {
+      "Offset": 3437,
+      "Before": "Yg==",
+      "After": "ZA=="
+    },
+    {
+      "Offset": 3477,
+      "Before": "ZA==",
+      "After": "Zg=="
+    },
+    {
+      "Offset": 3517,
+      "Before": "aA==",
+      "After": "ag=="
+    },
+    {
+      "Offset": 38032916,
+      "Before": "hcAPhSQCAAA=",
+      "After": "6ScCAACQkJA="
+    },
+    {
+      "Offset": 38070828,
+      "Before": "Ag==",
+      "After": "Aw=="
+    },
+    {
+      "Offset": 38071040,
+      "Before": "zMzMzMzMzMzMzMzMzMzMzA==",
+      "After": "IwUk6nN5qEGnYHjY7g2mng=="
+    },
+    {
+      "Offset": 38101007,
+      "Before": "2w==",
+      "After": "6g=="
+    },
+    {
+      "Offset": 38101029,
+      "Before": "vg==",
+      "After": "zQ=="
+    },
+    {
+      "Offset": 38101043,
+      "Before": "sA==",
+      "After": "vw=="
+    },
+    {
+      "Offset": 38101054,
+      "Before": "pQ==",
+      "After": "tA=="
+    },
+    {
+      "Offset": 38101067,
+      "Before": "mA==",
+      "After": "pw=="
+    },
+    {
+      "Offset": 38101080,
+      "Before": "iw==",
+      "After": "mg=="
+    },
+    {
+      "Offset": 38101093,
+      "Before": "fg==",
+      "After": "jQ=="
+    },
+    {
+      "Offset": 38101105,
+      "Before": "cg==",
+      "After": "gQ=="
+    },
+    {
+      "Offset": 38101116,
+      "Before": "Zw==",
+      "After": "dg=="
+    },
+    {
+      "Offset": 38101129,
+      "Before": "Wg==",
+      "After": "aQ=="
+    },
+    {
+      "Offset": 38101142,
+      "Before": "TQ==",
+      "After": "XA=="
+    },
+    {
+      "Offset": 38101155,
+      "Before": "QA==",
+      "After": "Tw=="
+    },
+    {
+      "Offset": 38101168,
+      "Before": "Mw==",
+      "After": "Qg=="
+    },
+    {
+      "Offset": 38101180,
+      "Before": "Jw==",
+      "After": "Ng=="
+    },
+    {
+      "Offset": 38101199,
+      "Before": "FA==",
+      "After": "Iw=="
+    },
+    {
+      "Offset": 38101211,
+      "Before": "CA==",
+      "After": "Fw=="
+    },
+    {
+      "Offset": 38101220,
+      "Before": "/wA=",
+      "After": "DgE="
+    },
+    {
+      "Offset": 38101230,
+      "Before": "9QA=",
+      "After": "BAE="
+    },
+    {
+      "Offset": 38101242,
+      "Before": "6Q==",
+      "After": "+A=="
+    },
+    {
+      "Offset": 38101251,
+      "Before": "4A==",
+      "After": "7w=="
+    },
+    {
+      "Offset": 38101260,
+      "Before": "1w==",
+      "After": "5g=="
+    },
+    {
+      "Offset": 38101269,
+      "Before": "zg==",
+      "After": "3Q=="
+    },
+    {
+      "Offset": 38101273,
+      "Before": "i4PMBQ==",
+      "After": "uAEAAA=="
+    },
+    {
+      "Offset": 38101278,
+      "Before": "AIXAD4TA",
+      "After": "OcgPg8oA"
+    },
+    {
+      "Offset": 38101286,
+      "Before": "AIuTyAUAAIXSD4SyAAAASEo50A+GAgAAAInQhcAPhJ4A",
+      "After": "i1ZIhdIPhL8AAAAPowIPgrYAAACJxYsNIDKKAoXJD4Sb"
+    },
+    {
+      "Offset": 38101321,
+      "Before": "OcgPg5AAAACLVkg=",
+      "After": "AOgR+3b+oyzAuwI="
+    },
+    {
+      "Offset": 38101333,
+      "Before": "0g==",
+      "After": "wA=="
+    },
+    {
+      "Offset": 38101336,
+      "Before": "hQ==",
+      "After": "iQ=="
+    },
+    {
+      "Offset": 38101340,
+      "Before": "D6MCD4J8",
+      "After": "OfgPhTwA"
+    },
+    {
+      "Offset": 38101348,
+      "Before": "AInFiw0gMooChckPhGEAAADo5vp2/qMs",
+      "After": "iS0kwLsCiT0owLsCi0QkSKMwwLsCgz0A"
+    },
+    {
+      "Offset": 38101375,
+      "Before": "hcAPhE8=",
+      "After": "AQ+FDwA="
+    },
+    {
+      "Offset": 38101382,
+      "Before": "ADn4D4U8AAAAiS0kwLsCiT0o",
+      "After": "iWwkKP8FEMC7AulhAAAA/wUY"
+    },
+    {
+      "Offset": 38101403,
+      "Before": "i0QkSKMwwLsCgz0AwLsCAQ+F",
+      "After": "6VYAAAD/BRTAuwKDPQDAuwIB"
+    },
+    {
+      "Offset": 38101422,
+      "Before": "AAA=",
+      "After": "hUM="
+    },
+    {
+      "Offset": 38101425,
+      "Before": "iWwkKP8FEMC7Aukn",
+      "After": "AACLVkiF0g+EOAAA"
+    },
+    {
+      "Offset": 38101438,
+      "Before": "AAD/BRjAuwLpHA==",
+      "After": "iwL30A+8wA+EKw=="
+    },
+    {
+      "Offset": 38101451,
+      "Before": "/wUUwLsC6REAAAD/BSDAuwLpBgAAAP8FHMC7AmGd6ZLw/v//BQjAuwKd6Ybw/v/MzMzMzMwBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOj7AQ==",
+      "After": "OegPhSMAAACNRQGJRCQo/wU4wLsC6REAAAD/BSDAuwLpBgAAAP8FHMC7AmGd6YPw/v//BQjAuwKd6Xfw/v/MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzAEAAA=="
+    },
+    {
+      "Offset": 38102021,
+      "Before": "nPYFwOG7AgEPhQw=",
+      "After": "AAAAAAAAAAAAAAA="
+    },
+    {
+      "Offset": 38102035,
+      "Before": "/wUg4LsCnelh",
+      "After": "AAAAAAAAAAAA"
+    },
+    {
+      "Offset": 38102047,
+      "Before": "/wUk4LsCnekVAQ==",
+      "After": "AAAAAAAAAAAAAA=="
+    },
+    {
+      "Offset": 38102059,
+      "Before": "zMzMzMzMzMzMzMzMzMzMzMzMzMzM6LsB",
+      "After": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "Offset": 38102085,
+      "Before": "nPYFwOG7AgEPhQw=",
+      "After": "AAAAAAAAAAAAAAA="
+    },
+    {
+      "Offset": 38102099,
+      "Before": "/wUo4LsCnemh",
+      "After": "AAAAAAAAAAAA"
+    },
+    {
+      "Offset": 38102111,
+      "Before": "/wUs4LsCnekl34D+zMzMzMzMzMzMzMzMzMzMzMzMzMzMnGD/BQ==",
+      "After": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "Offset": 38102149,
+      "Before": "4LsC6APbgv6FwA+EOQ==",
+      "After": "AAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "Offset": 38102165,
+      "Before": "ixCLyP9SNIXAD4Qq",
+      "After": "AAAAAAAAAAAAAAAA"
+    },
+    {
+      "Offset": 38102180,
+      "Before": "gThAcVsCD4Qe",
+      "After": "AAAAAAAAAAAA"
+    },
+    {
+      "Offset": 38102192,
+      "Before": "/wUI4LsCiwiJDQzguwJhnYt7IFWLaySJ7+nncoT+/wUE4LsCYZ2LeyBVi2sk6dNyhP7MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMz/BRDguwKBOUBxWwIPhQs=",
+      "After": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    {
+      "Offset": 38102290,
+      "Before": "/wUU4LsC6XPegP7/BRjguwJQiwGjDOC7AljCCA==",
+      "After": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+    },
+    {
+      "Offset": 38102319,
+      "Before": "zMzMzMzMzMzMzMzMzMzMzMyLeyBVi2sk6WlyhP7MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMycgz3E4bsCAA+FaQAAAGCJ5YHsEAIAAIPk8A+uBCRqIGjQ4Q==",
+      "After": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADo+wEAAJz2BcDhuwIBD4UMAAAA/wUg4LsCnelhAAAA/wUk4A=="
+    },
+    {
+      "Offset": 38102565,
+      "Before": "aPDhuwL/FVC4qAKD+CAPgy0AAAC+0OG7AonBMdKFyQ+EFgAAAIoGJN88RA+FAwAAAIPKAUZJ6eL//w==",
+      "After": "nekVAQAAzMzMzMzMzMzMzMzMzMzMzMzMzMzM6LsBAACc9gXA4bsCAQ+FDAAAAP8FKOC7Ap3poQAAAA=="
+    },
+    {
+      "Offset": 38102624,
+      "Before": "iRXA4bsCxwXE4bsCAQAAAA+uDCSJ7GGdww==",
+      "After": "BSzguwKd6SXfgP7MzMzMzMzMzMzMzMzMzA=="
+    },
+    {
+      "Offset": 38102656,
+      "Before": "zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMw=",
+      "After": "nGD/BQDguwLoA9uC/oXAD4Q5AAAAixCLyP9SNIXAD4QqAAAAgThAcVsCD4QeAAAA/wUI4LsCiwiJDQzguwJhnYt7IFWLaySJ7+nncoT+/wUE4LsCYZ2LeyBVi2sk6dNyhP4="
+    },
+    {
+      "Offset": 38102784,
+      "Before": "zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMw=",
+      "After": "/wUQ4LsCgTlAcVsCD4ULAAAA/wUU4LsC6XPegP7/BRjguwJQiwGjDOC7AljCCAA="
+    },
+    {
+      "Offset": 38102848,
+      "Before": "zMzMzMzMzMzMzMzM",
+      "After": "i3sgVYtrJOlpcoT+"
+    },
+    {
+      "Offset": 38103040,
+      "Before": "AAAAAAAAAA==",
+      "After": "nIM9xOG7Ag=="
+    },
+    {
+      "Offset": 38103048,
+      "Before": "AAAA",
+      "After": "D4Vp"
+    },
+    {
+      "Offset": 38103054,
+      "Before": "AAAAAAAAAA==",
+      "After": "YInlgewQAg=="
+    },
+    {
+      "Offset": 38103063,
+      "Before": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "After": "g+TwD64EJGogaNDhuwJo8OG7Av8VULioAoP4IA+DLQ=="
+    },
+    {
+      "Offset": 38103097,
+      "Before": "AAAAAAAAAAAAAAAAAAA=",
+      "After": "vtDhuwKJwTHShckPhBY="
+    },
+    {
+      "Offset": 38103114,
+      "Before": "AAAAAAAAAAAA",
+      "After": "igYk3zxED4UD"
+    },
+    {
+      "Offset": 38103126,
+      "Before": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "After": "g8oBRknp4v///4kVwOG7AscFxOG7AgE="
+    },
+    {
+      "Offset": 38103152,
+      "Before": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVEhFUlVOX0ZJWF9PRkYAAA==",
+      "After": "D64MJInsYZ3DzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzA=="
+    }
+  ],
+  "Append": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFRIRVJVTl9GSVhfT0ZGAAA="
+}

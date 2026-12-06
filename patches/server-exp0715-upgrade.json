@@ -1,0 +1,15 @@
+{
+  "FileName": "NFSTR_Server.exe",
+  "OriginalSha256": "79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e",
+  "PatchedSha256": "57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75",
+  "OriginalLength": 38104064,
+  "PatchedLength": 38104064,
+  "Changes": [
+    {
+      "Offset": 38032916,
+      "Before": "hcAPhSQCAAA=",
+      "After": "6ScCAACQkJA="
+    }
+  ],
+  "Append": ""
+}

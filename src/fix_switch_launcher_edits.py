@@ -86,6 +86,12 @@ host server, and no coupling ever switches a fix on. Coop-FixSwitchDialog.ps1: 5
 on the host while G is unticked, the note under the rows explains the coupling (host) or the risk (guest). Catalog unchanged.
 check_dir: a '*-EXPERIMENT' package built before (4a1c4a6f/09817675) may carry both files without the coupling (BEFORE_G5,
 like NAME_ONLY); both files must agree (result key g5_coupling), a package without the suffix needs the new copies.
+06.12.2026 (FIX-TOOLTIPS-2026-12-06.md): tooltip per row in the launcher language. The catalog entries carry HelpDe/HelpEn,
+a plain one- or two-sentence explanation for players from fix_switch_help.py (one place for launcher and notes); the dialog
+shows it, wrapped, above the full row text ('Details:'), also over the state column and over the disabled rows of a guest
+(Windows sends no mouse events to disabled controls, the scroll area shows the tooltip there). check_dir: a '*-EXPERIMENT'
+package built before (e.g. 4a1834a6/79b74f3e, 06.12. 14:33) may carry both files without the tooltips (BEFORE_HELP, like
+BEFORE_G5); both files must agree (result key help_tooltips). A BEFORE_G5 copy predates the tooltips as well.
 Nothing here starts the game, the launcher or a server, and nothing writes outside the given package directory.
 """
 import argparse
@@ -93,6 +99,7 @@ import json
 import re
 from pathlib import Path
 
+import fix_switch_help
 import fix_switches as fs
 
 ROOT = Path(__file__).resolve().parent
@@ -112,7 +119,11 @@ DEFAULT_OFF = 'HQEO680F'
 # Short descriptions (DE, EN). Letters that fix_switches.py does not know are ignored; a letter added there without an
 # entry here falls back to experiment_switches.LETTERS (German text for both languages), so the build never fails.
 DESCRIPTIONS = {
-    'A': ('F1 Startplatz-Alias: Szenen nehmen dein Auto statt Startplatz 7', 'F1 grid alias: scenes use your car instead of grid slot 7'),
+    # 05.12. (S1-NEU-2026-12-05.md): A also switches the 1.51 scene swap #7<->#2 (client half of S1-neu under 5)
+    'A': ('F1 Startplatz-Alias: Szenen nehmen dein Auto statt Startplatz 7. Dazu 1.51: Intro und Ende zeigen den Menschen '
+          'auf #2 (den Host) als Helden, der KI-Camaro spielt den geparkten Wagen (gehört zu 5)',
+          'F1 grid alias: scenes use your car instead of grid slot 7. Also 1.51: intro and ending show the human on #2 '
+          '(the host) as the hero, the AI Camaro plays the parked car (belongs to 5)'),
     'T': ('1.51 Sprung-Spur auf das eigene Auto', '1.51 jump track on your own car'),
     'U': ('1.51 KI-Übernahme und Sprung-Kamera nur am Auslöser', '1.51 AI takeover and jump camera only at the trigger'),
     'Q': ('Renn-Intro: jeder sieht seine eigene Figur (.qtelbus)', 'Race intro: everyone sees their own driver (.qtelbus)'),
@@ -125,7 +136,11 @@ DESCRIPTIONS = {
     # 0.7.15 rebuild 25.11. (binding letter plan LAUF-2026-11-25-STAND.md)
     'B': ('1.51 Hügel-Tor: Bergkuppen-Szene nur für den Spieler an der Kuppe', '1.51 hilltop gate: hilltop scene only for the player at the hilltop'),
     'Z': ('Szenen-Lade-Halt: Szene wartet, bis der Abschnitt geladen ist (1.1, 3.3, 10.6, 13.41)', 'Scene-load hold: a scene waits until its section is loaded (1.1, 3.3, 10.6, 13.41)'),
-    'Y': ('3.52 Jack-Figur neu anzeigen, sobald die eigene Figur da ist', '3.52 show Jack again once your own figure exists'),
+    # 05.12. (JACK-SICHTBAR-2026-12-05.md): Y also keeps the figures visible in scenes that start from the car
+    'Y': ('Jack-Figur: 3.52 neu anzeigen, sobald die eigene Figur da ist; Jack bleibt in Szenen aus dem Auto sichtbar '
+          '(1.51- und 13.41-Intro, Schluss-Szene), auch der Fahrer des Mitspielers',
+          "Jack figure: 3.52 show Jack again once your own figure exists; Jack stays visible in scenes that start from the car "
+          "(1.51 and 13.41 intro, final scene), the teammate's driver too"),
     'M': ('13.41 Tunnel: versteckte Minikarte ohne 30-fps-Limit und ohne KI', '13.41 tunnel: hidden minimap without 30 fps cap and without AI'),
     'W': ('KI-Übernahme und Szene nur am Auslöser, 7 Missionen ohne 1.51 (gehört zu I)', 'AI takeover and scene only at the trigger, 7 missions without 1.51 (belongs to I)'),
     'X': ('Intro-Spuren 2.5, 6.1, 6.21 auf das Host-Auto', 'Intro tracks 2.5, 6.1, 6.21 on the host car'),
@@ -143,8 +158,8 @@ DESCRIPTIONS = {
           'Server: car select waits for every human (1.3, 3.53, 11.C, 12.C), 90 s deadline via code 4 (with 4 off no timeout). '
           'The garage cars disappear only after the last confirmation or with the release. '
           'If the garage hangs: end the session and restart with C off (C off only takes effect after a server restart)'),
-    'L': ('Server: Team-Ziel 1.2 und 11.4, der erste Mensch im Ziel beendet das Rennen für alle',
-          'Server: team finish 1.2 and 11.4, the first human at the finish ends the race for everybody'),
+    'L': ('Server: Team-Ziel 1.2, 11.4 und 13.41, der erste Mensch im Ziel beendet das Rennen für alle (13.41: gemeinsamer Sieg)',
+          'Server: team finish 1.2, 11.4 and 13.41, the first human at the finish ends the race for everybody (13.41: shared win)'),
     # 26.11. early (CHECKPOINT-KOOP-2026-11-26.md section 4): first digit code, server only
     '1': ('Server (Ziffer eins): Team-Ziel Checkpoint-Rennen (2.1, 2.3B, 4.1, 6.22, 9.22, 12.32): der erste Mensch im Ziel beendet für alle, '
           'Zeitkonto vom Mitspieler',
@@ -158,10 +173,13 @@ DESCRIPTIONS = {
     '4': ('Server: Frist 90 s für die Autowahl (C): wer dann noch wählt, behält sein altes Auto; ohne C wirkungslos',
           'Server: 90 s deadline for the car select (C): whoever still chooses keeps the old car; no effect without C'),
     # 02.12. late: S1 (story_grid_151_hero_adapter) has no code of its own, it follows 5; it needs G on (1.51 race start)
+    # 05.12. (S1-NEU-2026-12-05.md): S1-neu, the host starts on #2 (not on the hero slot #7: no scripted drive any more)
     '5': ('Server: Startplätze für Spieler 3 und 4 hinter dem Feld (33 von 39 Rennen), Spieler 1 und 2 wie bisher. '
-          'Dazu 1.51: der Host startet auf dem Platz des Helden (#7), wie im Solo, der Gast als Gegner auf #1 (gehört zu G)',
+          'Dazu 1.51: der Host startet auf #2, der Gast auf #1, die KI behält den Helden-Platz #7; '
+          'die Szenen zeigen den Host als Helden über A (gehört zu G und A)',
           'Server: start slots for players 3 and 4 behind the field (33 of 39 races), players 1 and 2 as before. '
-          'Also 1.51: the host starts on the hero slot (#7) like in solo, the guest as the rival on #1 (belongs to G)'),
+          'Also 1.51: the host starts on #2, the guest on #1, the AI keeps the hero slot #7; '
+          'the scenes show the host as the hero via A (belongs to G and A)'),
     # 27.11. abends (section 16): code 6 (garage_unlock_native_adapter, own switch routine); off = the old script as fallback
     # 27.11. abends after the review (G1/G2): test function, off in the preselection; the text says why
     # 29.11. (GARAGE-MENU-2026-11-29.md): the menu link E6073A unlocks in the menu, too; automatic fallback since 27.11. spaet
@@ -248,15 +266,43 @@ BEFORE_G5 = {
 }
 
 
-def before_g5_text(name, text):
-    """The text of a BEFORE_G5 file without the G/5 coupling (LF text in, LF text out)."""
-    for start, end, old in BEFORE_G5[name]:
-        if text.count(start) != 1: raise ValueError('%s: G/5 text not unique/absent: %r' % (name, start[:60]))
+# 06.12.2026 (FIX-TOOLTIPS-2026-12-06.md): the dialog as built before the tooltips (packaged_file(before_help=True)), same span
+# form as BEFORE_G5. Coop-FixSwitch.ps1 only loses the HelpDe/HelpEn fields of its catalog (catalog_block(help=False)).
+TIP_DISABLED_LINE = ("    $rowsPanel.Tag=$built;$rowsPanel.Add_MouseMove({param($sender,$e)Update-CoopFixSwitchDisabledTip $sender.Tag $e.Location})"
+                     ";$rowsPanel.Add_MouseLeave({param($sender,$e)Update-CoopFixSwitchDisabledTip $sender.Tag $null})"
+                     "   # 06.12.: Tooltip auch ueber deaktivierten Haken\n")
+BEFORE_HELP = {
+    'Coop-FixSwitchDialog.ps1': (
+        ('# 06.12.2026 (FIX-TOOLTIPS-2026-12-06.md): Tooltip je Zeile.', '# Zwei Zeilen fuer den Hauptdialog', ''),
+        ('$tip.SetToolTip($box,(Get-CoopFixSwitchTooltip $entry))', None, '$tip.SetToolTip($box,$box.Text)'),
+        (';$tip.SetToolTip($state,$tip.GetToolTip($box))', None, ''),
+        (';Tip=$tip;TipLetter=$null}', None, '}'),
+        (TIP_DISABLED_LINE, None, ''),
+        (';Tips=@($probe.Boxes.Values|ForEach-Object{$probe.Tip.GetToolTip($_)})', None, ''),
+    ),
+}
+
+
+def revert_spans(spans, name, text, what):
+    """Replace each (start, end, old) span: from the start text (exactly once) up to the first end text after it (end None =
+    only the start text) by the old text. LF text in, LF text out; drift raises ValueError."""
+    for start, end, old in spans:
+        if text.count(start) != 1: raise ValueError('%s: %s text not unique/absent: %r' % (name, what, start[:60]))
         i = text.index(start)
         j = i + len(start) if end is None else text.find(end, i + len(start))
-        if j < 0: raise ValueError('%s: G/5 end text absent: %r' % (name, end[:60]))
+        if j < 0: raise ValueError('%s: %s end text absent: %r' % (name, what, end[:60]))
         text = text[:i] + old + text[j:]
     return text
+
+
+def before_g5_text(name, text):
+    """The text of a BEFORE_G5 file without the G/5 coupling (LF text in, LF text out)."""
+    return revert_spans(BEFORE_G5[name], name, text, 'G/5')
+
+
+def before_help_text(name, text):
+    """06.12.: the text of a file without the tooltips (LF text in, LF text out; files without tooltip code unchanged)."""
+    return revert_spans(BEFORE_HELP.get(name, ()), name, text, 'tooltip')
 
 
 def ps(text):
@@ -326,25 +372,35 @@ def legacy_client():
     return ''.join(fs.BITS)
 
 
-def catalog_block():
+def help_texts(letter, de, en):
+    """06.12.: (HelpDe, HelpEn) of a catalog row: fix_switch_help.HELP, else the row text itself (a new code never breaks the build)."""
+    return fix_switch_help.HELP.get(letter) or (de, en)
+
+
+def catalog_block(help=True):
+    """help=False: the block as built before 06.12. (no HelpDe/HelpEn, packaged_file(before_help=True))."""
     lines = ['# BEGIN FIX CATALOG (fix_switch_launcher_edits.py erzeugt diesen Block beim Paketbau neu aus fix_switches.py)',
              '$script:CoopFixSwitchCatalog=@(']
     for letter, side, de, en in catalog():
-        lines.append(" [ordered]@{Letter='%s';Side='%s';De='%s';En='%s'}" % (letter, side, ps(de), ps(en)))
+        tip = ";HelpDe='%s';HelpEn='%s'" % tuple(ps(t) for t in help_texts(letter, de, en)) if help else ''
+        lines.append(" [ordered]@{Letter='%s';Side='%s';De='%s';En='%s'%s}" % (letter, side, ps(de), ps(en), tip))
     lines += [')', "$script:CoopFixSwitchDefaultOff='%s'" % default_off(), "$script:CoopFixSwitchLegacyClient='%s'" % legacy_client(),
               '# END FIX CATALOG']
     return '\n'.join(lines)
 
 
-def packaged_file(name, name_only=False, before_g5=False):
+def packaged_file(name, name_only=False, before_g5=False, before_help=False):
     """Bytes of a new file as it goes into the package: UTF-8 with BOM, CRLF, catalog regenerated.
     name_only=True: Coop-FixSwitch.ps1 as built before 02.12. (package detection by '*-EXPERIMENT' only, NAME_ONLY).
-    before_g5=True: Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 as built before 03.12. (no G/5 coupling, BEFORE_G5)."""
+    before_g5=True: Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 as built before 03.12. (no G/5 coupling, BEFORE_G5; no
+    tooltips either). before_help=True: both files as built before 06.12. (no tooltips, BEFORE_HELP)."""
+    before_help = before_help or before_g5
     text = (SOURCE_DIRS.get(name, TOOLS) / name).read_text(encoding='utf-8-sig').replace('\r\n', '\n')
+    if before_help: text = before_help_text(name, text)
     if before_g5: text = before_g5_text(name, text)
     if name == 'Coop-FixSwitch.ps1':
         if len(BLOCK.findall(text)) != 1: raise ValueError('Coop-FixSwitch.ps1: catalog block missing or not unique')
-        text = BLOCK.sub(lambda _: catalog_block(), text)
+        text = BLOCK.sub(lambda _: catalog_block(help=not before_help), text)
         if name_only:
             for new, old in NAME_ONLY:
                 if text.count(new) != 1: raise ValueError('Coop-FixSwitch.ps1: package detection text not unique/absent: %r' % new[:60])
@@ -359,13 +415,15 @@ def package_version(dest):
 
 
 def file_kind(dest, name):
-    """'current' = as generated now; only in a '*-EXPERIMENT' package also 'name_only' (Coop-FixSwitch.ps1 before 02.12.) or
-    'before_g5' (Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 before 03.12.); None = missing or different."""
+    """'current' = as generated now; only in a '*-EXPERIMENT' package also 'name_only' (Coop-FixSwitch.ps1 before 02.12.),
+    'before_g5' (Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 before 03.12.) or 'before_help' (both before 06.12.);
+    None = missing or different."""
     target = Path(dest) / name
     if not target.is_file(): return None
     data = target.read_bytes()
     if data == packaged_file(name): return 'current'
     if not package_version(dest).endswith('-EXPERIMENT'): return None
+    if name in TIP_FILES and data == packaged_file(name, before_help=True): return 'before_help'
     if name in BEFORE_G5 and data == packaged_file(name, before_g5=True): return 'before_g5'
     if name == 'Coop-FixSwitch.ps1' and data == packaged_file(name, name_only=True): return 'name_only'
     return None
@@ -381,8 +439,19 @@ def g5_coupling(dest):
     """03.12.: True = both files with the G/5 coupling, False = both without it (older '*-EXPERIMENT' package), None = mixed
     or a file missing/different."""
     kinds = {file_kind(dest, name) for name in BEFORE_G5}
-    if kinds <= {'current', 'name_only'}: return True
+    if kinds <= {'current', 'name_only', 'before_help'}: return True      # 06.12.: the copies before the tooltips have G/5
     return False if kinds == {'before_g5'} else None
+
+
+TIP_FILES = ('Coop-FixSwitch.ps1', 'Coop-FixSwitchDialog.ps1')   # 06.12.: catalog with HelpDe/HelpEn + dialog tooltips
+
+
+def help_tooltips(dest):
+    """06.12.: True = both files with the tooltips, False = both from before them (older '*-EXPERIMENT' package: before_help or
+    before_g5), None = mixed or a file missing/different."""
+    kinds = {file_kind(dest, name) for name in TIP_FILES}
+    if kinds <= {'current', 'name_only'}: return True
+    return False if kinds <= {'before_help', 'before_g5'} else None
 
 
 INIT_CONTROLS = ("Initialize-CoopFixSwitchControls -Form $form -PackageDirectory $PSScriptRoot -LauncherFile $launcherFile -StateRoot $stateRoot"
@@ -644,8 +713,9 @@ def check_dir(dest):
     files = {name: file_ok(dest, name) for name in FILES}
     edits = {name: MARKER[name] in (dest / name).read_bytes() for name in EDITS}
     g5 = g5_coupling(dest)                       # 03.12.: both G/5 files from the same build
-    return dict(files=files, edits=edits, ok=all(files.values()) and all(edits.values()) and g5 is not None,
-                g5_coupling=g5, letters=''.join(r[0] for r in catalog()), default_off=default_off())
+    tips = help_tooltips(dest)                   # 06.12.: both tooltip files from the same build
+    return dict(files=files, edits=edits, ok=all(files.values()) and all(edits.values()) and g5 is not None and tips is not None,
+                g5_coupling=g5, help_tooltips=tips, letters=''.join(r[0] for r in catalog()), default_off=default_off())
 
 
 def main():

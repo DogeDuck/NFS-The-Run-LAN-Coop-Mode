@@ -14,12 +14,14 @@ import os
 import shutil
 import subprocess
 import tempfile
+import textwrap
 import time
 import unittest
 import zipfile
 from pathlib import Path
 from unittest import mock
 
+import fix_switch_help
 import fix_switch_launcher_edits as e
 import fix_switches as fs
 
@@ -73,6 +75,11 @@ def without(letters, within): return ''.join(k for k in within if k not in lette
 # 'aj' saved when only A..G/H V existed: letters added later get the recommendation (25.11.: O is in it)
 SAVED_AJ = pick('AJ' + pick(DEFAULT, without('ATUQJKEGHV', LETTERS)), LETTERS)
 def spaced(letters): return ' '.join(letters)
+# 06.12. (FIX-TOOLTIPS-2026-12-06.md): the tooltip of a row as Coop-FixSwitchDialog.ps1 builds it (words wrapped at 72 characters)
+TIP_WIDTH = 72
+def wrap(text): return '\n'.join(textwrap.wrap(' '.join(text.split()), TIP_WIDTH, break_long_words=False, break_on_hyphens=False))
+def row_text(letter, lang): return {r[0]: r for r in e.catalog()}[letter][2 if lang == 'de' else 3]
+def expected_tip(letter, lang): return wrap(fix_switch_help.text(letter, lang)) + '\n\n' + wrap('Details: ' + row_text(letter, lang))
 
 
 def edited_package():
@@ -235,25 +242,27 @@ class G5PackageCheck(unittest.TestCase):
         self.assertEqual(set(e.BEFORE_G5), set(self.MARKS)); self.assertTrue(set(e.BEFORE_G5) <= set(e.FILES))
         for name in e.BEFORE_G5:
             with self.subTest(name=name):
-                new, old = e.packaged_file(name), e.packaged_file(name, before_g5=True)
+                # 06.12.: a BEFORE_G5 copy predates the tooltips, too; the coupling is compared with the copy just before them
+                new, old = e.packaged_file(name, before_help=True), e.packaged_file(name, before_g5=True)
                 for data in (new, old):
                     self.assertTrue(data.startswith(b'\xef\xbb\xbf')); self.assertNotIn(b'\n', data.replace(b'\r\n', b''))   # BOM, CRLF
                 new, old = new[3:].decode('utf-8'), old[3:].decode('utf-8')
                 for mark in self.MARKS[name]: self.assertIn(mark, new); self.assertNotIn(mark, old)
                 self.assertEqual(set(old.split('\r\n')) - set(new.split('\r\n')), self.OLD_LINES[name])
                 self.assertLess(len(old), len(new))
-        self.assertIn(e.catalog_block().replace('\n', '\r\n'), e.packaged_file('Coop-FixSwitch.ps1', before_g5=True).decode('utf-8-sig'))
+        self.assertIn(e.catalog_block(help=False).replace('\n', '\r\n'), e.packaged_file('Coop-FixSwitch.ps1', before_g5=True).decode('utf-8-sig'))
         with self.assertRaises(ValueError): e.before_g5_text('Coop-FixSwitch.ps1', 'a source without the coupling')   # drift is loud
 
     @unittest.skipUnless(PKG.is_dir(), 'experiment package not built')
     def test_built_experiment_carries_one_of_the_copies(self):
-        """The experiment built 02.12. late (4a1c4a6f/09817675) carries both files without the coupling, a rebuild with it."""
-        self.assertIn(e.file_kind(PKG, 'Coop-FixSwitchDialog.ps1'), ('current', 'before_g5'))
-        if e.catalog_block().replace('\n', '\r\n').encode('utf-8') not in (PKG / 'Coop-FixSwitch.ps1').read_bytes():
+        """The experiment built 02.12. late (4a1c4a6f/09817675) carries both files without the coupling, a rebuild with it.
+        06.12.: the build of 06.12. 14:33 (4a1834a6) has the coupling but not the tooltips (before_help)."""
+        self.assertIn(e.file_kind(PKG, 'Coop-FixSwitchDialog.ps1'), ('current', 'before_help', 'before_g5'))
+        if not any(e.catalog_block(help=h).replace('\n', '\r\n').encode('utf-8') in (PKG / 'Coop-FixSwitch.ps1').read_bytes() for h in (True, False)):
             self.skipTest('catalog changed since the package was built (rebuild pending)')
         self.assertEqual(e.file_kind(PKG, 'Coop-FixSwitch.ps1'), e.file_kind(PKG, 'Coop-FixSwitchDialog.ps1'))
         r = e.check_dir(PKG)
-        self.assertTrue(r['ok'], r); self.assertIn(r['g5_coupling'], (True, False))
+        self.assertTrue(r['ok'], r); self.assertIn(r['g5_coupling'], (True, False)); self.assertIn(r['help_tooltips'], (True, False))
 
     def fake(self, tmp, version, flags=None, kinds=None):
         pkg = Path(tmp) / ('pkg-%d' % time.perf_counter_ns()); pkg.mkdir()
@@ -285,6 +294,81 @@ class G5PackageCheck(unittest.TestCase):
                              {'Coop-FixSwitch.ps1': 'before_g5', 'Coop-FixSwitchDialog.ps1': 'before_g5', 'Coop-FixSwitchExport.ps1': 'current', 'qte_mirror_shm.ps1': 'current'})
             self.assertTrue(e.apply_dir(pkg)['Coop-FixSwitch.ps1'])                                  # a rebuild writes the new copies
             self.assertEqual(e.check_dir(pkg)['g5_coupling'], True)
+
+
+class HelpPackageCheck(unittest.TestCase):
+    """06.12. (FIX-TOOLTIPS-2026-12-06.md): BEFORE_HELP gives exactly the two files as built before the tooltips; check_dir
+    accepts them only together and only in a '*-EXPERIMENT' package (like BEFORE_G5). Pure Python, temp folders only."""
+    MARKS = {'Coop-FixSwitch.ps1': (";HelpDe='", ";HelpEn='"),
+             'Coop-FixSwitchDialog.ps1': ('FIX-TOOLTIPS', 'Get-CoopFixSwitchTooltip', 'Format-CoopFixSwitchWrap', 'Get-CoopFixSwitchHelp',
+                                          'Update-CoopFixSwitchDisabledTip', 'TipLetter', 'Tips=@(', 'Add_MouseMove')}
+    # the only dialog lines the tooltips changed (each old line holds one of these texts); everything else was only added
+    OLD_DIALOG = ('$tip.SetToolTip($box,$box.Text)', '$state.BackColor=[Drawing.Color]::Transparent', 'RowsPanel=$rowsPanel;Layout=$layout}',
+                  'Rows=@($probe.Boxes.Values|ForEach-Object{$_.Text});States=')
+    fake = G5PackageCheck.fake
+
+    def test_before_help_copies(self):
+        self.assertEqual(set(e.TIP_FILES), set(e.BEFORE_HELP) | {'Coop-FixSwitch.ps1'}); self.assertTrue(set(e.TIP_FILES) <= set(e.FILES))
+        lines = lambda name, **kw: e.packaged_file(name, **kw)[3:].decode('utf-8').split('\r\n')
+        for name in e.TIP_FILES:
+            with self.subTest(name=name):
+                new, old = lines(name), lines(name, before_help=True)
+                for mark in self.MARKS[name]: self.assertIn(mark, '\n'.join(new)); self.assertNotIn(mark, '\n'.join(old))
+                self.assertEqual(e.packaged_file(name, before_g5=True), e.packaged_file(name, before_g5=True, before_help=True))
+                if name == 'Coop-FixSwitch.ps1':                                         # only the catalog rows differ
+                    rows = lambda block: {r for r in block.split('\n') if r.startswith(' [ordered]@{')}
+                    self.assertEqual((set(old) - set(new), set(new) - set(old)), (rows(e.catalog_block(help=False)), rows(e.catalog_block())))
+                    self.assertEqual(len(old), len(new))
+                else:
+                    gone = set(old) - set(new)
+                    self.assertEqual(len(gone), len(self.OLD_DIALOG))
+                    for text in self.OLD_DIALOG: self.assertEqual(sum(text in g for g in gone), 1, text)
+                    self.assertLess(len(old), len(new))
+        self.assertIn(e.catalog_block(help=False).replace('\n', '\r\n'), e.packaged_file('Coop-FixSwitch.ps1', before_help=True).decode('utf-8-sig'))
+        with self.assertRaises(ValueError): e.before_help_text('Coop-FixSwitchDialog.ps1', 'a source without the tooltips')   # drift is loud
+        self.assertEqual(e.before_help_text('Coop-FixSwitchExport.ps1', 'unchanged'), 'unchanged')
+
+    def test_catalog_rows_carry_the_help(self):
+        import fix_switch_help as h
+        block = e.catalog_block()
+        for letter, side, de, en in e.catalog():
+            self.assertIn("Letter='%s';Side='%s';De='%s';En='%s';HelpDe='%s';HelpEn='%s'}" % (letter, side, e.ps(de), e.ps(en), e.ps(h.HELP[letter][0]), e.ps(h.HELP[letter][1])), block)
+        self.assertNotIn('Help', e.catalog_block(help=False))
+        with mock.patch.dict(h.HELP): del h.HELP['A']; fallback = e.catalog_block()                # a code without help: its row text
+        de, en = e.DESCRIPTIONS['A']
+        self.assertIn("De='%s';En='%s';HelpDe='%s';HelpEn='%s'}" % ((e.ps(de), e.ps(en)) * 2), fallback)
+
+    @unittest.skipUnless(PKG.is_dir(), 'experiment package not built')
+    def test_built_experiment_still_passes(self):
+        """The experiment built 06.12. 14:33 (4a1834a6/79b74f3e) has no tooltips; check_dir accepts it until the next build."""
+        if not any(e.catalog_block(help=h).replace('\n', '\r\n').encode('utf-8') in (PKG / 'Coop-FixSwitch.ps1').read_bytes() for h in (True, False)):
+            self.skipTest('catalog changed since the package was built (rebuild pending)')
+        kinds = {e.file_kind(PKG, name) for name in e.TIP_FILES}
+        self.assertIn(kinds, ({'current'}, {'before_help'}, {'before_g5'}))
+        r = e.check_dir(PKG)
+        self.assertTrue(r['ok'], r); self.assertEqual(r['help_tooltips'], kinds == {'current'})
+
+    def test_check_dir_rules(self):
+        both = {'Coop-FixSwitch.ps1': 'before_help', 'Coop-FixSwitchDialog.ps1': 'before_help'}
+        cases = ((('0.7.15-EXPERIMENT', None, {}), (True, True, True)),
+                 (('0.7.15-EXPERIMENT', None, both), (True, True, False)),                                  # built before 06.12.
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_help'}), (False, True, None)),  # mixed: never from one build
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitchDialog.ps1': 'before_help'}), (False, True, None)),
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_g5', 'Coop-FixSwitchDialog.ps1': 'before_g5'}), (True, False, False)),
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_help', 'Coop-FixSwitchDialog.ps1': 'before_g5'}), (False, None, False)),
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'name_only'}), (True, True, True)),
+                 (('0.7.16-TEST', {'fix_switches': True}, {}), (True, True, True)),
+                 (('0.7.16-TEST', {'fix_switches': True}, both), (False, None, None)))                     # public: only the new copies
+        with tempfile.TemporaryDirectory() as tmp:
+            for (version, flags, kinds), (ok, g5, tips) in cases:
+                with self.subTest(version=version, kinds=kinds):
+                    r = e.check_dir(self.fake(tmp, version, flags, kinds))
+                    self.assertEqual((r['ok'], r['g5_coupling'], r['help_tooltips']), (ok, g5, tips), r)
+            pkg = self.fake(tmp, '0.7.15-EXPERIMENT', None, both)
+            self.assertEqual({n: e.file_kind(pkg, n) for n in e.TIP_FILES}, both)
+            written = e.apply_dir(pkg)
+            self.assertTrue(all(written[n] for n in e.TIP_FILES), written)                            # a rebuild writes the new copies
+            self.assertEqual(e.check_dir(pkg)['help_tooltips'], True)
 
 
 PURE = r"""
@@ -1014,6 +1098,102 @@ class G5Dialog(unittest.TestCase):
                 self.assertLessEqual(height, 36); self.assertLessEqual(height, 2 * self.r['LineHeight'])
 
 
+# 06.12. (FIX-TOOLTIPS-2026-12-06.md): tooltips of the rows (real controls, never shown). The show/hide of the scroll area over
+# disabled rows runs against a stand-in for the ToolTip, so no tooltip window ever appears.
+TIPDIALOG = DIALOG.split('$o=[ordered]@{}')[0] + r"""
+Remove-Item Env:THERUN_FIX_OFF -ErrorAction SilentlyContinue
+function At($box){New-Object Drawing.Point(($box.Left+8),($box.Top+8))}
+$o=[ordered]@{}
+foreach($lang in 'de','en'){
+  $script:CoopLanguage=$lang
+  foreach($role in 'Host','Guest'){
+    $d=New-CoopFixSwitchDialog -Off $script:CoopFixSwitchDefaultOff -Role $role -WorkingHeight 1032
+    try{
+      $tips=[ordered]@{};$same=[ordered]@{};$hits=[ordered]@{};$enabled=''
+      foreach($letter in $d.Boxes.Keys){
+        $box=$d.Boxes[$letter];$tips[$letter]=$d.Tip.GetToolTip($box);$same[$letter]=($d.Tip.GetToolTip($d.States[$letter]) -ceq $tips[$letter])
+        if($box.Enabled){$enabled+=$letter}
+        $hit=Get-CoopFixSwitchDisabledTip $d (At $box)
+        $hits[$letter]=if($hit){[ordered]@{Letter=$hit.Letter;Same=($hit.Text -ceq $tips[$letter])}}else{$null}
+      }
+      $o[$lang+'.'+$role]=[ordered]@{Tips=$tips;StateSame=$same;Enabled=$enabled;Hits=$hits;Outside=(Get-CoopFixSwitchDisabledTip $d (New-Object Drawing.Point(5000,5000)))}
+      if($lang -eq 'de' -and $role -eq 'Guest'){
+        $fake=[pscustomobject]@{AutoPopDelay=1234;Real=$d.Tip;Calls=(New-Object Collections.Generic.List[string])}
+        $fake|Add-Member -MemberType ScriptMethod -Name GetToolTip -Value {param($c) $this.Real.GetToolTip($c)}
+        $fake|Add-Member -MemberType ScriptMethod -Name Show -Value {param($t,$w,$x,$y,$ms) $this.Calls.Add(('show|{0}|{1}|{2}|{3}|{4}' -f $w.GetType().Name,$x,$y,$ms,($t -split "`n")[0]))}
+        $fake|Add-Member -MemberType ScriptMethod -Name Hide -Value {param($w) $this.Calls.Add('hide|'+$w.GetType().Name)}
+        $real=$d.Tip;$d.Tip=$fake
+        try{
+          Update-CoopFixSwitchDisabledTip $d $null                     # nothing shown yet: nothing to hide
+          Update-CoopFixSwitchDisabledTip $d (At $d.Boxes['H']);Update-CoopFixSwitchDisabledTip $d (At $d.Boxes['H'])   # once per row
+          Update-CoopFixSwitchDisabledTip $d (At $d.Boxes['V'])
+          Update-CoopFixSwitchDisabledTip $d (At $d.Boxes['A']);Update-CoopFixSwitchDisabledTip $d (At $d.Boxes['A'])   # enabled row: own tooltip
+          Update-CoopFixSwitchDisabledTip $d (At $d.Boxes['V']);Update-CoopFixSwitchDisabledTip $d $null                 # mouse leaves the area
+          $o.Sequence=@($fake.Calls);$o.TipLetter=$d.TipLetter
+        }finally{$d.Tip=$real}
+      }
+    }finally{$d.Form.Dispose()}
+  }
+}
+$script:CoopLanguage='de'
+$o.Wrap=@((Format-CoopFixSwitchWrap ''),(Format-CoopFixSwitchWrap $null),(Format-CoopFixSwitchWrap 'a  b' 2),(Format-CoopFixSwitchWrap 'abc defgh i' 4),(Format-CoopFixSwitchWrap ('x'*80+' y')))
+# an older catalog without HelpDe/HelpEn: the tooltip is the row itself, wrapped
+$catalog=$script:CoopFixSwitchCatalog
+$script:CoopFixSwitchCatalog=@($catalog|ForEach-Object{$copy=[ordered]@{};foreach($k in $_.Keys){if($k -notlike 'Help*'){$copy[$k]=$_[$k]}};$copy})
+try{$d=New-CoopFixSwitchDialog -Off '' -Role 'Host' -WorkingHeight 1032;try{$o.OldCatalog=@($d.Boxes.Values|ForEach-Object{$d.Tip.GetToolTip($_)})}finally{$d.Form.Dispose()}}
+finally{$script:CoopFixSwitchCatalog=$catalog}
+$o|ConvertTo-Json -Depth 5
+"""
+
+
+@unittest.skipUnless(PWSH, 'PowerShell 7 missing')
+class TooltipDialog(unittest.TestCase):
+    """06.12.: every row (checkbox and state column) has a tooltip in the launcher language: the plain help first, then the full
+    row as 'Details:'. A guest's disabled server rows show it through the scroll area, once per row."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix='fixswitch-tips-')
+        for name in ('Coop-FixSwitch.ps1', 'Coop-FixSwitchDialog.ps1'):
+            (Path(cls.tmp) / name).write_bytes(e.packaged_file(name))
+        cls.r = ps_json(PWSH, TIPDIALOG % dict(dir=cls.tmp), cls.tmp)
+
+    @classmethod
+    def tearDownClass(cls): shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_every_row_explains_itself(self):
+        for lang in ('de', 'en'):
+            for role in ('Host', 'Guest'):
+                with self.subTest(lang=lang, role=role):
+                    d = self.r[lang + '.' + role]
+                    self.assertEqual(''.join(d['Tips']), LETTERS)
+                    for letter, tip in d['Tips'].items():
+                        self.assertEqual(tip, expected_tip(letter, lang), letter)
+                        self.assertTrue(all(len(line) <= TIP_WIDTH for line in tip.split('\n')), letter)
+                        self.assertTrue(d['StateSame'][letter], letter)                   # the state column shows the same tooltip
+        self.assertIn('Startplatz 7', self.r['de.Host']['Tips']['A']); self.assertIn('grid slot 7', self.r['en.Host']['Tips']['A'])
+
+    def test_disabled_rows_of_a_guest(self):
+        for lang in ('de', 'en'):
+            host, guest = self.r[lang + '.Host'], self.r[lang + '.Guest']
+            self.assertEqual((host['Enabled'], guest['Enabled']), (LETTERS, CLIENT))
+            self.assertEqual(set(host['Hits'].values()), {None}); self.assertIsNone(host['Outside']); self.assertIsNone(guest['Outside'])
+            for letter, hit in guest['Hits'].items():
+                with self.subTest(lang=lang, letter=letter):
+                    self.assertEqual(hit, {'Letter': letter, 'Same': True} if letter in SERVER else None)
+
+    def test_scroll_area_shows_and_hides_once(self):
+        first = lambda k: expected_tip(k, 'de').split('\n')[0]
+        at = lambda k: (16 + 8 + 14, LETTERS.index(k) * 30 + 8 + 20)
+        show = lambda k: 'show|Panel|%d|%d|1234|%s' % (at(k) + (first(k),))
+        self.assertEqual(self.r['Sequence'], [show('H'), show('V'), 'hide|Panel', show('V'), 'hide|Panel'])
+        self.assertIsNone(self.r['TipLetter'])
+
+    def test_wrap_and_older_catalog(self):
+        self.assertEqual(self.r['Wrap'], ['', '', 'a\nb', 'abc\ndefgh\ni', 'x' * 80 + '\ny'])
+        self.assertEqual(self.r['OldCatalog'], [wrap(k + '  –  ' + row_text(k, 'de')) for k in LETTERS])
+        for tip in self.r['OldCatalog']: self.assertNotIn('Details:', tip)
+
+
 @unittest.skipUnless(PKG.is_dir() and PWSH, 'experiment package not built or PowerShell 7 missing')
 class PackagedEdits(unittest.TestCase):
     def setUp(self): self.f = edited_package(); self.pkg = self.f['pkg']
@@ -1095,6 +1275,15 @@ class PackagedEdits(unittest.TestCase):
         self.assertTrue(r['Dialogs']['Host']['Rows'][LETTERS.index('V')].startswith('V  –  Server: the 3.52 arrest'))
         self.assertEqual(r['Status'], 'On: %s  ·  Off: %s\nTHERUN_FIX_OFF – game: %s  ·  server: %s'
                          % (spaced(without(DEFAULT, LETTERS)), spaced(DEFAULT), pick(DEFAULT, CLIENT), pick(DEFAULT, SERVER)))
+
+    def test_launcher_tooltips(self):
+        """06.12. (FIX-TOOLTIPS-2026-12-06.md): the launcher's own dialog (-ValidateForm) gives every row its tooltip in the
+        launcher language, for the host and the guest."""
+        for lang in ('de', 'en'):
+            with tempfile.TemporaryDirectory() as state: r = self.validate(state, lang)['FixSwitches']
+            for role in ('Host', 'Guest'):
+                with self.subTest(lang=lang, role=role):
+                    self.assertEqual(r['Dialogs'][role]['Tips'], [expected_tip(k, lang) for k in LETTERS])
 
     def test_saved_choice_per_user(self):
         for saved, expected in (({'FixOff': 'aj', 'FixKnown': 'ATUQJKEGHV'}, (SAVED_AJ, 'saved')), ({'FixOff': ''}, ('', 'saved')),

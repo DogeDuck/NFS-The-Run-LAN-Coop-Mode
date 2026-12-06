@@ -1,7 +1,7 @@
 {
-  "version": "0.7.16-TEST",
-  "client_sha256": "5ae8b683afeb3cfa47bcf6f6284221ed8fe1c7494cc04bc7cce00843166ad04a",
-  "server_sha256": "098176751fbf96aa23d9961f7dfdff0ca3cfb775ed5af3aace692159750083c5",
+  "version": "0.7.17-TEST",
+  "client_sha256": "5507e4f99cd14338f3d22c93f2e3a1323cda4a610950ee92ca02a147068ab60a",
+  "server_sha256": "57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75",
   "client": {
     "post_finish_stop": {
       "code": "0x2ba4000",
@@ -39,7 +39,7 @@
     "sequence_gate": false,
     "gameplay_verified": false,
     "experiment": {
-      "sha256": "5ae8b683afeb3cfa47bcf6f6284221ed8fe1c7494cc04bc7cce00843166ad04a",
+      "sha256": "72c7004d2b21a2ba972d8526b3f1b855a10a848765c9e1113d6a0dc68ed9633d",
       "switch_code": "0x2ba8000",
       "switch_data": "0x2baa000",
       "routine": "0x2ba8800",
@@ -324,7 +324,13 @@
         "7": "catch-up per player (own codes 7 off, 9 part 1 only)",
         "6": "garage unlock in the client (own code 6 off -> Unlock-Coop-Garage.ps1 as before); menu link E6073A (also before the first stage)",
         "8": "QTE mirror over the named page THERUN_COOP_SHM (own code 8 off -> static block, qte_mirror_net.ps1 as before)",
-        "Y+": "Jack mesh rebind 8D5DF9 under Y, mode 0 (0 = count only)"
+        "Y+": "Jack mesh rebind 8D5DF9 under Y, mode 0 (0 = count only)",
+        "Y++": "Jack visible in scenes 8C7BE1 under Y, mode 3 (3 = show + drivers)",
+        "A+": "1.51 scene swap #7<->#2 at slot 25906C8 under A, mode 1 (1 = swap, 2 = observe)",
+        "QS": "Quit MP 887A60 / Select 8F79E0 in a LAN client, modes 1/1 (no letter, 0 = native)",
+        "PG": "parenting child guard 814A47, mode 1 (no letter, 1 = skip a child without pose, 0 = native)",
+        "PL": "parenting camera loop 8149AB, mode 2 (no letter, 2 = skipped on the LAN host only, 1 = skipped in LAN, 0 = native)",
+        "CM": "checkpoint race music 5D7127, mode 1 (no letter, 1 = a stage only moves up in a LAN client, 2 = observe, 0 = native)"
       },
       "e_replay": [
         "0x2ba9000",
@@ -349,7 +355,7 @@
         "data": "0x2bc9000",
         "s1": "0x2bc7000",
         "s2": "0x2bc7040",
-        "init": "0x2bc8f00",
+        "init": "0x2bc8f70",
         "site": "0x901617",
         "intro_sites": [
           "0x2ba1a59",
@@ -376,6 +382,16 @@
           ],
           "grace_ms": 1000,
           "deadline_ms": 8000
+        },
+        "block": {
+          "data": "0x2bc9700",
+          "mode": 1,
+          "mode_name": "on",
+          "ols_r": 350.0,
+          "hide_ms": [
+            4000,
+            12000
+          ]
         },
         "own_codes": {
           "7": 1,
@@ -474,6 +490,67 @@
         "slots_left": 3,
         "chain": "8D5DF9 -> Y switch (.expsw routine) -> .jkrbc+40 / 1187FF0"
       },
+      "client_pair_0512": {
+        "code": "0x2bd1000",
+        "data": "0x2bd2000",
+        "sections": [
+          ".p0512c",
+          ".p0512d"
+        ],
+        "init": "0x2ba8800",
+        "flags": "0x2baa1c0",
+        "jack": {
+          "letter": "Y",
+          "bit": "0x400",
+          "site": "0x8c7be1",
+          "wrapper": "0x2bd1000",
+          "stub": "0x2bd1060",
+          "native": "0x2bd1040",
+          "counters": "0x2bd2000",
+          "mode": 3
+        },
+        "quit_select": {
+          "letter": null,
+          "site_a": "0x887a60",
+          "site_b": "0x8f79e0",
+          "stub_a": "0x2bd1400",
+          "stub_b": "0x2bd1480",
+          "stats": "0x2bd2100",
+          "quit_mode": 1,
+          "select_mode": 1
+        },
+        "scene_swap": {
+          "letter": "A",
+          "bit": "0x1",
+          "slot": "0x25906c8",
+          "previous": "0xee1fd0",
+          "wrapper": "0x2bd1800",
+          "stub": "0x2bd1840",
+          "stats": "0x2bd2200",
+          "mode": 1
+        },
+        "parenting_guard": {
+          "letter": null,
+          "site": "0x814a47",
+          "stub": "0x2bd1e00",
+          "stats": "0x2bd2300",
+          "mode": 1,
+          "loop_site": "0x8149ab",
+          "loop_stub": "0x2bd1ec0",
+          "loop_mode": 2
+        },
+        "checkpoint_music": {
+          "letter": null,
+          "site": "0x5d7127",
+          "stub": "0x2bd1500",
+          "stats": "0x2bd2380",
+          "mode": 1
+        },
+        "wired": true,
+        "installed": false,
+        "gameplay_verified": false,
+        "slots_left": 1
+      },
       "sections": [
         ".expsw",
         ".expswd",
@@ -513,10 +590,19 @@
         ".qteshm",
         ".qteshmd",
         ".jkrbc",
-        ".jkrbd"
+        ".jkrbd",
+        ".p0512c",
+        ".p0512d"
       ],
       "installed": false,
       "gameplay_verified": false
+    },
+    "fixes_151": {
+      "intro_skip_151": {
+        "code": "0x2ba1800",
+        "size": "0xac4",
+        "counter": "0x2ba34e8"
+      }
     }
   },
   "server": {
@@ -569,7 +655,7 @@
       "gameplay_verified": false
     },
     "experiment": {
-      "sha256": "098176751fbf96aa23d9961f7dfdff0ca3cfb775ed5af3aace692159750083c5",
+      "sha256": "79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e",
       "switch_code": "0x2baa000",
       "switch_data": "0x2bad000",
       "routine": "0x2baa800",
@@ -810,14 +896,15 @@
       "team_finish": {
         "adapter": 45776896,
         "counter": 45780992,
-        "adapterSize": 256,
+        "adapterSize": 272,
         "code": 45776896,
         "stats": 45780992,
         "site": "0x13cc31e",
         "chained": "0x2b9c000",
         "guids": [
           "8f8d8f14-7681-4fb8-a09d-040da8de425f",
-          "4553fe47-5cde-4b92-94ff-b7b9612a6631"
+          "4553fe47-5cde-4b92-94ff-b7b9612a6631",
+          "ea240523-7973-41a8-a760-78d8ee0da69e"
         ],
         "gameplay_verified": false
       },
@@ -956,7 +1043,8 @@
         "wired": true,
         "installed": false,
         "gameplay_verified": false,
-        "chain": "S1 .h151s1 -> 5 wrapper (.expsv entry 10) -> .cvgrid / .spngrid"
+        "target_slot": 1,
+        "chain": "S1-neu .h151s1 (host on #2) -> 5 wrapper (.expsv entry 10) -> .cvgrid / .spngrid"
       },
       "lan_kick": {
         "code": "0x2bbd000",
@@ -982,6 +1070,12 @@
       },
       "installed": false,
       "gameplay_verified": false
+    },
+    "fixes_151": {
+      "rewind_retry_151": {
+        "code": "0x2b82000",
+        "changed": "0x2b82014..0x2b8201b"
+      }
     }
   },
   "installed": false,
@@ -993,5 +1087,5 @@
   "never_publish": false,
   "same_images_as": "0.7.15-EXPERIMENT",
   "live_tested_as": null,
-  "release_notes": "RELEASE-NOTES-0.7.16-TEST-DE/EN.md"
+  "release_notes": "RELEASE-NOTES-0.7.17-TEST-DE/EN.md"
 }

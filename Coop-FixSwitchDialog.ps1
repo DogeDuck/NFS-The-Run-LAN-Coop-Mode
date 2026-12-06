@@ -41,6 +41,44 @@ foreach($fixLanguage in 'en','de'){foreach($fixKey in $script:CoopFixSwitchTexts
 
 function Get-CoopFixSwitchDescription($Entry){if($script:CoopLanguage -eq 'de'){return [string]$Entry.De};return [string]$Entry.En}
 function Get-CoopFixSwitchListText([string]$Letters){if($Letters){return $Letters};return (Get-CoopText FixSwitchesNone)}
+# 06.12.2026 (FIX-TOOLTIPS-2026-12-06.md): Tooltip je Zeile. Oben die Erklaerung fuer Spieler (HelpDe/HelpEn im Katalog von
+# Coop-FixSwitch.ps1, Texte aus fix_switch_help.py), darunter die volle Zeile als "Details:" (lange Zeilen wie C schneidet der
+# Dialog ab). Ein Katalog ohne Help-Felder (aelteres Paket) zeigt nur die Zeile. Umbruch nach Woertern, sonst waere der Tooltip
+# so breit wie der Bildschirm. Haken, die die Rolle nicht aendern darf (Gast: Server-Fixes), sind deaktiviert; Windows schickt
+# ihnen keine Mausereignisse, dort zeigt der Rollbereich den Tooltip (Update-CoopFixSwitchDisabledTip).
+$script:CoopFixSwitchTipWidth=72
+function Get-CoopFixSwitchHelp($Entry){
+    $key=if($script:CoopLanguage -eq 'de'){'HelpDe'}else{'HelpEn'}
+    if($Entry -is [Collections.IDictionary] -and $Entry.Contains($key)){return [string]$Entry[$key]}
+    return ''
+}
+function Format-CoopFixSwitchWrap([AllowEmptyString()][AllowNull()][string]$Text,[int]$Width=$script:CoopFixSwitchTipWidth){
+    $lines=New-Object Collections.Generic.List[string];$line=''
+    foreach($word in @(([string]$Text) -split '\s+'|Where-Object{$_})){
+        if($line -and ($line.Length+1+$word.Length) -gt $Width){$lines.Add($line);$line=$word}
+        elseif($line){$line+=' '+$word}else{$line=$word}
+    }
+    if($line){$lines.Add($line)}
+    return ($lines -join "`n")
+}
+function Get-CoopFixSwitchTooltip($Entry){
+    $row=Get-CoopFixSwitchDescription $Entry;$help=Get-CoopFixSwitchHelp $Entry
+    if(!$help -or $help -ceq $row){return (Format-CoopFixSwitchWrap ($Entry.Letter+'  –  '+$row))}
+    return (Format-CoopFixSwitchWrap $help)+"`n`n"+(Format-CoopFixSwitchWrap ('Details: '+$row))
+}
+# Deaktivierter Haken unter dem Punkt (Koordinaten des Rollbereichs, wie MouseMove sie liefert) -> Buchstabe und Tooltip, sonst $null.
+function Get-CoopFixSwitchDisabledTip($Dialog,[Drawing.Point]$Point){
+    foreach($letter in $Dialog.Boxes.Keys){
+        $box=$Dialog.Boxes[$letter]
+        if(!$box.Enabled -and $box.Bounds.Contains($Point)){return [ordered]@{Letter=$letter;Text=$Dialog.Tip.GetToolTip($box)}}
+    }
+    return $null
+}
+function Update-CoopFixSwitchDisabledTip($Dialog,[AllowNull()]$Point){
+    $hit=if($null -ne $Point){Get-CoopFixSwitchDisabledTip $Dialog $Point}else{$null}
+    if($hit -and $hit.Letter -cne $Dialog.TipLetter){$Dialog.TipLetter=$hit.Letter;$Dialog.Tip.Show($hit.Text,$Dialog.RowsPanel,($Point.X+14),($Point.Y+20),$Dialog.Tip.AutoPopDelay)}
+    elseif(!$hit -and $Dialog.TipLetter){$Dialog.TipLetter=$null;$Dialog.Tip.Hide($Dialog.RowsPanel)}
+}
 # Zwei Zeilen fuer den Hauptdialog (Rolle Host/Guest/Solo).
 function Get-CoopFixSwitchSummaryText([AllowEmptyString()][string]$Off,[string]$Role,[AllowEmptyString()][AllowNull()][string]$Inherited){
     if($Role -eq 'Solo'){return (Get-CoopText FixSwitchesSolo)}
@@ -124,9 +162,9 @@ function New-CoopFixSwitchDialog{
     $boxes=[ordered]@{};$labels=[ordered]@{};$y=0;$tip=New-Object Windows.Forms.ToolTip;$tip.AutoPopDelay=20000   # Review 26.11. Befund 4: full text of long rows (C)
     foreach($entry in $script:CoopFixSwitchCatalog){
         $box=New-Object Windows.Forms.CheckBox;$box.Text=$entry.Letter+'  –  '+(Get-CoopFixSwitchDescription $entry);$box.Location=New-Object Drawing.Point(16,$y);$box.Size=New-Object Drawing.Size(480,26)
-        $box.ForeColor=$C.Text;$box.BackColor=[Drawing.Color]::Transparent;$box.Checked=[bool]$states[$entry.Letter];$tip.SetToolTip($box,$box.Text)
+        $box.ForeColor=$C.Text;$box.BackColor=[Drawing.Color]::Transparent;$box.Checked=[bool]$states[$entry.Letter];$tip.SetToolTip($box,(Get-CoopFixSwitchTooltip $entry))
         $box.Enabled=($Role -eq 'Host') -or ($Role -eq 'Guest' -and $entry.Side -eq 'Client')
-        $state=New-Object Windows.Forms.Label;$state.Location=New-Object Drawing.Point(500,($y+4));$state.Size=New-Object Drawing.Size(144,22);$state.BackColor=[Drawing.Color]::Transparent
+        $state=New-Object Windows.Forms.Label;$state.Location=New-Object Drawing.Point(500,($y+4));$state.Size=New-Object Drawing.Size(144,22);$state.BackColor=[Drawing.Color]::Transparent;$tip.SetToolTip($state,$tip.GetToolTip($box))
         $rowsPanel.Controls.Add($box);$rowsPanel.Controls.Add($state);$boxes[$entry.Letter]=$box;$labels[$entry.Letter]=$state;$y+=$step
     }
     $environment=New-Object Windows.Forms.Label;$environment.Location=New-Object Drawing.Point(16,($bottom+6));$environment.Size=New-Object Drawing.Size(628,22);$environment.ForeColor=$C.Accent
@@ -140,8 +178,9 @@ function New-CoopFixSwitchDialog{
     $cancel=New-Object Windows.Forms.Button;$cancel.Text=Get-CoopText FixSwitchesCancel;$cancel.DialogResult='Cancel';$cancel.Location=New-Object Drawing.Point(550,($bottom+74));$cancel.Size=New-Object Drawing.Size(94,32);$cancel.FlatStyle='Flat';$cancel.BackColor=$C.Field
     $dialog.Controls.AddRange(@($environment,$note,$allOff,$recommended,$ok,$cancel));$dialog.AcceptButton=$ok;$dialog.CancelButton=$cancel
     $built=@{Form=$dialog;Role=$Role;Boxes=$boxes;States=$labels;Environment=$environment;Note=$note;AllOff=$allOff;Recommended=$recommended;Ok=$ok;Cancel=$cancel
-             RowsPanel=$rowsPanel;Layout=$layout}
+             RowsPanel=$rowsPanel;Layout=$layout;Tip=$tip;TipLetter=$null}
     foreach($box in $boxes.Values){$box.Tag=$built;$box.Add_CheckedChanged({param($sender,$e)Update-CoopFixSwitchDialog $sender.Tag})}
+    $rowsPanel.Tag=$built;$rowsPanel.Add_MouseMove({param($sender,$e)Update-CoopFixSwitchDisabledTip $sender.Tag $e.Location});$rowsPanel.Add_MouseLeave({param($sender,$e)Update-CoopFixSwitchDisabledTip $sender.Tag $null})   # 06.12.: Tooltip auch ueber deaktivierten Haken
     $allOff.Tag=$built;$allOff.Add_Click({param($sender,$e)Set-CoopFixSwitchDialogAll $sender.Tag $false})
     $recommended.Tag=$built;$recommended.Add_Click({param($sender,$e)Set-CoopFixSwitchDialogRecommended $sender.Tag})
     Update-CoopFixSwitchDialog $built
@@ -227,7 +266,7 @@ function Get-CoopFixSwitchFormState{
         try{
             $checked='';$enabled='';foreach($letter in $probe.Boxes.Keys){if($probe.Boxes[$letter].Checked){$checked+=$letter};if($probe.Boxes[$letter].Enabled){$enabled+=$letter}}
             $state=[ordered]@{Title=$probe.Form.Text;Checked=$checked;Enabled=$enabled;Off=(Get-CoopFixSwitchDialogOff $probe);Environment=$probe.Environment.Text
-                              Rows=@($probe.Boxes.Values|ForEach-Object{$_.Text});States=@($probe.States.Values|ForEach-Object{$_.Text});AllOffText=$probe.AllOff.Text;RecommendedText=$probe.Recommended.Text;Note=$probe.Note.Text
+                              Rows=@($probe.Boxes.Values|ForEach-Object{$_.Text});Tips=@($probe.Boxes.Values|ForEach-Object{$probe.Tip.GetToolTip($_)});States=@($probe.States.Values|ForEach-Object{$_.Text});AllOffText=$probe.AllOff.Text;RecommendedText=$probe.Recommended.Text;Note=$probe.Note.Text
                               # 29.11.: Geometrie (Fenster passt in den Arbeitsbereich, Rollbereich nur bei Bedarf)
                               FormHeight=$probe.Form.Height;ClientHeight=$probe.Form.ClientSize.Height;WorkingHeight=$probe.Layout.WorkingHeight
                               ViewHeight=$probe.RowsPanel.Height;RowsHeight=$probe.Layout.RowsHeight;Scroll=$probe.RowsPanel.AutoScroll

@@ -1,3 +1,78 @@
+# v0.7.17-TEST: 1.51 without black screens or crashes, Jack visible, Quit/Select, checkpoint music, setup with the LAN base
+
+**Both players need exactly this version.** Otherwise the launcher reports "incompatible".
+
+**Partly live-tested.** On 5 and 6 Dec with two local clients on one PC. The 1.51 fixes ran live, partly through live
+switches in the previous test build. The finished executables of this version are checked offline only (package check,
+emulation on the real executables). Two separate PCs are not checked again.
+
+## New since v0.7.16-TEST
+
+### 1.51 (first mission)
+- **No black screen after a crash any more** (server, no letter, live-tested):
+  - In 1.51 the game rewinds a crashed car to the checkpoint by itself. The server used to refuse that and the player
+    stayed black.
+  - Now a crash restarts the event for both players, like a crash in every other race.
+- **No black screen right after the race start** (client, no letter, reproduced live):
+  - At the end of the intro two fixes moved the same car one after the other, then the game rewound it.
+  - The older intro catch-up now stays out of 1.51. Other races are unchanged.
+- **The guest no longer crashes at the end of the intro, the host no longer sees a camera over the bay** (client, no
+  letter, live-tested):
+  - On the host, the cutscene cameras no longer follow the own car (that made them fly away, with endless LOADING).
+  - On the guest they follow the host's car as in the original, so the guest sees the scene correctly. A camera that is
+    already gone is skipped instead of crashing.
+- **The host's car is the hero** (part of code `5`, scene swap under `A`, live-tested):
+  - The host starts on slot #2, the guest on #1. The cutscenes swap the hero slot to the host's car.
+  - Unlike v0.7.16-TEST the host no longer gets an AI hero drive; 1.51 stays drivable for both.
+- **Race start like in single player** (part of `G`, live-tested): whoever is not at the garage exit at the end of the
+  intro is put on their lane, facing the road, with speed instead of standing still, and no longer skewed.
+
+### All races
+- **Jack is visible in cutscenes** (code `Y`, live-tested in two race intros):
+  - Until now the own figure was invisible in LAN in every scene after getting into the car, because the game shows it
+    only in single player.
+  - During a scene the other players' drivers are visible too.
+- **"Quit to Menu" and Select** (no letter; Select live-tested, Quit not yet):
+  - "Quit to Menu" in the pause menu takes everybody in LAN to the main menu instead of a softlock.
+  - Select puts only your own car back on the road instead of reloading the mission for everybody. The shared rescue
+    stays Pause → Retry.
+- **Timed races: the checkpoint music no longer jumps back** (client, no letter, not live-tested yet):
+  - Until now the music moved to the next section when the first player passed a checkpoint. When the second player
+    passed the same checkpoint, the section restarted for everybody.
+  - Now only the first player triggers the change, the others drop it. At the last checkpoint the double repeat that
+    exists in single player is left out. Single player is unchanged.
+
+### 13.41 (tunnel, not live-tested yet)
+- **Shared win** (code `L`): if the first human arrives before the rival, everybody wins together.
+- **No catch-up at the end of "One Last Shot"** (part of code `7`): the train scene no longer teleports anybody.
+
+### Setup and launcher
+- **The setup brings the LAN base itself:**
+  - ASI Loader (ThirteenAG) and LANOnlineHelper (Hypercycle) are included with their MIT licence texts.
+  - The server is derived from the LAN client, the client from an existing co-op or LAN installation.
+  - The old LAN archive is only fetched as a fallback, for newcomers without a LAN executable.
+  - Not tested with a fresh installation yet.
+- **Launcher, page "Fixes (test)":** every switch explains in a tooltip what it changes in the game (DE/EN).
+- **Garage:** paint variants show as colour swatches from the game data.
+- The preselection stays `QEHO680F`.
+
+### Unchanged from v0.7.16-TEST
+Everything from v0.7.16-TEST stays; the list is in PATCH-NOTES-EN.md right below this entry.
+
+## Known issues
+- **1.51, end of the intro:** after driving out, the guest briefly ends up in the side street and is then put on their
+  lane. On the host the transition is smooth.
+- **1.51, start of the intro:** in the first seconds only the host sees Jack, then both.
+- **1.51, crash:** instead of the checkpoint you go back to the start of the event, both players.
+- **1.51, hilltop:** the cutscene plays only for the player who passes first. The other keeps the previous music.
+- **1.51, final jump:** without steering into the jump you often see only the ground. Steering hard left helps. The end
+  scene does not always show the human's car.
+- **13.41:** if a player is in the pause menu, the catch-up can fail to happen.
+- **Pause menu:** in co-op the game does not pause, the AI keeps driving.
+- **Two separate PCs:** the black screen from v0.7.10 is not checked again.
+- **Trains** are simulated on each client separately and are therefore not in the same place everywhere. That is how
+  the original works.
+
 # v0.7.16-TEST: server crash guard, hero 1.51, catch-up 13.41, new launcher
 
 **Both players need exactly this version.** Otherwise the launcher reports "incompatible".

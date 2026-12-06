@@ -67,7 +67,8 @@ Server (input: build_handback_package.server_final = the 0.7.14 server d6c61db3)
        'jmp wrapper; nop; nop': fix = .csg stub (MODE .csgd+0 = 1), off = relocated native 'mov ecx,[ebx-0C];
        mov byte [ebx+0E],1; jmp 13E711D' at .expsv+2020.
     L  race_team_finish_scope      team finish: GUID table 1.2 (8f8d8f14) and 11.4 (4553fe47) ends the race for all
-       when the first human finishes (counter FORCED .teamfst+0), chained BEFORE the shipped .racefin (1.51):
+       when the first human finishes (counter FORCED .teamfst+0), chained BEFORE the shipped .racefin (1.51);
+       05.12.: plus 13.41 (ea240523, shared win via .team4, MISSION-1341-ZUG-SIEG-2026-12-05.md):
        CALL 13CC31E -> wrapper -> .teamfin (no table hit -> jmp .racefin) / .racefin (letter L: only 1.51 as in 0.7.14)
   26.11. early (CHECKPOINT-KOOP-2026-11-26.md section 4), after L:
     1  checkpoint_coop_finish      checkpoint team finish 2.1/2.3B/4.1/6.22/9.22/12.32, ONE code for both hooks:
@@ -162,6 +163,19 @@ Server, 02.12. late (VERDRAHTUNG-2026-12-02.md), AFTER F, in this order:
        / with D off the relocated 7 bytes) and the second caller 13F2305 'call 13CAF90' -> 'call .lankick+40' (D wrapper
        -> call guard: no Blaze session -> 'ret 8' / with D off 13CAF90). No .expsv wrapper, no chain, no live tool at
        either site. New sections .lankick/.lankicd after .h151s1d, LAST link.
+    05.12. (S1-NEU-2026-12-05.md): S1-neu instead of S1, same head link and code 5, only the slot: S1_TARGET_SLOT = 1
+       (host on #2, the AI keeps #7; the old S1 put the host on #7 and took away his control live).
+Client, 05.12. (JACK-SICHTBAR / QUIT-SELECT / S1-NEU-2026-12-05.md), AFTER the Jack rebind, LAST pair:
+    client_pair_0512 = ONE shared pair .p0512c/.p0512d (2 of the 3 header slots left after the header move, 1 stays free):
+       Y  jack_scene_show_adapter  8C7BE1 9 bytes -> jmp Y wrapper (.expsw routine/flags) -> show stub / native replay;
+                                   JACK_SHOW_MODE 3 (show rule + drivers rule)
+       -  quit_select_lan_adapter  887A60 (Quit MP -> single-player quit) and 8F79E0 (Select: own car only) in a connected
+                                   LAN client; no letter left, QUIT_SELECT_MODES (1, 1) are the switch
+       A  scene_swap_151_candidate vtable slot 25906C8 (ClientNFSActorSpawner vt+28, EE1FD0) -> A wrapper -> swap stub
+                                   (1.51: #7 <-> #2 scene roles, the host car plays the hero) / EE1FD0; SCENE_SWAP_MODE 1
+       05.12. night: parenting_child_guard 8149AB / 814A47 (PARENTING_LOOP_MODE / PARENTING_GUARD_MODE, no letter)
+       06.12.: checkpoint_music_stage_adapter 5D7127 (SoundEntity::event, timed-race music only moves up a stage in a
+               connected LAN client; CHECKPOINT_MUSIC_MODE 1, no letter)
   Codes: letters A-Z and (26.11.) digits 0-9 (fix_switches.CODES); assigned digits 0 1 2 3 4 5 6 7 8 9; with F (29.11.)
   every code was taken except D (reserved); 02.12.: D is the crash guard, all 36 codes are assigned (33 in the launcher
   catalog, P R S are the hidden 0.7.14 letters); fix_switches.RESERVED is empty.
@@ -217,7 +231,7 @@ SERVER_HOOKS = (('H', 'call', 0x13CE090), ('V', 'jmp', 0x12A3AC0),
                 # 26.11. day: '4' deadline for C (GameMode::update), '5' start slots humans 3/4 (both S2 places)
                 ('4', 'jmp', 0x1404300), ('5', 'call', 0x13D6446), ('5', 'jmp', 0x127EAA1))
 LETTERS = {
-    'A': ('F1 Startplatz-Alias (Link-Seite, Hybrid)', 'start_grid_alias_adapter'),
+    'A': ('F1 Startplatz-Alias (Link-Seite, Hybrid); 05.12.: dazu 1.51-Szenentausch #7<->#2 (S1-neu Client, client_pair_0512)', 'start_grid_alias_adapter'),
     'T': ('1.51 Sprung-Spur auf das eigene Auto', 'start_grid_track_adapter'),
     'U': ('1.51 KI-Uebernahme und Sprung-Kamera nur am Trigger', 'takeover_151_gate_adapter'),
     'Q': ('.qtelbus: eigene Figur in allen Modi', 'qtelbus_any_mode_switch'),
@@ -227,7 +241,7 @@ LETTERS = {
     'G': ('1.51-Rennstart wie im Solo (Garagen-Ausfahrt G1, Bergkuppe G2)', 'racestart151_adapter'),
     'B': ('1.51 Huegel-Tor: Bergkuppen-Szene nur fuer den Spieler an der Kuppe', 'hill151_gate_adapter'),
     'Z': ('Szenen-Lade-Halt: Szene wartet, bis der Abschnitt geladen ist (1.1, 3.3, 10.6, 13.41; ersetzt train106)', 'scene_load_hold_adapter'),
-    'Y': ('3.52 Jack-Mesh neu anzeigen, sobald die eigene Figur lokal ist (nach Z)', 'vegas352_rest_mesh_adapter'),
+    'Y': ('3.52 Jack-Mesh neu anzeigen, sobald die eigene Figur lokal ist (nach Z); 05.12.: dazu Jack in Szenen aus dem Auto sichtbar (client_pair_0512)', 'vegas352_rest_mesh_adapter'),
     'M': ('13.41 Tunnel: Minikarte folgt nur der Sichtbarkeit (kein 30-fps-Limit)', 'tunnel1341_minimap_proxy_adapter'),
     'W': ('KI-Uebernahme und Szene nur am Trigger, Tabelle ohne 1.51 (1.2, 2.5, 3.3, 5.1, 10.5, 12.2, 12.32; mit I)', 'takeover_gate_table_adapter'),
     'X': ('Spur-Tabelle: Intro-Spuren 2.5, 6.1, 6.21 auf das Host-Auto (nach T und G)', 'track_slots_adapter'),
@@ -238,7 +252,7 @@ LETTERS = {
     'O': ('Server: Aussteigen fuer alle (3.53, 10.5, 10.6), nur Live-Test, empfohlen aus', 'exit_all_table_adapter'),
     # 26.11.: C and L (D stays reserved for the client checkpoint getter .teamcp, fix_switches.RESERVED)
     'C': ('Server: Autowahl (1.3, 3.53, 11.C, 12.C) geht erst weiter, wenn alle aktuellen Menschen bestaetigt haben; wer weggeht, blockiert nicht mehr (Freigabe bei der naechsten Meldung); Frist 90 s ueber Code 4 (mit 4 aus ohne Frist); Garagenautos verschwinden erst nach der letzten Bestaetigung oder mit der Freigabe (auch Frist 4); haengt die Garage: Sitzung beenden, Server mit C aus neu starten', 'carselect_all_humans_gate'),
-    'L': ('Server: Team-Ziel 1.2 und 11.4 (erster Mensch im Ziel beendet fuer alle, Tabelle vor .racefin)', 'race_team_finish_scope'),
+    'L': ('Server: Team-Ziel 1.2, 11.4 und 13.41 (erster Mensch im Ziel beendet fuer alle, in 13.41 gewinnt der Mitspieler mit; Tabelle vor .racefin)', 'race_team_finish_scope'),
     # 26.11. early: first digit code (CHECKPOINT-KOOP-2026-11-26.md section 4)
     '1': ('Server: Team-Ziel Checkpoint 2.1/2.3B/4.1/6.22/9.22/12.32 (erster Mensch im Ziel beendet fuer alle, Zeitkonto vom Mitspieler)', 'checkpoint_coop_finish'),
     # 26.11. day: every finished candidate in the package (PAKET-EXPERIMENT-2026-11-18.md section 13)
@@ -246,8 +260,10 @@ LETTERS = {
     '3': ('Eliminator: neuer START nach Retry kommt an, verworfen wird nur der doppelte START des laufenden Gegners (Codex .btlphg)', 'altcode26b_battle_rival_guard'),
     '4': ('Server: Frist 90 s fuer die Autowahl C ab der ersten Bestaetigung, dann weiter wie nativ (ohne C wirkungslos)', 'carselect_deadline_adapter'),
     # 02.12. late: S1 (story_grid_151_hero_adapter, 1.51 host on the solo slot #7) has no code of its own, it follows 5
+    # 05.12.: S1-neu (host on #2, S1_TARGET_SLOT) instead of the old S1
     '5': ('Server: Startplaetze fuer Mensch 3 und 4 hinter dem Roster (33 von 39 Rennen), Mensch 1 und 2 wie bisher; '
-          'dazu 1.51: der Host bekommt im LAN den Solo-Platz #7 (S1, Erkennung ueber THERUN_HOST_NAME)', 'convoy_spawn_adapter'),
+          'dazu 1.51: der Host bekommt im LAN Platz #2, die KI behaelt den Solo-Platz #7 (S1-neu, Erkennung ueber THERUN_HOST_NAME; '
+          'Szenen ueber den Client-Tausch unter A)', 'convoy_spawn_adapter'),
     # 27.11. abends (section 16): client code of the adapter's own routine copy (fix_switches.EXPERIMENT_CLIENT_GARAGE_BITS)
     '6': ('Garagenautos im Spiel freischalten (statt Unlock-Coop-Garage.ps1; mit 6 aus startet der Launcher das Skript wie bisher)', 'garage_unlock_native_adapter'),
     # 27.11. (section 15): client codes of the candidate's own routine copy (fix_switches.EXPERIMENT_CLIENT_OWN_BITS)
@@ -277,6 +293,33 @@ JACK_REBIND_SECTIONS = (b'.jkrbc', b'.jkrbd')     # client (03.12.): jack_mesh_r
 #   1 = re-bind only a dead/missing target, 3 = always re-bind (moves Jack to the figure the hero link resolves to now).
 # Switching to 1 or 3 later is this constant alone (test_experiment_switches.JackRebindLink proves the one-dword delta).
 JACK_REBIND_MODE = 0
+# 05.12. (JACK-SICHTBAR / QUIT-SELECT / S1-NEU-2026-12-05.md): the three client fixes of 05.12. in ONE shared pair
+# (client_pair_0512): 2 of the 3 header slots left after the header move, 1 stays free. Each MODE is the initial dword in
+# .p0512d, nothing else in the build depends on it (test_client_pair_0512 proves the one-dword deltas).
+CLIENT_PAIR_0512_SECTIONS = (b'.p0512c', b'.p0512d')
+JACK_SHOW_MODE = 3          # jack_scene_show_adapter: 3 = show rule + drivers rule (both), 1 show only, 2 drivers only, 0 count
+QUIT_SELECT_MODES = (1, 1)  # quit_select_lan_adapter MODE_QUIT, MODE_SELECT: 1 = fix in a connected LAN client, 0 = native
+SCENE_SWAP_MODE = 1         # scene_swap_151_candidate: 1 = swap #7<->#2 in 1.51, 2 = observe only, 0 = native
+# 05.12. night (ABSTURZ-GAST-151-2026-12-05.md F1): guard of the parenting 'additional children' loop 814A47 in the same
+# pair (parenting_child_guard, no letter): 1 = skip a child whose pose buffers are gone (the guest crash at the end of the
+# 1.51 intro), 0 = native. One dword (.p0512d+300), like the other MODEs.
+PARENTING_GUARD_MODE = 1
+# 05.12. night (ANT-EIGENES-AUTO-151-2026-12-05.md F-K): the same loop is skipped in a connected LAN client (8149AB ->
+# 814C6C): the scene cameras stay in world coordinates as in every LAN build before a813952c (the host's own car gave a
+# parent matrix near the origin: camera over the bay). 1 = skip in LAN, 0 = native. One dword (.p0512d+318).
+# 06.12. (live test cf59dba1): 2 = skip only on the LAN HOST (THERUN_COOP_ROLE, read once); with 1 the guest saw the empty
+# street where the host car drives out, with the native loop (05.12.) the guest's scene was right. The guest runs the
+# loop, the guard above catches the crash.
+PARENTING_LOOP_MODE = 2
+# 06.12. (CHECKPOINT-MUSIK-2026-12-06.md): timed-race music filter in the same pair (checkpoint_music_stage_adapter, no
+# letter, SoundEntity::event 5D7127): a stage event of MX_TimedRace_All reaches the song only when it is higher than the
+# stage already played (stage 1 = race start always, equal once after a death state), so a second player at the same
+# checkpoint no longer restarts the section. 1 = filter in a connected LAN client, 2 = observe (music as before, 'dropped'
+# counts what 1 would drop), 0 = native. Single player stays native. One dword (.p0512d+380), like the other MODEs.
+CHECKPOINT_MUSIC_MODE = 1
+# 05.12. (S1-NEU-2026-12-05.md 4a): S1-neu, the 1.51 host gets slot #2 (index 1) instead of the solo slot #7 (old S1 took
+# away the host's control live on 05.12.); still the head link at 13D6446 under code 5. None would be the old S1 again.
+S1_TARGET_SLOT = 1
 # 29.11.: code 8 of qte_shm_adapter (own routine copy, own flags word in .qteshmd). Kept here instead of fix_switches.py;
 # it must not collide with any code there (every *_BITS dict, RESERVED) and must be a fix_switches.CODES character.
 QTE_SHM_BITS = {'8': 1}
@@ -703,6 +746,38 @@ def client(raw):
         raise ValueError('rebind link moved the PE headers')
     jr_info.update(slots_left=hroom.room(out)['slots'], chain='8D5DF9 -> Y switch (.expsw routine) -> .jkrbc+40 / 1187FF0')
     info['Y+'] = 'Jack mesh rebind 8D5DF9 under Y, mode %d (0 = count only)' % JACK_REBIND_MODE
+    # ---- 05.12. (JACK-SICHTBAR / QUIT-SELECT / S1-NEU-2026-12-05.md): ONE shared pair for the three client fixes of 05.12.,
+    # the LAST link (client_pair_0512): Jack visible in scenes 8C7BE1 under Y, Quit MP 887A60 / Select 8F79E0 by MODE words
+    # (no letter left), 1.51 scene swap #7<->#2 at the vtable slot 25906C8 under A; 05.12. night the parenting loop
+    # 8149AB / guard 814A47, 06.12. the checkpoint music filter 5D7127 (MODE words). None of the seven places carries an
+    # .expsw wrapper; the Y and A wrappers inside the pair use the .expsw routine and flags like every Y / A wrapper.
+    import client_pair_0512 as p5
+    if p5.SECTIONS != CLIENT_PAIR_0512_SECTIONS or set(p5.LETTERS.values()) - set(bits):
+        raise ValueError('client_pair_0512 sections/letters differ from experiment_switches')
+    p5_sites = {va for va, _patch in p5.site_patches(0)}
+    if p5_sites & {h[2] for h in CLIENT_HOOKS} or jr.SITE in p5_sites:
+        raise ValueError('the 05.12. places must not carry an .expsw wrapper or the rebind link')
+    if p5.check(out) != 'native' or p5.expsw(out) != (code + INIT_OFFSET, data + fs.FLAGS, bits['Y'], bits['A']):
+        raise ValueError('05.12. places not native before the pair, or not the .expsw switch')
+    before_p5 = out
+    out, p5_info = p5.patch_experiment(out, JACK_SHOW_MODE, QUIT_SELECT_MODES[0], QUIT_SELECT_MODES[1], SCENE_SWAP_MODE,
+                                       PARENTING_GUARD_MODE, PARENTING_LOOP_MODE, CHECKPOINT_MUSIC_MODE)
+    view = PE32(out)
+    spans = sorted((view.offset(va, len(patch)), len(patch)) for va, patch in p5.site_patches(int(p5_info['code'], 16)))
+    pos = 0x1000
+    for off, n in spans + [(len(before_p5), 0)]:
+        if out[pos:off] != before_p5[pos:off]: raise ValueError('05.12. pair changed more than its seven places')
+        pos = off + n
+    if p5.check(out) != 'wired' or jr.check(out) != 'wired' or hroom.layout(out)['lfanew'] != lfanew \
+            or hroom.make_header_room(out)[0] != out:
+        raise ValueError('05.12. pair not wired (or an earlier link / the PE headers moved)')
+    p5_info.update(slots_left=hroom.room(out)['slots'])
+    info['Y++'] = 'Jack visible in scenes 8C7BE1 under Y, mode %d (3 = show + drivers)' % JACK_SHOW_MODE
+    info['A+'] = '1.51 scene swap #7<->#2 at slot 25906C8 under A, mode %d (1 = swap, 2 = observe)' % SCENE_SWAP_MODE
+    info['QS'] = 'Quit MP 887A60 / Select 8F79E0 in a LAN client, modes %d/%d (no letter, 0 = native)' % QUIT_SELECT_MODES
+    info['PG'] = 'parenting child guard 814A47, mode %d (no letter, 1 = skip a child without pose, 0 = native)' % PARENTING_GUARD_MODE
+    info['PL'] = 'parenting camera loop 8149AB, mode %d (no letter, 2 = skipped on the LAN host only, 1 = skipped in LAN, 0 = native)' % PARENTING_LOOP_MODE
+    info['CM'] = 'checkpoint race music 5D7127, mode %d (no letter, 1 = a stage only moves up in a LAN client, 2 = observe, 0 = native)' % CHECKPOINT_MUSIC_MODE
     added = len(PE32(out).sections) - len(PE32(bytes(raw)).sections)
     return out, dict(sha256=sha(out), switch_code=hex(code), switch_data=hex(data), routine=hex(code + INIT_OFFSET),
                      flags=hex(data + fs.FLAGS), letters={k: bits[k] for k in bits}, wrappers=wrappers, modes=info,
@@ -713,7 +788,7 @@ def client(raw):
                      garage_unlock=dict(g_info, own_codes=dict(fs.EXPERIMENT_CLIENT_GARAGE_BITS)),
                      garage_menu=dict(gm_info, own_codes=dict(fs.EXPERIMENT_CLIENT_GARAGE_BITS)),
                      qte_shm=dict(q_info, own_codes=dict(QTE_SHM_BITS)), header_room=room_info, jack_rebind=jr_info,
-                     sections=[s['name'] for s in PE32(out).sections][-added:], installed=False, gameplay_verified=False)
+                     client_pair_0512=p5_info, sections=[s['name'] for s in PE32(out).sections][-added:], installed=False, gameplay_verified=False)
 
 
 def _section_va(img, name):
@@ -890,8 +965,12 @@ def server(raw):
     five, five_init, five_flags, five_on, five_off = s1.check_anchors(PE32(out))
     if (five, five_init, five_flags, five_on, five_off) != (code + 10 * ENTRY, code + INIT_OFFSET, data + fs.FLAGS, cv_code, spngrid):
         raise ValueError('13D6446 does not hold the 5 selector wrapper (.cvgrid / .spngrid) before S1')
-    out, s1_info = s1.patch_server(out)
-    if s1.check(out) != 'patched' or s1_info['previous'] != hex(five): raise ValueError('S1 not applied in front of the 5 wrapper')
+    # 05.12. (S1-NEU-2026-12-05.md 4a): S1-neu instead of the old S1 (host on #7 = scripted drive, no control live 05.12.):
+    # the same head link, only the slot S = S1_TARGET_SLOT (#2); the old S1 bytes are no longer built.
+    out, s1_info = s1.patch_server(out, target_slot=S1_TARGET_SLOT)
+    if s1.check(out) != 'patched' or s1_info['previous'] != hex(five) or s1.built_target_slot(out) != S1_TARGET_SLOT:
+        raise ValueError('S1-neu not applied in front of the 5 wrapper')
+    s1_info.update(wired=True)
     # ---- 02.12. late: 'D' crash guard (native 60 s ready timeout, 1A4A5A3), LAST link. 14043AE and 13F2305 carry no .expsv
     # wrapper, no chain and no live tool (test_live_tool_sites); 14043AE lies inside GameMode::update behind 1404309.
     import gamemode_lan_kick_guard_adapter as lk
@@ -921,7 +1000,8 @@ def server(raw):
                                        own_codes=dict(VEGAS_TRAFFIC_BITS)),
                      garage_server=dict({k: v for k, v in f_info.items() if k not in ('sha256',)},
                                         own_codes=dict(GARAGE_SERVER_BITS)),
-                     hero151=dict(s1_info, chain='S1 .h151s1 -> 5 wrapper (.expsv entry 10) -> .cvgrid / .spngrid'),
+                     hero151=dict(s1_info, chain='S1-neu .h151s1 (host on #%d) -> 5 wrapper (.expsv entry 10) -> .cvgrid / .spngrid'
+                                  % (S1_TARGET_SLOT + 1)),
                      lan_kick=dict({k: v for k, v in d_info.items() if k not in ('sha256', 'base_sha256')},
                                    own_codes=dict(LAN_KICK_BITS)),
                      installed=False, gameplay_verified=False)

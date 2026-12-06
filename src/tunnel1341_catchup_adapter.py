@@ -98,6 +98,21 @@ Part 5 - 03.12. 'One Last Shot' (OFFLINE ONLY, OLS-TEIL5-2026-12-03.md; cause an
   the 4a1c4a6f layout. S2 ends at 0x1E1E: INIT_OFFSET 0x1600 -> 0x1F00, .t41cu 0x1682 -> 0x1F82 (CODE_SPAN 0x2000, so
   .t41cud stays at code + 0x2000), .t41cud 0x600 -> 0x700 (same page, .gunlk does not move).
 
+Part 6 - 05.12. 'no catch-up after One Last Shot' (OFFLINE ONLY, MISSION-1341-ZUG-SIEG-2026-12-05.md), same codes, sites and
+  sections. Live 05.12. 14:09:03 intro_catchup moved the GAST to the HOST at the end of One Last Shot (5.8-s HUD hide,
+  behind rule); the user wants only the jump down into the train passage (7 in the tunnel). At the end edge of a HUD
+  hide that Part 5 sees (REQ 0 -> 1, OLS_MIN_HIDE_MS..OLS_MAX_HIDE_MS, no tunnel phase in this run yet), independent of
+  Part 5's once-per-run state (live: the 11.2-s race intro already used it on the GAST, OLS then counted AGAIN), _block
+  takes the human nearest to the NIS locator dc9aca90 (BEST); within OLS_R and intro_catchup in a scene (STATE 1) it
+  sets intro_catchup's SAW_PAUSE (.handbkd+200 + CONST+44) = 1: intro_catchup ends that scene as a pause phase (state
+  0, no teleport, its own rule since 17.11.); every later scene starts with SAW_PAUSE 0 as before. BLOCKS / FAR (race
+  intro at CP0, 4.6 km) / IDLE (intro_catchup not in a scene). It runs inside ols_check before Part 5's decision (code 7
+  and 9 off, Part 5 MODE OFF off as well); 7's tunnel catch-up is untouched. Note: Part 5 MODE ON would now catch up at
+  the scene end itself (IC_DONE no longer happens), which the user does not want: keep OBSERVE.
+  Own fields .t41cud +700..+73F (decode_block, block_layout_ok), B_MODE (+700) = BLOCK_MODE (preset ON; write 0 in RAM
+  to switch Part 6 off). S2 grows: INIT_OFFSET 0x1F00 -> 0x1F70, .t41cu 0x1F82 -> 0x1FF2 (CODE_SPAN 0x2000 kept), .t41cud
+  0x700 -> 0x740 (same page).
+
 Own switch routine copy (fix_switches.init_code, digits 7 = bit 1, 9 = bit 2, own flags word, ready_last), so the
 candidate does not depend on the Experiment's .expsw flags word. Nothing here installs, starts or writes anything
 outside the returned bytes.
@@ -151,7 +166,7 @@ HOLD_MS = 12000                                                      # >= CATCH_
 LEAD_NONE, LEAD_ENTRY, LEAD_SPEED = 0, 1, 2                          # LEADBY: no leader / entry order / speed fallback
 CODE_OFF, SUB_CODE = '7', '9'
 BITS = {CODE_OFF: 1, SUB_CODE: 2}
-S1_OFFSET, S2_OFFSET, INIT_OFFSET = 0x000, 0x040, 0x1F00           # 03.12. Part 5 (v2: 0xD00; 27edae25: 0x1300; B1: 0x1400; 02.12.: 0x1600)
+S1_OFFSET, S2_OFFSET, INIT_OFFSET = 0x000, 0x040, 0x1F70           # 05.12. Part 6 (v2: 0xD00; 27edae25: 0x1300; B1: 0x1400; 02.12.: 0x1600; 03.12.: 0x1F00)
 # 02.12. (TUNNEL-1341-ZUGSZENE-2026-12-02.md): landing of the own teleports, snapback watch after the first own teleport
 LAND_MS = 2000                       # a 7 / intro_catchup teleport counts as 'explained' until its landing, at most 2 s
 WATCH_MS = 20000                     # after the first own teleport: a return to the old place (within JUMP_M) -> re-check
@@ -212,11 +227,21 @@ O_DONE, O_SEEN_PHASE, O_VERIFY, O_V_T0, O_VOWN, O_OWNE, O_LEAD, O_OWN = range(OL
 O_RANK, O_SPEED, O_ALONG, O_ENTRY_GAP, O_LEAD_LOC2, O_ENTRYD, O_DEC_MS, O_BESTD = range(OLS_BASE + 0xA0, OLS_BASE + 0xC0, 4)
 O_DIR, O_TP_FROM, O_LOC = OLS_BASE + 0xC0, OLS_BASE + 0xD0, OLS_BASE + 0xE0    # 16 bytes each
 O_LOC_R2F, O_BEHINDF, O_JUMP2F, O_LEADER_R2F = range(OLS_BASE + 0xF0, OLS_BASE + 0x100, 4)   # float constants
-DATA_SIZE = 0x700                                                    # 02.12.: 0x600; 03.12. (Part 5): 0x700
+# 05.12. Part 6 (MISSION-1341-ZUG-SIEG-2026-12-05.md): no intro_catchup catch-up at the end of One Last Shot. Own fields
+# .t41cud +700..+73F: B_MODE (RAM switch), counters, the last decision (BEST2 = nearest human to the NIS locator, squared
+# metres; DUR = its hide in ms; IC_TP = intro_catchup's teleports when it blocked), constants INF and MAGIC at the end.
+BLOCK_BASE = 0x700
+B_MODE, B_EDGES, B_BLOCKS, B_FAR, B_IDLE, B_IC_TP, B_BEST2, B_DUR = range(BLOCK_BASE + 0x00, BLOCK_BASE + 0x20, 4)
+B_INF, B_MAGIC = BLOCK_BASE + 0x38, BLOCK_BASE + 0x3C
+BLOCK_OFF, BLOCK_ON = 0, 1
+BLOCK_MODE = BLOCK_ON                # <- the switch of Part 6 in a build (BLOCK_OFF = intro_catchup as in Part 5)
+BLOCK_MAGIC = b'T41B'
+DATA_SIZE = 0x740                                                    # 02.12.: 0x600; 03.12. (Part 5): 0x700; 05.12. (Part 6)
 CODE_SPAN = 0x2000                                                   # .t41cu: .t41cud must stay one 0x2000 span behind it
 assert fs.FLAGS == 0x1C0 and fs.NAME + len(fs.ENV_NAME) <= HV and VEL + 8 * 16 <= RETRY_BASE and MATRIX + 64 <= ENTRY_POS
 assert BESTD + 4 <= fs.FLAGS and PASSED + 4 <= BEHIND2 and R_POS + 8 * 16 <= START_POS and START_R2F + 4 <= TP_POS
-assert LANDS + 4 <= OLS_BASE and O_LEADER_R2F + 4 <= DATA_SIZE and O_DIR % 16 == 0
+assert LANDS + 4 <= OLS_BASE and O_LEADER_R2F + 4 <= BLOCK_BASE and O_DIR % 16 == 0
+assert B_DUR + 4 <= B_INF and B_MAGIC + 4 == DATA_SIZE
 # Part 5 rule constants (from the candidate ols1341_catchup_adapter, ONE-LAST-SHOT-1341-2026-12-02.md section 4)
 OLS_OFF, OLS_ON, OLS_OBSERVE = 0, 1, 2                               # .t41cud+658 MODE
 OLS_MODE = OLS_OBSERVE               # <- THE switch of Part 5 in a build: OLS_ON = catch up, OLS_OBSERVE = count only
@@ -252,10 +277,15 @@ OLS_COUNTERS = (('calls', O_CALLS), ('off', O_OFF), ('runs', O_RUNS), ('hides', 
                 ('mode', O_MODE), ('ingate', O_INGATE), ('hidden', O_HIDDEN), ('dur', O_DUR), ('pending', O_PENDING),
                 ('done', O_DONE), ('seen_phase', O_SEEN_PHASE), ('verify', O_VERIFY), ('rank', O_RANK),
                 ('dec_ms', O_DEC_MS))
+# 05.12. Part 6 (decode_block): edges = OLS-like hide ends seen (window, no tunnel phase yet), blocks = intro_catchup's
+# scene ended as a pause phase, far = nobody within OLS_R of the NIS locator, idle = intro_catchup not in a scene
+BLOCK_COUNTERS = (('mode', B_MODE), ('edges', B_EDGES), ('blocks', B_BLOCKS), ('far', B_FAR), ('idle', B_IDLE),
+                  ('ic_tp', B_IC_TP), ('dur', B_DUR))
 
 
-def data_init(ols_mode=None):
-    """.t41cud at start. ols_mode: Part 5 MODE (None = the module constant OLS_MODE); only the dword at +658 differs."""
+def data_init(ols_mode=None, block_mode=None):
+    """.t41cud at start. ols_mode: Part 5 MODE (None = the module constant OLS_MODE); only the dword at +658 differs.
+    block_mode: Part 6 B_MODE (None = BLOCK_MODE); only the dword at +700 differs."""
     raw = bytearray(DATA_SIZE)
     raw[REQ] = 1                                                     # nothing seen yet: 'visible, not hidden'
     struct.pack_into('<I', raw, ONE_OBJ + 4, 1)
@@ -274,6 +304,8 @@ def data_init(ols_mode=None):
     struct.pack_into('<ii', raw, O_LEAD, -1, -1)                                       # O_LEAD, O_OWN: none yet
     struct.pack_into('<4f', raw, O_LOC, *OLS_LOCATOR, 0.0)
     struct.pack_into('<4f', raw, O_LOC_R2F, OLS_R ** 2, OLS_BEHIND_M, OLS_JUMP_M ** 2, OLS_LEADER_R ** 2)
+    struct.pack_into('<I', raw, B_MODE, BLOCK_MODE if block_mode is None else block_mode)   # 05.12. Part 6
+    struct.pack_into('<f4s', raw, B_INF, 1e30, BLOCK_MAGIC)
     return bytes(raw)
 
 
@@ -854,6 +886,7 @@ def _ols(c, x):
     c.cmpi(O_HIDDEN, 0); c.branch('0f84', 'o_pend')
     c.seti(O_HIDDEN, 0)
     c.lda(EAX, O_NOW); c.emit('2b05'); c.imm(d + O_H_T0); c.sta(O_DUR, EAX)
+    _block(c, x)                                                     # 05.12. Part 6 (keeps eax = DUR)
     c.cmpi(O_SEEN_PHASE, 0); c.branch('0f85', 'o_h_phase')
     c.cmpi(O_DONE, 0); c.branch('0f85', 'o_h_again')
     c.cmpi(O_PENDING, 0); c.branch('0f85', 'o_pend')
@@ -966,6 +999,43 @@ def _ols(c, x):
     c.emit('c3')
 
 
+def _block(c, x):
+    """Part 6 (05.12., OFFLINE ONLY, MISSION-1341-ZUG-SIEG-2026-12-05.md), inline in ols_check at the end edge of a HUD hide
+    (eax = DUR, ms; every GPR free, XMM kept by an own FXSAVE area). An OLS-like end (B_MODE on, no tunnel phase in this
+    run, OLS_MIN_HIDE_MS <= DUR <= OLS_MAX_HIDE_MS) counts EDGES; the human nearest to the NIS locator (7's gather, BEST2)
+    within OLS_R and intro_catchup in a scene (STATE 1) -> SAW_PAUSE = 1: intro_catchup ends this scene without a teleport
+    (BLOCKS, IC_TP = its teleports then). Nobody within OLS_R -> FAR (race intro, other scenes: intro_catchup as before);
+    intro_catchup not in a scene -> IDLE. Leaves eax = DUR for Part 5. No game state but intro_catchup's SAW_PAUSE."""
+    d = c.d
+    c.emit('833d'); c.imm(d + B_MODE); c.emit('00'); c.branch('0f84', 'b_end')          # RAM switch: off
+    c.emit('833d'); c.imm(d + O_SEEN_PHASE); c.emit('00'); c.branch('0f85', 'b_end')    # after a tunnel phase: not OLS
+    c.emit('3d'); c.imm(OLS_MIN_HIDE_MS); c.branch('0f82', 'b_end')
+    c.emit('3d'); c.imm(OLS_MAX_HIDE_MS); c.branch('0f87', 'b_end')
+    c.inc(B_EDGES); c.sta(B_DUR, EAX)
+    _fx_enter(c)
+    c.branch('e8', 'gather')                                         # 7's scratch NUM / HV / POS
+    c.lda(EAX, B_INF); c.sta(B_BEST2, EAX); c.lda(EBP, NUM); c.xor(EBX)
+    c.label('b_loop')
+    c.cmpr(EBX, EBP); c.branch('0f83', 'b_loop_end')
+    c.emit('833c9d'); c.imm(d + HV); c.emit('00'); c.branch('0f84', 'b_next')
+    c.mov(EDI, EBX); c.emit('c1e704')
+    x.ldi(0, EDI, POS); x.ld(1, O_LOC); x.sub(0, 1); x.mov(1, 0); x.dot(0, 1)       # xmm0 = |pos - locator|^2
+    x.cmp(0, B_BEST2); c.branch('0f8a', 'b_next'); c.branch('0f83', 'b_next')       # not nearer, NaN
+    x.ra('f30f11', 0, B_BEST2)
+    c.label('b_next'); c.emit('43'); c.branch('e9', 'b_loop')
+    c.label('b_loop_end')
+    x.ra('f30f10', 0, B_BEST2); x.cmp(0, O_LOC_R2F)                  # nearest human within OLS_R? (flags survive fxrstor)
+    _fx_exit(c)
+    c.branch('0f83', 'b_far')
+    c.emit('833d'); c.imm(INTRO_DATA + intro.STATE); c.emit('01'); c.branch('0f85', 'b_idle')
+    c.emit('c705'); c.imm(INTRO_DATA + intro.SAW_PAUSE); c.imm(1)    # intro_catchup: this scene is a pause phase
+    c.ldg(EAX, INTRO_DATA + intro.TELEPORTS); c.sta(B_IC_TP, EAX)
+    c.inc(B_BLOCKS); c.branch('e9', 'b_end')
+    c.label('b_far'); c.inc(B_FAR); c.branch('e9', 'b_end')
+    c.label('b_idle'); c.inc(B_IDLE)
+    c.label('b_end'); c.lda(EAX, O_DUR)
+
+
 def block(code, data):
     data = data or code + 0x10000
     a, b = s1(code + S1_OFFSET, data), s2(code + S2_OFFSET, data, code + INIT_OFFSET)
@@ -1018,13 +1088,15 @@ def check(read):
     raise ValueError('candidate 7 sites in a mixed state')
 
 
-def patch_client(raw, ols_mode=None):
+def patch_client(raw, ols_mode=None, block_mode=None):
     """Return (patched image, info). Input: the 0.7.14 client (with or without M) or the Experiment client.
-    ols_mode: Part 5 MODE in .t41cud (None = OLS_MODE); the code is the same for every mode."""
+    ols_mode: Part 5 MODE in .t41cud (None = OLS_MODE); block_mode: Part 6 B_MODE (None = BLOCK_MODE); the code is the
+    same for every mode."""
     pe = PE32(bytes(raw))
     if check(pe.read) != 'native': raise ValueError('candidate 7 already applied')
     mode = OLS_MODE if ols_mode is None else ols_mode
-    out, code, data = append_sections(bytes(raw), block, data_init(mode), CODE_SECTION, DATA_SECTION)
+    bmode = BLOCK_MODE if block_mode is None else block_mode
+    out, code, data = append_sections(bytes(raw), block, data_init(mode, bmode), CODE_SECTION, DATA_SECTION)
     out = bytearray(out)
     p = PE32(bytes(out))
     def put(at, value):
@@ -1037,7 +1109,9 @@ def patch_client(raw, ols_mode=None):
                 retry=dict(data=hex(data + RETRY_BASE), jump_m=JUMP_M, win_ms=JUMP_WIN_MS),
                 ols=dict(data=hex(data + OLS_BASE), mode=mode, mode_name={OLS_OFF: 'off', OLS_ON: 'on',
                          OLS_OBSERVE: 'observe'}.get(mode, '?'), ols_r=OLS_R, hide_ms=(OLS_MIN_HIDE_MS, OLS_MAX_HIDE_MS),
-                         grace_ms=OLS_GRACE_MS, deadline_ms=OLS_DEADLINE_MS))
+                         grace_ms=OLS_GRACE_MS, deadline_ms=OLS_DEADLINE_MS),
+                block=dict(data=hex(data + BLOCK_BASE), mode=bmode, mode_name={BLOCK_OFF: 'off', BLOCK_ON: 'on'}.get(bmode, '?'),
+                           ols_r=OLS_R, hide_ms=(OLS_MIN_HIDE_MS, OLS_MAX_HIDE_MS)))
     return bytes(out), info
 
 
@@ -1053,10 +1127,28 @@ def decode(raw):
 
 
 def ols_layout_ok(raw):
-    """True if raw (.t41cud, >= DATA_SIZE bytes) carries Part 5 (03.12.): its constants at +6E0..+6FF. A 4a1c4a6f client
-    (.t41cud 0x600, the rest of the page zero) or a shorter read gives False."""
+    """True if raw (.t41cud, >= BLOCK_BASE bytes) carries Part 5 (03.12.): its constants at +6E0..+6FF. A 4a1c4a6f client
+    (.t41cud 0x600, the rest of the page zero) or a shorter read gives False. 05.12.: Part 6 fields (+700..) not compared,
+    so a 5ae8b683 client (Part 5 without Part 6) is True as well."""
     init = data_init()
-    return len(raw) >= DATA_SIZE and raw[O_LOC:DATA_SIZE] == init[O_LOC:DATA_SIZE]
+    return len(raw) >= BLOCK_BASE and raw[O_LOC:BLOCK_BASE] == init[O_LOC:BLOCK_BASE]
+
+
+def block_layout_ok(raw):
+    """True if raw (.t41cud, >= DATA_SIZE bytes) carries Part 6 (05.12.): INF and MAGIC at +738..+73F. A 5ae8b683 client
+    (Part 5 only, .t41cud 0x700, the rest of the page zero) gives False."""
+    init = data_init()
+    return len(raw) >= DATA_SIZE and raw[B_INF:DATA_SIZE] == init[B_INF:DATA_SIZE]
+
+
+def decode_block(raw):
+    """Part 6 fields of .t41cud (+700..+73F): BLOCK_COUNTERS, best (m from the NIS locator to the nearest human at the
+    last OLS-like end; None before the first), mode_name. Check block_layout_ok first."""
+    d = {name: struct.unpack_from('<I', raw, off)[0] for name, off in BLOCK_COUNTERS}
+    best2 = struct.unpack_from('<f', raw, B_BEST2)[0]
+    d.update(best=None if not d['edges'] or not 0.0 <= best2 < 1e29 else best2 ** 0.5,
+             mode_name={BLOCK_OFF: 'off', BLOCK_ON: 'on'}.get(d['mode'], '?'))
+    return d
 
 
 def decode_ols(raw):

@@ -69,13 +69,19 @@ TRIGGER = (-3219.494, 466.3487, -972.4818)  # SimpleAreaTrigger 8a3b63dd (layer0
 ZONE_CENTER, ZONE_R = (-3050.0, 466.0, -980.0), 380.0
 TRACK_R = 260.0
 # solo exit path (outputs/solo-reference-20261117-212135, hero, 21:26:48.12 / 47.81 / 47.51 / 47.21): pos, heading
-EXIT_PATH = (((-2031.91, 301.40, -2581.67), (0.291, 0.957)),
-             ((-2031.40, 301.39, -2591.00), (0.432, 0.902)),
-             ((-2029.34, 301.38, -2599.68), (0.225, 0.974)),
-             ((-2025.27, 301.38, -2607.92), (-0.195, 0.981)),
-             ((-2019.73, 301.39, -2615.17), (-0.490, 0.871)))   # 46.91, 25.11.: 5th lane for 4 humans
+# 05.12.2026 night: the heading is the TRAVEL direction along the path (rank 0: the measured 48.02 -> 48.22 motion,
+# rank k >= 1: towards the next lane ahead), not the solo car's yaw. The solo hero leaves the garage drifting: its yaw
+# was up to 35 degrees off its motion (fwd 0.432/0.902 at 47.81 while it moved -0.17/0.98), so a car placed with that
+# yaw stood crooked on the road ('schief'); each lane's velocity now points along its own heading (EXIT_SPEED).
+EXIT_PATH = (((-2031.91, 301.40, -2581.67), (0.048, 0.999)),
+             ((-2031.40, 301.39, -2591.00), (-0.055, 0.998)),
+             ((-2029.34, 301.38, -2599.68), (-0.231, 0.973)),
+             ((-2025.27, 301.38, -2607.92), (-0.443, 0.897)),
+             ((-2019.73, 301.39, -2615.17), (-0.607, 0.794)))   # 46.91, 25.11.: 5th lane for 4 humans
+EXIT_YAW_SOLO = ((0.291, 0.957), (0.432, 0.902), (0.225, 0.974), (-0.195, 0.981), (-0.490, 0.871))   # before 05.12.
 PLAYER_VT, BOT_FLAG, MAX_PLAYERS = 0x254F020, 0x260, 8     # client player table [[2888F78]+C0], count +8
-EXIT_VELOCITY = (1.3, 0.0, 27.1)            # 48.02 -> 48.22 position delta / 0.2 s
+EXIT_VELOCITY = (1.3, 0.0, 27.1)            # 48.02 -> 48.22 position delta / 0.2 s (rank 0 before 05.12.)
+EXIT_SPEED = 27.1                           # m/s along each lane's heading (solo speed at the control return)
 KEEP_R = 35.0
 TICK_IAT = 0x2A8B8E4                        # KERNEL32 GetTickCount (R2 dbf5aa0b, 0.7.14 56dfa7c9)
 REGRAB_GAP_MS = 500                         # pause without #7 frames before a new PlayerCar track may take X again
@@ -356,6 +362,12 @@ def lane_matrix(pos, heading):
     return struct.pack('<16f', hz, 0, -hx, 0, 0, 1, 0, 0, hx, 0, hz, 0, pos[0], pos[1], pos[2], 1)
 
 
+def lane_velocity(heading, speed=EXIT_SPEED):
+    """Velocity along the lane's own heading (05.12.: was the fixed EXIT_VELOCITY for every rank)."""
+    hx, hz = heading; n = math.hypot(hx, hz)
+    return (speed * hx / n, 0.0, speed * hz / n)
+
+
 def stats_init(track_mode=HOST_TRACK | GUEST_TRACK, lane_mode=1, role=f1.ROLE_UNREAD):
     d = bytearray(STATS_SIZE)
     struct.pack_into('<I', d, MODE, track_mode); struct.pack_into('<I', d, ROLE, role)
@@ -366,7 +378,7 @@ def stats_init(track_mode=HOST_TRACK | GUEST_TRACK, lane_mode=1, role=f1.ROLE_UN
     struct.pack_into('<3f', d, KEEP, *EXIT_PATH[0][0]); struct.pack_into('<f', d, KEEP_R2, KEEP_R * KEEP_R)
     for rank, (pos, heading) in enumerate(EXIT_PATH):
         d[LANES + 64 * rank:LANES + 64 * rank + 64] = lane_matrix(pos, heading)
-        struct.pack_into('<4f', d, LINVEL + 16 * rank, *EXIT_VELOCITY, 0.0)
+        struct.pack_into('<4f', d, LINVEL + 16 * rank, *lane_velocity(heading), 0.0)
     return bytes(d)
 
 

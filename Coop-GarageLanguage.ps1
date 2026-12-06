@@ -50,6 +50,8 @@ $script:GarageText=@{
 }
 $script:GaragePatterns=@(
     @('^Kennung: (.+)$','Key: {0}'),
+    @('^Lack (\d+): Farbe unbekannt$','Paint {0}: colour unknown'),
+    @('^Lack (\d+): (.+)$','Paint {0}: {1}'),
     @('^Spaß \(experimentell, nicht offiziell fahrbar\) – Liste aus: (.+)$','Fun vehicle (experimental, not officially driveable). Source: {0}'),
     @('^Tier (.+) von 6 \(Serienversion laut NFS-Wiki\)$','Tier {0} of 6 (stock version, according to the NFS Wiki)'),
     @('^Tier (\d+)$','Tier {0}'),

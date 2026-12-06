@@ -1,3 +1,156 @@
+# v0.7.17-TEST: 1.51 ohne Schwarzbild und Absturz, Jack sichtbar, Quit/Select, Checkpoint-Musik, Setup mit LAN-Basis
+
+**Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.
+
+**Teilweise live getestet.** Am 05. und 06.12. mit zwei lokalen Clients auf einem PC. Die Fixes für 1.51 liefen live, zum
+Teil über Live-Schalter in der vorigen Testversion. Die fertigen Programmdateien dieser Version sind nur offline geprüft
+(Paketprüfung, Emulation auf den echten Programmdateien). Zwei getrennte PCs sind nicht neu geprüft.
+
+## Neu gegenüber v0.7.16-TEST
+
+### 1.51 (erste Mission)
+- **Kein Schwarzbild mehr nach einem Crash** (Server, ohne Buchstabe, live geprüft):
+  - In 1.51 setzt das Spiel ein verunfalltes Auto selbst zum Checkpoint zurück. Der Server ließ das bisher nicht zu, der
+    Betroffene blieb schwarz.
+  - Jetzt startet ein Crash das Event für beide neu, wie ein Unfall in jedem anderen Rennen.
+- **Kein Schwarzbild direkt nach dem Rennstart** (Client, ohne Buchstabe, live nachgestellt):
+  - Am Ende des Intros setzten zwei Fixes dasselbe Auto nacheinander um, danach setzte das Spiel es zurück.
+  - Der ältere Intro-Aufholer hält sich in 1.51 jetzt heraus. Andere Rennen bleiben unverändert.
+- **Der Gast stürzt am Ende des Intros nicht mehr ab, der Host sieht keine Kamera über der Bucht mehr** (Client, ohne
+  Buchstabe, live geprüft):
+  - Die Szenenkameras folgen beim Host nicht mehr dem eigenen Auto (das ließ sie wegfliegen, mit Dauer-LOADING).
+  - Beim Gast folgen sie wie im Original dem Host-Auto, damit er seine Szene richtig sieht. Eine schon abgebaute Kamera
+    wird übersprungen, statt abzustürzen.
+- **Das Host-Auto ist der Held** (Teil von Code `5`, Szenentausch unter `A`, live geprüft):
+  - Der Host startet auf Platz #2, der Gast auf #1. Die Zwischensequenzen tauschen den Helden-Platz auf das Host-Auto.
+  - Anders als in v0.7.16-TEST bekommt der Host dabei keine KI-Heldenfahrt mehr, 1.51 bleibt für beide steuerbar.
+- **Rennstart wie im Solo** (Teil von `G`, live geprüft): Wer am Ende des Intros nicht an der Ausfahrt ist, wird auf seine
+  Spur in Fahrtrichtung gesetzt, mit Tempo statt im Stand und nicht mehr schief.
+
+### Alle Rennen
+- **Jack ist in den Zwischensequenzen sichtbar** (Code `Y`, live geprüft in zwei Rennen-Intros):
+  - Bisher war die eigene Figur im LAN ab dem Einsteigen in jeder Szene unsichtbar, weil das Spiel sie nur im Solo
+    einblendet.
+  - Während einer Szene sind auch die Fahrer der anderen Spieler sichtbar.
+- **„Quit to Menu“ und Select** (ohne Buchstabe; Select live geprüft, Quit noch nicht):
+  - „Quit to Menu“ im Pausenmenü bringt im LAN alle ins Hauptmenü, statt im Softlock zu hängen.
+  - Select setzt nur das eigene Auto zurück auf die Straße, statt die Mission für alle neu zu laden. Die gemeinsame
+    Rettung bleibt Pause → Retry.
+- **Zeitrennen: Die Checkpoint-Musik springt nicht mehr zurück** (Client, ohne Buchstabe, noch nicht live getestet):
+  - Bisher wechselte die Musik beim ersten Spieler am Checkpoint in den nächsten Abschnitt. Fuhr der zweite Spieler durch
+    denselben Checkpoint, begann der Abschnitt bei allen von vorn.
+  - Jetzt löst nur der Erste den Wechsel aus, die anderen verwerfen ihn. Am letzten Checkpoint entfällt die doppelte
+    Wiederholung, die es im Solo gibt. Solo bleibt unverändert.
+
+### 13.41 (Tunnel, noch nicht live getestet)
+- **Gemeinsamer Sieg** (Code `L`): Kommt der erste Mensch vor dem Gegner an, gewinnen alle gemeinsam.
+- **Kein Nachholen am Ende von „One Last Shot“** (Teil von Code `7`): Die Zug-Szene teleportiert niemanden mehr.
+
+### Setup und Launcher
+- **Das Setup bringt die LAN-Basis selbst mit:**
+  - ASI-Loader (ThirteenAG) und LANOnlineHelper (Hypercycle) liegen mit ihren MIT-Lizenztexten im Paket.
+  - Der Server wird aus dem LAN-Client abgeleitet, der Client aus einer vorhandenen Koop- oder LAN-Installation.
+  - Das bisherige LAN-Archiv wird nur noch als Rückfall geladen, für Neulinge ohne LAN-EXE.
+  - Mit einer frischen Installation ist das noch nicht getestet.
+- **Launcher, Seite „Fixes (Test)“:** Jeder Schalter erklärt per Tooltip, was er im Spiel ändert (DE/EN).
+- **Garage:** Lackvarianten erscheinen als Farbfelder aus den Spieldaten.
+- Die Vorauswahl bleibt `QEHO680F`.
+
+### Unverändert aus v0.7.16-TEST
+Alles aus v0.7.16-TEST bleibt; die Liste steht in PATCH-NOTES-DE.md direkt unter diesem Eintrag.
+
+## Bekannte Probleme
+- **1.51, Ende des Intros:** Der Gast landet nach dem Herausfahren kurz in der Seitenstraße und wird dann auf seine Spur
+  gesetzt. Beim Host ist der Übergang flüssig.
+- **1.51, Intro-Anfang:** In den ersten Sekunden sieht nur der Host Jack, danach beide.
+- **1.51, Crash:** Statt zum Checkpoint geht es zurück an den Start des Events, für beide.
+- **1.51, Bergkuppe:** Die Zwischensequenz kommt nur für den Spieler, der als Erster durchfährt. Beim anderen läuft die
+  Musik von davor weiter.
+- **1.51, End-Sprung:** Wer ohne Lenken in den Sprung fährt, sieht oft nur den Boden. Stark links lenken hilft. Die
+  Endszene zeigt nicht immer das Auto des Menschen.
+- **13.41:** Steht ein Spieler im Pausenmenü, kann das Nachholen ausbleiben.
+- **Pausenmenü:** Im Koop pausiert das Spiel nicht, die KI fährt weiter.
+- **Zwei getrennte PCs:** Das Schwarzbild aus v0.7.10 ist nicht neu geprüft.
+- **Züge** werden auf jedem Client einzeln berechnet und stehen deshalb nicht überall gleich. Das ist so im Original.
+
+
+# v0.7.17-TEST: 1.51 without black screens or crashes, Jack visible, Quit/Select, checkpoint music, setup with the LAN base
+
+**Both players need exactly this version.** Otherwise the launcher reports "incompatible".
+
+**Partly live-tested.** On 5 and 6 Dec with two local clients on one PC. The 1.51 fixes ran live, partly through live
+switches in the previous test build. The finished executables of this version are checked offline only (package check,
+emulation on the real executables). Two separate PCs are not checked again.
+
+## New since v0.7.16-TEST
+
+### 1.51 (first mission)
+- **No black screen after a crash any more** (server, no letter, live-tested):
+  - In 1.51 the game rewinds a crashed car to the checkpoint by itself. The server used to refuse that and the player
+    stayed black.
+  - Now a crash restarts the event for both players, like a crash in every other race.
+- **No black screen right after the race start** (client, no letter, reproduced live):
+  - At the end of the intro two fixes moved the same car one after the other, then the game rewound it.
+  - The older intro catch-up now stays out of 1.51. Other races are unchanged.
+- **The guest no longer crashes at the end of the intro, the host no longer sees a camera over the bay** (client, no
+  letter, live-tested):
+  - On the host, the cutscene cameras no longer follow the own car (that made them fly away, with endless LOADING).
+  - On the guest they follow the host's car as in the original, so the guest sees the scene correctly. A camera that is
+    already gone is skipped instead of crashing.
+- **The host's car is the hero** (part of code `5`, scene swap under `A`, live-tested):
+  - The host starts on slot #2, the guest on #1. The cutscenes swap the hero slot to the host's car.
+  - Unlike v0.7.16-TEST the host no longer gets an AI hero drive; 1.51 stays drivable for both.
+- **Race start like in single player** (part of `G`, live-tested): whoever is not at the garage exit at the end of the
+  intro is put on their lane, facing the road, with speed instead of standing still, and no longer skewed.
+
+### All races
+- **Jack is visible in cutscenes** (code `Y`, live-tested in two race intros):
+  - Until now the own figure was invisible in LAN in every scene after getting into the car, because the game shows it
+    only in single player.
+  - During a scene the other players' drivers are visible too.
+- **"Quit to Menu" and Select** (no letter; Select live-tested, Quit not yet):
+  - "Quit to Menu" in the pause menu takes everybody in LAN to the main menu instead of a softlock.
+  - Select puts only your own car back on the road instead of reloading the mission for everybody. The shared rescue
+    stays Pause → Retry.
+- **Timed races: the checkpoint music no longer jumps back** (client, no letter, not live-tested yet):
+  - Until now the music moved to the next section when the first player passed a checkpoint. When the second player
+    passed the same checkpoint, the section restarted for everybody.
+  - Now only the first player triggers the change, the others drop it. At the last checkpoint the double repeat that
+    exists in single player is left out. Single player is unchanged.
+
+### 13.41 (tunnel, not live-tested yet)
+- **Shared win** (code `L`): if the first human arrives before the rival, everybody wins together.
+- **No catch-up at the end of "One Last Shot"** (part of code `7`): the train scene no longer teleports anybody.
+
+### Setup and launcher
+- **The setup brings the LAN base itself:**
+  - ASI Loader (ThirteenAG) and LANOnlineHelper (Hypercycle) are included with their MIT licence texts.
+  - The server is derived from the LAN client, the client from an existing co-op or LAN installation.
+  - The old LAN archive is only fetched as a fallback, for newcomers without a LAN executable.
+  - Not tested with a fresh installation yet.
+- **Launcher, page "Fixes (test)":** every switch explains in a tooltip what it changes in the game (DE/EN).
+- **Garage:** paint variants show as colour swatches from the game data.
+- The preselection stays `QEHO680F`.
+
+### Unchanged from v0.7.16-TEST
+Everything from v0.7.16-TEST stays; the list is in PATCH-NOTES-EN.md right below this entry.
+
+## Known issues
+- **1.51, end of the intro:** after driving out, the guest briefly ends up in the side street and is then put on their
+  lane. On the host the transition is smooth.
+- **1.51, start of the intro:** in the first seconds only the host sees Jack, then both.
+- **1.51, crash:** instead of the checkpoint you go back to the start of the event, both players.
+- **1.51, hilltop:** the cutscene plays only for the player who passes first. The other keeps the previous music.
+- **1.51, final jump:** without steering into the jump you often see only the ground. Steering hard left helps. The end
+  scene does not always show the human's car.
+- **13.41:** if a player is in the pause menu, the catch-up can fail to happen.
+- **Pause menu:** in co-op the game does not pause, the AI keeps driving.
+- **Two separate PCs:** the black screen from v0.7.10 is not checked again.
+- **Trains** are simulated on each client separately and are therefore not in the same place everywhere. That is how
+  the original works.
+
+---
+
 # v0.7.16-TEST: Absturz-Schutz für den Server, Held 1.51, Nachholen 13.41, neuer Launcher
 
 **Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.

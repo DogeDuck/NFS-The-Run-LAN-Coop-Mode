@@ -142,7 +142,8 @@ class DefaultVariants(unittest.TestCase):
         _, _, xc, xs, _, _ = images()
         self.assertEqual(r['dest'], 'outputs/experiment-0.7.15/TheRun-Coop-v0.7.15-EXPERIMENT')
         self.assertTrue(r['experiment']); self.assertFalse(r['public'])
-        self.assertEqual((r['client'], r['server']), (sha(xc), sha(xs)))
+        fxc, _, fxs, _ = pkg.fixes_151_on_switch_images(xc, xs)        # 06.12. evening: 1.51 fixes on top (final_images)
+        self.assertEqual((r['client'], r['server']), (sha(fxc), sha(fxs)))
         self.assertNotIn(r['client'], (CLIENT_0714,)); self.assertNotEqual(r['server'], SERVER_0714)
 
 
@@ -302,7 +303,7 @@ class Placement(unittest.TestCase):
         self.assertEqual(rd(csg.SITE, 7), x.rel('e9', csg.SITE, self.entry(5, True)) + bytes.fromhex('9090'))
         racefin, tf, tfs = section(pe, '.racefin')[0], section(pe, '.teamfin')[0], section(pe, '.teamfst')[0]   # L
         self.assertEqual(rd(racefin, 0x100), PE32(self.s).read(racefin, 0x100))       # shipped .racefin unchanged
-        blob = scope.make_server_code(tf, tfs, tuple(scope.SCOPE_CONVERT.values()), fallback=racefin)
+        blob = scope.make_server_code(tf, tfs, scope.L_GUIDS, fallback=racefin)   # 05.12.: 1.2, 11.4, 13.41
         self.assertEqual(rd(tf, len(blob)), blob); self.assertEqual(rd(tfs, 8), bytes(8))
         import checkpoint_coop_finish as cpf                                          # 26.11. early: code 1
         self.assertEqual(rd(rf.SITE, 5), x.rel('e8', rf.SITE, self.entry(7, True)))      # CALL -> 1 wrapper (outermost)
@@ -348,7 +349,8 @@ class Placement(unittest.TestCase):
         import story_grid_151_hero_adapter as s1
         h151, h151d = section(pe, '.h151s1')[0], section(pe, '.h151s1d')[0]
         self.assertEqual(rd(cv.SELECT_SITE, 5), x.rel('e8', cv.SELECT_SITE, h151))
-        blob = s1.make_code(h151, h151d, self.entry(10, True), code + x.INIT_OFFSET, int(self.rs['flags'], 16))
+        blob = s1.make_code(h151, h151d, self.entry(10, True), code + x.INIT_OFFSET, int(self.rs['flags'], 16),
+                            target_slot=x.S1_TARGET_SLOT)                    # 05.12.: S1-neu (host on #2)
         self.assertEqual(rd(h151, len(blob)), blob); self.assertEqual(rd(h151d, s1.STATS_SIZE), s1.stats_init())
         self.assertEqual(s1.check(self.xs), 'patched')
         self.assertEqual(rd(cv.MATRIX_SITE, 9), x.rel('e9', cv.MATRIX_SITE, self.entry(11, True)) + b'\x90' * 4)
@@ -611,13 +613,14 @@ class ReviewedCandidates27(unittest.TestCase):
         # built server is exactly vegas352_traffic_hold_adapter.patch_server(e3e77294) (test_vegas352_traffic_hold_adapter) = 458ebe3c;
         # 29.11. late: code F follows as the last link, garage_server_shm_adapter.patch_server(458ebe3c) = 0c394aa6
         # 02.12. late: then S1 (under 5) and D (crash guard) = 09817675
-        self.assertEqual(self.rs['sha256'][:8], '09817675')
+        # 05.12.: L table + 13.41 (.teamfin) and S1-neu instead of S1 (target_slot 1) = 79b74f3e
+        self.assertEqual(self.rs['sha256'][:8], '79b74f3e')
 
     def test_tunnel_catchup_stubs_and_sites(self):
         import tunnel1341_catchup_adapter as tc
         pe, rd = self.pc, self.pc.read
         code, data = section(pe, '.t41cu')[0], section(pe, '.t41cud')[0]
-        self.assertEqual([s['name'] for s in pe.sections][-9:-5], ['.t41cu', '.t41cud', '.gunlk', '.gunlkd'])   # 27.11. abends: 6 after 7 (29.11.: then .gunlkm, 8; 03.12.: .jkrbc/.jkrbd)
+        self.assertEqual([s['name'] for s in pe.sections][-11:-7], ['.t41cu', '.t41cud', '.gunlk', '.gunlkd'])   # 27.11. abends: 6 after 7 (29.11.: then .gunlkm, 8; 03.12.: .jkrbc/.jkrbd; 05.12.: .p0512c/.p0512d)
         blob = tc.block(code, data); self.assertEqual(rd(code, len(blob)), blob)
         self.assertEqual(rd(data, tc.DATA_SIZE), tc.data_init())
         self.assertEqual(rd(tc.SITE, 10), tc.site_patch(code))
@@ -632,6 +635,18 @@ class ReviewedCandidates27(unittest.TestCase):
         expected = gu.patch_client(tc.patch_client(frozen_builds.image(frozen_builds.EXPERIMENT_0715['client']))[0])[0]
         expected = hroom.make_header_room(qs.patch_client(gm.patch_client(expected)[0])[0])[0]
         expected = jr.patch_experiment(expected, x.JACK_REBIND_MODE)[0]
+        # 05.12.: then the shared pair of the three 05.12. client fixes (client_pair_0512), last
+        import client_pair_0512 as p5
+        # 05.12. night: the pair also carries the parenting loop skip and child guard (PARENTING_GUARD_MODE/_LOOP_MODE)
+        # 06.12.: and the checkpoint music filter (CHECKPOINT_MUSIC_MODE)
+        expected = p5.patch_experiment(expected, x.JACK_SHOW_MODE, *x.QUIT_SELECT_MODES, x.SCENE_SWAP_MODE,
+                                       x.PARENTING_GUARD_MODE, x.PARENTING_LOOP_MODE, x.CHECKPOINT_MUSIC_MODE)[0]
+        # 05.12. night: G1 lanes along the road (6d69ad0, data only): .rs151d holds the new racestart151_adapter.stats_init()
+        import racestart151_adapter as rs
+        lanes, pe_e = rs.stats_init(), PE32(expected)
+        at = pe_e.offset(section(pe_e, '.rs151d')[0], len(lanes))
+        self.assertNotEqual(expected[at:at + len(lanes)], lanes)             # a813952c still had the old lanes
+        expected = expected[:at] + lanes + expected[at + len(lanes):]
         self.assertEqual(self.rc['sha256'], x.sha(expected))
         # the own routine knows exactly 7 and 9 (bits 1/2 in .t41cud), the .expswd routine neither
         self.assertEqual(rd(code + tc.INIT_OFFSET, len(fs.init_code(0, 0, bits=tc.BITS, ready_last=True))),
@@ -643,7 +658,7 @@ class ReviewedCandidates27(unittest.TestCase):
         import garage_unlock_native_adapter as gu
         pe, rd = self.pc, self.pc.read
         code, data = section(pe, '.gunlk')[0], section(pe, '.gunlkd')[0]
-        self.assertEqual([s['name'] for s in pe.sections][-7:-5], ['.gunlk', '.gunlkd'])   # 29.11.: then .gunlkm, .qteshm/.qteshmd; 03.12.: .jkrbc/.jkrbd
+        self.assertEqual([s['name'] for s in pe.sections][-9:-7], ['.gunlk', '.gunlkd'])   # 29.11.: then .gunlkm, .qteshm/.qteshmd; 03.12.: .jkrbc/.jkrbd; 05.12.: .p0512c/.p0512d
         y = int(self.rc['switch_code'], 16) + x.ENTRY * 22                             # Y wrapper (CLIENT_HOOKS entry 22)
         self.assertEqual(x.CLIENT_HOOKS[22], ('Y', 'call', gu.FRAME_SITE))
         blob = gu.make_code(code, data, y); self.assertEqual(rd(code, len(blob)), blob)
@@ -739,7 +754,7 @@ class LiveStatsReader(unittest.TestCase):
         intro = crow['intro']
         self.assertEqual(intro, dict(layout_ok=1, state=0, frozen=0, saw_sequence=0, saw_pause=0, mode=0, scenes=0, teleports=0,
                                      behind_teleports=0, skip_not_moved=0, skip_near=0, skip_ahead=0, retry_armed=0,
-                                     retry_guard=0, snap_retries=0))
+                                     retry_guard=0, snap_retries=0, skip_151=0))
         self.assertEqual(live.intro_row(lambda a, n: bytes(n), {'.handbkd': 0}), {'intro': dict(layout_ok=0)})
         self.assertEqual(live.intro_row(pc.read, {}), {})
         self.assertEqual(pc.read(live.sections(xc, ('.handbkd',))['.handbkd'] + live.INTRO_DATA + ic.CONST, 20), ic.data_init()[ic.CONST:ic.CONST + 20])
@@ -971,7 +986,7 @@ class TeamFinishSite(unittest.TestCase):
         """26.11. early: CALL 13CC31E -> 1 wrapper -> .cpfin (checkpoint GUIDs) -> L wrapper -> .teamfin -> .racefin;
         code 1 off skips .cpfin, letter L off skips .teamfin; both switch independently."""
         import race_first_human_finish as rf, race_team_finish_scope as scope, checkpoint_coop_finish as cpf
-        guids = dict(scope.SCOPE_CONVERT, **scope.SCOPE_1_51, other='6e4465d5-0000-0000-0000-000000000000',
+        guids = dict(scope.L_SCOPE, **scope.SCOPE_1_51, other='6e4465d5-0000-0000-0000-000000000000',
                      **{'cp ' + k: v for k, v in cpf.GUIDS.items() if k in ('2.1', '12.32')})
         for env in (None, 'L', 'l', 'HVINOC', 'QEHOL', '1', 'L1', 'qeho1'):
             l_off = env is not None and 'L' in env.upper()
@@ -982,7 +997,7 @@ class TeamFinishSite(unittest.TestCase):
                     cp_stats = section(m.pe, '.cpfind')[0]
                     stopped, before, after, desp, _ = self.run_site(m)
                     cp_forced = not one_off and title.startswith('cp ')
-                    forced = cp_forced or (not l_off and title in ('1.2', '11.4'))
+                    forced = cp_forced or (not l_off and title in ('1.2', '11.4', '13.41'))
                     self.assertEqual(stopped, rf.FORCE_END_RACE if forced else racefin)
                     self.assertEqual(desp, -4); self.assertEqual(before[:7], after[:7])   # CALL pushed its return
                     self.assertEqual(m.counters(7), (0, 1) if one_off else (1, 0))        # 1 wrapper (outermost)
@@ -1276,7 +1291,7 @@ class QteShmHead(unittest.TestCase):
         pe, rd = self.pc, self.pc.read
         code, data = section(pe, '.qteshm')[0], section(pe, '.qteshmd')[0]
         (old, osec), (static, ssec) = section(pe, '.qtehud'), section(pe, '.qtehudr')
-        self.assertEqual([s['name'] for s in pe.sections][-7:-2], ['.gunlk', '.gunlkd', '.gunlkm', '.qteshm', '.qteshmd'])   # 8 after 6 (+ menu link); 03.12.: then .jkrbc/.jkrbd
+        self.assertEqual([s['name'] for s in pe.sections][-9:-4], ['.gunlk', '.gunlkd', '.gunlkm', '.qteshm', '.qteshmd'])   # 8 after 6 (+ menu link); 03.12.: then .jkrbc/.jkrbd; 05.12.: .p0512c/.p0512d
         blob = qs.make_code(code, data, old, static); self.assertEqual(rd(code, len(blob)), blob)
         self.assertEqual(rd(data, qs.DATA_SIZE), qs.data_init())
         self.assertEqual(rd(qs.SITE, 5), x.rel('e8', qs.SITE, code + qs.ENTRY_SWITCH))
@@ -1326,8 +1341,8 @@ class JackRebindLink(unittest.TestCase):
         pe, rd = self.pc, self.pc.read
         code, data = section(pe, '.jkrbc')[0], section(pe, '.jkrbd')[0]
         expsw, expswd = section(pe, '.expsw')[0], section(pe, '.expswd')[0]
-        self.assertEqual([s['name'] for s in pe.sections][-2:], ['.jkrbc', '.jkrbd'])
-        self.assertEqual(self.rc['sections'][-2:], ['.jkrbc', '.jkrbd'])
+        self.assertEqual([s['name'] for s in pe.sections][-4:-2], ['.jkrbc', '.jkrbd'])   # 05.12.: then .p0512c/.p0512d
+        self.assertEqual(self.rc['sections'][-4:-2], ['.jkrbc', '.jkrbd'])
         y_show = expsw + x.ENTRY * 21                                                    # Y wrapper at 8D5E1D
         self.assertEqual((x.CLIENT_HOOKS[21], self.rc['wrappers'][21]['wrapper']), (('Y', 'call', jr.SHOW_SITE), hex(y_show)))
         blob = jr.make_wired(code, data, y_show, expsw + x.INIT_OFFSET, expswd + fs.FLAGS, fs.EXPERIMENT_CLIENT_BITS['Y'])
@@ -1345,8 +1360,9 @@ class JackRebindLink(unittest.TestCase):
         self.assertEqual((r['init'], r['flags'], r['bit'], r['letter'], r['mode'], r['wired'], r['slots_left']),
                          (self.rc['routine'], self.rc['flags'], hex(fs.EXPERIMENT_CLIENT_BITS['Y']), 'Y', x.JACK_REBIND_MODE, True, 3))
         self.assertEqual(self.rc['modes']['Y+'], 'Jack mesh rebind 8D5DF9 under Y, mode 0 (0 = count only)')
-        # after the header move nothing moves again: e_lfanew 0x80, make_header_room is a no-op, 3 header slots left
-        self.assertEqual((hroom.layout(self.xc)['lfanew'], hroom.room(self.xc)['slots']), (0x80, 3))
+        # after the header move nothing moves again: e_lfanew 0x80, make_header_room is a no-op; 3 header slots were left
+        # after the rebind link (slots_left above), 05.12.: the shared pair takes 2 of them, 1 stays free
+        self.assertEqual((hroom.layout(self.xc)['lfanew'], hroom.room(self.xc)['slots']), (0x80, 1))
         again, info = hroom.make_header_room(self.xc)
         self.assertEqual((again, info['moved']), (self.xc, False))
 
@@ -1369,6 +1385,66 @@ class JackRebindLink(unittest.TestCase):
                 self.assertEqual((m.getenv, rd(expswd + fs.READY)), (1, 1))
                 m.run(code + jr.ENTRY_SWITCH)                                            # second event: no second read
                 self.assertEqual((m.getenv, rd(m.data + jr.SW_ON) + rd(m.data + jr.SW_OFF)), (1, 2))
+
+
+class ClientPair0512(unittest.TestCase):
+    """05.12. (client_pair_0512, JACK-SICHTBAR / QUIT-SELECT / S1-NEU-2026-12-05.md): ONE shared pair .p0512c/.p0512d, the
+    LAST client link after the Jack rebind. On Unicorn (real wrappers + the real .expsw routine): Y on -> Jack show stub
+    (.p0512c+60), Y off -> the relocated native instructions (+40); A on -> scene swap stub (+840), A off -> EE1FD0;
+    registers, EFLAGS and the stack unchanged, THERUN_FIX_OFF read once. Quit/Select has no letter (MODE words).
+    Behaviour on the built bytes: test_client_pair_0512; the stubs themselves: the three module tests."""
+    @classmethod
+    def setUpClass(cls):
+        cls.c, cls.s, cls.xc, cls.xs, cls.rc, cls.rs = images()
+        cls.pc = PE32(cls.xc)
+
+    def test_report_and_layout(self):
+        import client_pair_0512 as p5
+        code, data = section(self.pc, '.p0512c')[0], section(self.pc, '.p0512d')[0]
+        self.assertEqual(self.rc['sections'][-2:], ['.p0512c', '.p0512d'])
+        r = self.rc['client_pair_0512']
+        self.assertEqual((r['code'], r['data'], r['init'], r['flags'], r['slots_left'], r['wired']),
+                         (hex(code), hex(data), self.rc['routine'], self.rc['flags'], 1, True))
+        self.assertEqual((r['jack']['mode'], r['quit_select']['quit_mode'], r['quit_select']['select_mode'], r['scene_swap']['mode']),
+                         (x.JACK_SHOW_MODE,) + tuple(x.QUIT_SELECT_MODES) + (x.SCENE_SWAP_MODE,))
+        self.assertEqual((r['jack']['bit'], r['scene_swap']['bit']), (hex(fs.EXPERIMENT_CLIENT_BITS['Y']), hex(fs.EXPERIMENT_CLIENT_BITS['A'])))
+        self.assertEqual(self.pc.read(code, len(p5.make_code(code, data, *p5.expsw(self.xc)))), p5.make_code(code, data, *p5.expsw(self.xc)))
+        self.assertEqual(self.pc.read(data, p5.DATA_SIZE), p5.data_init(x.JACK_SHOW_MODE, *x.QUIT_SELECT_MODES, x.SCENE_SWAP_MODE,
+                                                                    x.PARENTING_GUARD_MODE, x.PARENTING_LOOP_MODE,
+                                                                    x.CHECKPOINT_MUSIC_MODE))
+        self.assertEqual((p5.check(self.xc), p5.check(self.c)), ('wired', 'native'))     # 0.7.14: the seven places are native
+        self.assertEqual(set(self.rc['modes']) >= {'Y++', 'A+', 'QS', 'PG', 'PL', 'CM'}, True)
+        # 05.12. night / 06.12.: the MODE words without a letter (guard, loop, music) are reported like Quit/Select
+        self.assertEqual((r['parenting_guard']['mode'], r['parenting_guard']['loop_mode'], r['checkpoint_music']['mode']),
+                         (x.PARENTING_GUARD_MODE, x.PARENTING_LOOP_MODE, x.CHECKPOINT_MUSIC_MODE))
+        self.assertEqual((r['quit_select']['letter'], r['parenting_guard']['letter'], r['checkpoint_music']['letter']), (None, None, None))
+        import checkpoint_music_stage_adapter as cm
+        self.assertEqual((x.CHECKPOINT_MUSIC_MODE, r['checkpoint_music']['site'], r['checkpoint_music']['stub'],
+                          r['checkpoint_music']['stats']),
+                         (cm.ON, hex(cm.SITE), hex(code + p5.CPMUS_CODE), hex(data + p5.CPMUS_DATA)))
+        self.assertEqual(self.rc['modes']['CM'], 'checkpoint race music 5D7127, mode 1 (no letter, 1 = a stage only moves up '
+                                                 'in a LAN client, 2 = observe, 0 = native)')
+        self.assertEqual(self.pc.read(cm.SITE, cm.SITE_SIZE), cm.site_patch(code + p5.CPMUS_CODE))
+
+    def test_wrappers_follow_y_and_a(self):
+        import client_pair_0512 as p5, jack_scene_show_adapter as jk, scene_swap_151_candidate as sw
+        code = section(self.pc, '.p0512c')[0]
+        for letter, start, on, off, counter in (('Y', code, code + jk.ENTRY_STUB, code + jk.ENTRY_NATIVE, p5.JACK_DATA + jk.SW_ON),
+                                                ('A', code + p5.SWAP_CODE, code + p5.SWAP_CODE + sw.ENTRY_STUB, sw.NATIVE,
+                                                 p5.SWAP_DATA + sw.SW_ON)):
+            other = 'A' if letter == 'Y' else 'Y'
+            for env, is_off in ((None, False), ('', False), ('QEHO680F', False), (other, False), ('QEHO680F' + other, False),
+                                (letter, True), (letter.lower(), True), ('QEHO680F' + letter, True), (letter * 32, False)):
+                with self.subTest(letter=letter, env=env):
+                    m = Machine(self.xc, '.p0512c', '.p0512d', env, [on, off, sw.NATIVE + 0x30], extra=('.expsw', '.expswd'))
+                    stopped, before, after, desp, stack = m.run(start)
+                    self.assertEqual(stopped, off if is_off else on)
+                    self.assertEqual((before, desp, stack), (after, 0, struct.pack('<II', 0x13572468, 0x2468ACE0)))
+                    rd = lambda va: struct.unpack('<I', m.u.mem_read(va, 4))[0]
+                    self.assertEqual((rd(m.data + counter), rd(m.data + counter + 4)), (0, 1) if is_off else (1, 0))
+                    self.assertEqual(m.getenv, 1)
+                    m.run(start)                                                         # second pass: no second read
+                    self.assertEqual((m.getenv, rd(m.data + counter) + rd(m.data + counter + 4)), (1, 2))
 
 
 class DigitCodes(unittest.TestCase):

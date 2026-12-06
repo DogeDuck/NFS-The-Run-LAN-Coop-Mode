@@ -62,8 +62,19 @@ PUBLIC_SWITCH_RELEASES = {
                                     'server': '458ebe3ca5086db420f37d1eb9eca79874373228fc8b52471698c79da1582533'},
                         same_images_as='0.7.15-EXPERIMENT',
                         live_tested_as='0.7.15-EXPERIMENT, 2026-12-02, two local clients on one PC'),
-    # 03.12.: draft (RELEASE-NOTES-0.7.16-TEST-DE/EN.md): server code D, S1 under 5, code 7 landing window; not live-tested
-    '0.7.16-TEST': dict(published=None, images=None, experiment=None,
+    # 03.12.: server code D, S1 under 5, code 7 landing window, launcher L1/L2 and garage G1; published 03.12. late
+    # (setup cc95ecbe, zip 464d1143, mirror commit 4893595), NOT live-tested. The build used PREVIOUS_EXPERIMENT
+    # 498961ae/0c394aa6 as its '-exp0715-upgrade' source (same images as 0.7.15-TEST, so that delta was left out).
+    '0.7.16-TEST': dict(published='2026-12-03',
+                        images={'client': '5ae8b683afeb3cfa47bcf6f6284221ed8fe1c7494cc04bc7cce00843166ad04a',
+                                'server': '098176751fbf96aa23d9961f7dfdff0ca3cfb775ed5af3aace692159750083c5'},
+                        experiment={'client': '498961aea51813c2b387e4cbab6b224f5d347ce8ad156ee292c4272a6c073456',
+                                    'server': '0c394aa6f687b3608170d437e6667e6ad274c2d664cb89eca0c4bdda650c96d9'},
+                        same_images_as='0.7.15-EXPERIMENT', live_tested_as=None),
+    # 06.12.: 1.51 black screen fixes, camera loop on the host only + guard, Jack visible, Quit/Select, S1-neu, 13.41 L/7.6,
+    # checkpoint music filter, setup with the LAN base, launcher tooltips (RELEASE-NOTES-0.7.17-TEST-DE/EN.md). The 1.51
+    # fixes ran live (partly through live switches in cf59dba1); the built EXEs are checked offline only.
+    '0.7.17-TEST': dict(published=None, images=None, experiment=None,
                         same_images_as='0.7.15-EXPERIMENT', live_tested_as=None),
 }
 SWITCH_RELEASES = tuple(PUBLIC_SWITCH_RELEASES)
@@ -85,6 +96,10 @@ INTRO_OFFSET, INTRO_DATA = 0x800, 0x200          # live-confirmed 16./17.11.: E6
 PARTNER_OFFSET, PARTNER_DATA = 0x1400, 0x180     # 17.11.: B1 key 'Zum Partner' (chain head at E6072E)
 RACE_FIRST_HUMAN_151 = True   # 17.11. (RE): server waits for every human before PostRace; in 1.51 the first human ends it
 WRECK_RETRY_151 = True   # 17.11. Nutzer: Unfall in 1.51 -> Neustart fuer alle wie in jedem anderen Rennen (S3 wreck_retry)
+INTRO_SKIP_151 = True    # 06.12.: intro_catchup never teleports at a 1.51 scene end (G1 places the cars; live black screens)
+REWIND_RETRY_151 = True  # 06.12. Nutzer ('kannste auch einbauen'): auch die Checkpoint-Ruecksetzung (Grund 0) -> Neustart statt Schwarzbild
+# Both only on top of the switch images (final_images -> fixes_151_on_switch_images): their blocks belong to the exact
+# 0.7.14 layer (56dfa7c9/d6c61db3) that experiment_switches requires byte for byte, so 0.7.14 itself stays unchanged.
 ROADBLOCK_OFFSET, ROADBLOCK_DATA = 0x1C00, 0x500   # 17.11.: 1.51 bridge owner fallback (live-confirmed run 4), chained at 2B9000F
 PARTNER_WINDOW_FILES = ('Coop-PartnerCore.ps1', 'Partner-Fenster.ps1', 'Partner-Fenster.cmd', 'Partner-Fenster.vbs')   # B2
 RIVAL_OFFSET = 0x600                            # 17.11.: 13.41 only, no rival warning / distance fail
@@ -373,8 +388,61 @@ def final_images(before_client, before_server):
     if SWITCHES:
         import experiment_switches as x
         client, xc = x.client(client); server, xs = x.server(server)
-        cr, sr = dict(cr, experiment=xc), dict(sr, experiment=xs)
+        client, fc, server, fs = fixes_151_on_switch_images(client, server)
+        cr, sr = dict(cr, experiment=xc, fixes_151=fc), dict(sr, experiment=xs, fixes_151=fs)
     return client, cr, server, sr
+
+
+def fixes_151_on_switch_images(client, server):
+    """06.12.2026 (live 14:36-15:03, SCHWARZBILD-151-2026-12-06.md): two 1.51 black-screen fixes rewritten in place on
+    top of the switch images, because their blocks are part of the exact 0.7.14 layer (56dfa7c9/d6c61db3) that
+    experiment_switches.client/server require byte for byte.
+      client INTRO_SKIP_151: the intro_catchup code at .handbk+INTRO_OFFSET becomes make_code(..., skip_151=True)
+             (old code byte-exact plus 0xCC padding up to the switch routine; the new code must fit in front of it, its
+             new counter SKIP_151 must stay in front of ROADBLOCK_DATA).
+      server REWIND_RETRY_151: the S3 code in .rstmode becomes server_code(..., wreck_retry, rewind_retry=True) (same
+             length; old code byte-exact).
+    Returns (client, client_info, server, server_info); writes nothing."""
+    from pe_image_readonly import PE32
+    import manual_retry_server_n_fix as s3, tunnel1341_catchup_adapter as t41
+    fc, fs = {}, {}
+    client = None if client is None else bytearray(client)          # None: leave that side out (tests)
+    server = None if server is None else bytearray(server)
+    if INTRO_SKIP_151 and client is not None:
+        pe = PE32(bytes(client)); names = {s['name']: pe.base + s['rva'] for s in pe.sections}
+        code, data = names['.handbk'], names['.handbkd']
+        room = fix_switches.INIT_OFFSET - INTRO_OFFSET
+        old = intro.make_code(code + INTRO_OFFSET, data + INTRO_DATA, code)
+        new = intro.make_code(code + INTRO_OFFSET, data + INTRO_DATA, code, skip_151=True)
+        if len(new) > room: raise ValueError('intro code with skip_151 overlaps the switch routine')
+        if INTRO_DATA + intro.DATA_SIZE > ROADBLOCK_DATA: raise ValueError('intro data with skip_151 overlaps the roadblock data')
+        off = pe.offset(code + INTRO_OFFSET, room)
+        size = len(new)
+        cur, old, new = bytes(client[off:off + room]), old + b'\xcc' * (room - len(old)), bytearray(new + b'\xcc' * (room - len(new)))
+        # the switch layer's code 7 (tunnel1341_catchup_adapter) put 'call S2; nop' on three reads of this code: they
+        # must sit at the same offsets in the new code (skip_151 is inserted behind them) and are carried over
+        expect = bytearray(old)
+        for site in t41.INTRO_SITES:
+            at = site - code - INTRO_OFFSET
+            if not 0 <= at <= room - 6 or new[at:at + 6] != old[at:at + 6]: raise ValueError('code 7 site %X moved' % site)
+            if cur[at] != 0xE8 or cur[at + 5] != 0x90: raise ValueError('code 7 site %X is not call; nop' % site)
+            expect[at:at + 6] = new[at:at + 6] = cur[at:at + 6]
+        if cur != bytes(expect): raise ValueError('intro code is not the 0.7.14 block plus the three code 7 sites')
+        client[off:off + room] = new
+        fc['intro_skip_151'] = dict(code=hex(code + INTRO_OFFSET), size=hex(size), counter=hex(data + INTRO_DATA + intro.SKIP_151))
+    if REWIND_RETRY_151 and server is not None:
+        if not WRECK_RETRY_151: raise ValueError('REWIND_RETRY_151 builds on WRECK_RETRY_151')
+        pe = PE32(bytes(server)); sec = {s['name']: s for s in pe.sections}
+        code, data = pe.base + sec['.rstmode']['rva'], pe.base + sec['.rststat']['rva']
+        old = s3.server_code(code, data, wreck_retry=True)
+        new = s3.server_code(code, data, wreck_retry=True, rewind_retry=True)
+        if len(new) != len(old) or sec['.rstmode']['virtual_size'] != len(old): raise ValueError('.rstmode length changed')
+        off = pe.offset(code, len(old))
+        if bytes(server[off:off + len(old)]) != old: raise ValueError('.rstmode is not the 0.7.14 S3 code')
+        server[off:off + len(new)] = new
+        diff = [hex(code + i) for i in range(len(old)) if old[i] != new[i]]
+        fs['rewind_retry_151'] = dict(code=hex(code), changed=diff[0] + '..' + diff[-1])
+    return (None if client is None else bytes(client)), fc, (None if server is None else bytes(server)), fs
 
 
 EXPERIMENT_NOTES = {
@@ -390,6 +458,9 @@ ersten Test: **H, Q, E, O, 6, 8, 0 und F aus** (`THERUN_FIX_OFF=HQEO680F`), das 
 ## Client
 - **A – F1 Startplatz-Alias (Hybrid):** Szenen-Links auf den Solo-Startplatz zeigen beim Host auf das eigene Auto,
   bei den anderen nur weit weg vom Start (1.51-Sprung-Wegpunkt). Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=A.
+  Seit 05.12. gehört dazu der **1.51-Szenentausch**: In den 1.51-Szenen spielt auf jedem Bildschirm der Mensch auf #2
+  (mit 5 an der Host) den Helden, der KI-Camaro auf #7 den geparkten Wagen. Zeile `scswap`. THERUN_FIX_OFF=A schaltet
+  Alias und Tausch zusammen ab (dann ist wieder der Camaro der Held). Den End-Sprung deckt der Tausch noch nicht ab.
 - **T – 1.51 Sprung-Spur:** Die Sprung-Animation bewegt das eigene Auto statt Startplatz #7.
   Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=T.
 - **U – 1.51 Übernahme vor dem Sprung:** KI-Übernahme und Sprung-Kamera nur für den Spieler am Trigger.
@@ -405,12 +476,18 @@ ersten Test: **H, Q, E, O, 6, 8, 0 und F aus** (`THERUN_FIX_OFF=HQEO680F`), das 
 - **G – 1.51-Rennstart wie im Solo:** An der Garagen-Ausfahrt kein zweiter, schiefer Teleport mehr, sondern die
   Solo-Fahrlinie mit Tempo. An der Bergkuppe fährt der Host die Startanimation des Helden, der Gast die seines
   Startplatzes. Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=G.
+  Seit 05.12. (Nacht): Wer am Ende des Intros nicht an der Ausfahrt ist, wird auf seiner Spur in Fahrtrichtung der
+  Straße eingesetzt und fährt mit 27 m/s in diese Richtung los. Vorher stand das Auto schräg und wurde stur nach
+  Norden geschoben.
 - **B – 1.51 Hügel-Tor (25.11.):** Die Bergkuppen-Szene (Zeitlupe, KI-Bremse, Kameras) bekommt nur, wer wirklich an
   der Kuppe ist. Wer weit dahinter fährt, behält die Steuerung. Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=B.
 - **Z – Szenen-Lade-Halt (25.11.):** Eine Szene startet erst, wenn ihr Abschnitt bei dir geladen ist (1.1, 3.3, 10.6,
   13.41; 10.31 nur Zähler). Ersetzt den 10.6-Zug-Fix. Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=Z.
 - **Y – 3.52 Jack-Figur (25.11.):** Hing Jack am Rastpunkt an der falschen Figur, wird er neu angezeigt, sobald deine
   eigene Figur da ist. Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=Y.
+  Seit 05.12. bleibt Jack auch in Szenen sichtbar, die aus dem Auto starten (1.51- und 13.41-Intro, Schluss-Szene nach
+  dem letzten Rennen), auf jedem Client, auch der Fahrer des Mitspielers. Im normalen Rennen bleiben die Fahrer
+  unsichtbar wie bisher. Zeile `jkshow`; THERUN_FIX_OFF=Y schaltet das mit ab.
 - **M – 13.41 Tunnel-Minikarte (25.11.):** Im U-Bahn-Tunnel bleibt die Minikarte unsichtbar, gilt aber nicht mehr als
   „keine Steuerung“ (kein 30-fps-Limit, keine KI). Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=M.
 - **W – Übernahme-Tor als Tabelle (25.11.):** KI-Übernahme und Szene nur für den Spieler am Auslöser in 1.2, 2.5, 3.3,
@@ -431,6 +508,7 @@ ersten Test: **H, Q, E, O, 6, 8, 0 und F aus** (`THERUN_FIX_OFF=HQEO680F`), das 
   Seit 29.11.: Nach einem Retry oder Neustart in 13.41 (Unfall, Festnahme, Zurückspulen, Retry aus dem Pausemenü)
   wird das Nachholen neu vorbereitet. Ein Teleport mit der Einordnung vom Lauf davor kommt nicht mehr vor. Mit
   THERUN_FIX_OFF=9 läuft diese Prüfung nicht.
+  Seit 05.12.: Am Ende der ersten Zug-Szene („One Last Shot“) wird niemand mehr nachgeholt (Zeile `7blk`).
 - **6 – Garagenautos im Spiel freischalten (27.11. abends):** Das Spiel schaltet die Garagenautos selbst frei, mit denselben
   Werten wie bisher `Unlock-Coop-Garage.ps1`. Der Launcher startet dieses Hintergrund-Skript (PowerShell mit
   Speicherzugriff auf das Spiel) dann nicht mehr. Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=6
@@ -451,6 +529,35 @@ ersten Test: **H, Q, E, O, 6, 8, 0 und F aus** (`THERUN_FIX_OFF=HQEO680F`), das 
   (dann `qte_mirror_net.ps1` wie bisher). Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=8.
   Zum Testen den Haken bei 8 setzen bzw. `THERUN_FIX_OFF=QEHO60F`.
 
+**Quit und Select (05.12., ohne Buchstabe):** „Quit to Menu“ im Pausemenü bringt im LAN alle ins Hauptmenü, statt im
+Softlock zu hängen. Select setzt auch in 1.51 nur das eigene Auto auf die Straße, statt die Mission für alle neu zu
+laden; die gemeinsame Rettung bleibt Pause → Retry. Alle Codes sind vergeben, darum gibt es keinen Haken. Zeile
+`qsel`. Experimentell, nicht live geprüft; zurück nur mit dem vorigen Bau.
+
+**Szenenkameras und Absturz-Schutz im 1.51-Intro (05.12. Nacht, ohne Buchstabe):** Seit Jack in den Szenen sichtbar
+ist, liefen die Szenenkameras im LAN mit dem Helden-Auto mit. Beim Host flog die Kamera dabei weit weg (Dauer-LOADING
+über der Bucht), beim Gast stürzte das Spiel am Ende des Intros ab. Seit 06.12. bleiben die Szenenkameras nur beim Host
+fest in der Welt, wie in den Bauten vor dem 05.12. (sein eigenes Auto fährt den Heldenweg). Beim Gast folgen sie wie im
+Original dem Host-Auto, damit er das Herausfahren sieht. Jack bleibt sichtbar, Einzelspieler unverändert. Eine schon
+abgebaute Kamera wird übersprungen, statt abzustürzen; wo das Spiel nicht abstürzen würde, ändert sich nichts. Zeile
+`pcguard` (`loops_skipped`: Bilder mit festen Kameras beim Host, `skipped`: abgefangene Fälle beim Gast, `role`).
+Experimentell, nicht live geprüft; zurück nur mit dem vorigen Bau.
+
+**Kein Schwarzbild mehr nach Crash oder Start in 1.51 (06.12., ohne Buchstabe):** In 1.51 setzt das Spiel ein
+verunfalltes Auto selbst zum Checkpoint zurück (unbegrenzte Resets). Der Server ließ diese Rücksetzung bisher nicht zu,
+der Betroffene blieb schwarz. Jetzt startet sie das Event für alle neu, wie ein Unfall in jedem anderen Rennen
+(Server, live geprüft am 06.12.). Außerdem setzt der Intro-Aufholer in 1.51 kein Auto mehr nach dem Intro um, weil
+der Rennstart dort die Plätze schon selbst setzt; der doppelte Teleport löste direkt nach dem Start dieselbe
+Rücksetzung aus (Client, Zeile `intro` `skip_151`). Andere Rennen unverändert. Select setzt weiter nur das eigene Auto
+zurück. Experimentell; zurück nur mit dem vorigen Bau.
+
+**Checkpoint-Musik in Zeitrennen (06.12., ohne Buchstabe):** Bisher wechselte die Musik beim ersten Spieler am Checkpoint
+in den nächsten Abschnitt, und jeder weitere Spieler am selben Checkpoint startete den Abschnitt bei allen von vorn. Jetzt
+geht im verbundenen LAN-Client eine Stufe nur nach oben; Stufe 1 (Start, Neustart) und das Weiterspielen nach einem
+Unfall gehen wie bisher durch. Am letzten Checkpoint fällt die doppelte Wiederholung aus dem Solo weg. Solo unverändert.
+Zeile `cpmusic` (`dropped`: verworfene Wiederholungen, `stage`). Experimentell, nicht live geprüft; zurück nur mit dem
+vorigen Bau.
+
 ## Server (nur der Host-Server zählt)
 - **H – Renn-Outro ohne Gruppenversatz:** Niemand wird am Rennende hinter den Host teleportiert.
   Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=H.
@@ -470,6 +577,7 @@ ersten Test: **H, Q, E, O, 6, 8, 0 und F aus** (`THERUN_FIX_OFF=HQEO680F`), das 
   (auch über die Frist 4); vorher räumte die erste Bestätigung sie für alle weg. Kein eigener Code, gehört zu C.
   Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=C.
 - **L – Team-Ziel 1.2 und 11.4 (26.11.):** Der erste Mensch im Ziel beendet das Rennen für alle (wie 1.51).
+  Seit 05.12. auch **13.41**: Kommt der erste Mensch vor dem Gegner an, gewinnen alle gemeinsam.
   Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=L (dann gilt das nur in 1.51, wie in 0.7.14).
 - **1 – Team-Ziel in Checkpoint-Rennen (26.11.):** In 2.1, 2.3B, 4.1, 6.22, 9.22 und 12.32 beendet der erste Mensch im
   Ziel das Rennen für alle. Wer nur dank der Team-Zeit noch fährt, bekommt das Zeitkonto eines Mitspielers, der im
@@ -480,10 +588,10 @@ ersten Test: **H, Q, E, O, 6, 8, 0 und F aus** (`THERUN_FIX_OFF=HQEO680F`), das 
   Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=4 (dann wartet C ohne Frist).
 - **5 – Startplätze für Spieler 3 und 4 (26.11.):** Spieler 3 und 4 starten in 33 von 39 Story-Rennen hinter dem Feld
   statt auf dem Platz einer KI oder des Rivalen. Spieler 1 und 2 stehen wie bisher.
-  Seit 02.12. gehört auch **1.51** dazu: Der Host startet auf dem Platz des Helden (#7), wie im Solo, statt einer KI;
-  der Gast startet als Gegner auf #1. So ist das Auto in Intro, Bergkuppe und End-Sprung auf beiden Bildschirmen das
-  Host-Auto. Der Host wird über seinen Spitznamen erkannt; passt der nicht, wird der erste Mensch der Spielerliste
-  zum Helden. Gehört zu G (1.51-Rennstart).
+  Seit 05.12. gehört auch **1.51** dazu (S1-neu): Der Host startet auf #2, der Gast auf #1, die KI behält den
+  Helden-Platz #7. Der Host fährt damit normal (der alte S1 vom 02.12. setzte ihn auf #7 und gab ihm die geskriptete
+  Solo-Fahrt). Zum Helden der Szenen macht ihn der Tausch unter A. Der Host wird über seinen Spitznamen erkannt; passt
+  der nicht, nimmt der erste Mensch der Spielerliste #2. Gehört zu G und A.
   Experimentell, nicht live geprüft, abschaltbar mit THERUN_FIX_OFF=5 (dann wie bisher, auch in 1.51).
 - **0 – 3.52 Verkehrs-Ende wartet auf alle (29.11.):** In 3.52 (Vegas, zu Fuß durch den Verkehr) endet die Mission am
   Verkehrs-Ende erst, wenn alle Menschen dort angekommen sind; wer zuerst ankommt, wartet. Kommt jemand nicht an (z. B.
@@ -518,7 +626,7 @@ Zahlwörter wie „eins“). Seit 02.12. ist auch D vergeben (Absturz-Schutz, vo
 im Launcher belegt; die Auswahl im Launcher darf bis zu 63 Zeichen haben, Spiel und Server bekommen je nur ihren Teil
 (höchstens 31).
 
-**Direktes Update (29.11.):** Das Paket aktualisiert auch das vorige Experiment (Client 4330d7c0, Server 458ebe3c)
+**Direktes Update (06.12.):** Das Paket aktualisiert auch das vorige Experiment (Client cf59dba1, Server 79b74f3e)
 direkt. Der Installer sichert die ersetzten EXEs vorher; `Restore-Installation` geht dann auf genau diesen Stand zurück.
 
 """,
@@ -534,6 +642,9 @@ test: **H, Q, E, O, 6, 8, 0 and F off** (`THERUN_FIX_OFF=HQEO680F`), which is th
 ## Client
 - **A – F1 start-grid alias (hybrid):** scene links to the solo grid slot point to the own car on the host, on the
   others only far from the start (1.51 jump waypoint). Experimental, not live-tested, switch off with THERUN_FIX_OFF=A.
+  Since 5 Dec it includes the **1.51 scene swap**: in the 1.51 scenes the human on #2 (the host with 5 on) plays the
+  hero on every screen, the AI Camaro on #7 the parked car. Row `scswap`. THERUN_FIX_OFF=A switches alias and swap off
+  together (then the Camaro is the hero again). The swap does not cover the final jump yet.
 - **T – 1.51 jump track:** the jump animation moves the own car instead of grid slot #7.
   Experimental, not live-tested, switch off with THERUN_FIX_OFF=T.
 - **U – 1.51 takeover before the jump:** AI takeover and jump camera only for the player at the trigger.
@@ -549,12 +660,17 @@ test: **H, Q, E, O, 6, 8, 0 and F off** (`THERUN_FIX_OFF=HQEO680F`), which is th
 - **G – 1.51 race start like solo:** at the garage exit no second, crooked teleport any more, but the solo driving
   line with speed. At the hilltop the host drives the hero's start animation, the guest the one of his grid slot.
   Experimental, not live-tested, switch off with THERUN_FIX_OFF=G.
+  Since 5 Dec (night): whoever is not at the garage exit when the intro ends is placed on their lane facing along the
+  road and starts at 27 m/s in that direction. Before, the car stood at an angle and was pushed due north.
 - **B – 1.51 hilltop gate (25 Nov):** the hilltop scene (slow motion, AI brake, cameras) only for the player who is
   really at the hilltop; whoever is far behind keeps control. Experimental, not live-tested, switch off with THERUN_FIX_OFF=B.
 - **Z – scene-load hold (25 Nov):** a scene starts only once its section is loaded on your PC (1.1, 3.3, 10.6, 13.41;
   10.31 counters only). Replaces the 10.6 train fix. Experimental, not live-tested, switch off with THERUN_FIX_OFF=Z.
 - **Y – 3.52 Jack figure (25 Nov):** if Jack was attached to the wrong figure at the rest point, he is shown again
   once your own figure exists. Experimental, not live-tested, switch off with THERUN_FIX_OFF=Y.
+  Since 5 Dec Jack also stays visible in scenes that start from the car (1.51 and 13.41 intro, final scene after the
+  last race), on every client, the teammate's driver too. In the normal race the drivers stay hidden as before. Row
+  `jkshow`; THERUN_FIX_OFF=Y switches it off as well.
 - **M – 13.41 tunnel minimap (25 Nov):** in the subway tunnel the minimap stays hidden but no longer counts as 'no
   control' (no 30 fps cap, no AI). Experimental, not live-tested, switch off with THERUN_FIX_OFF=M.
 - **W – takeover gate table (25 Nov):** AI takeover and scene only for the player at the trigger in 1.2, 2.5, 3.3, 5.1,
@@ -575,6 +691,7 @@ test: **H, Q, E, O, 6, 8, 0 and F off** (`THERUN_FIX_OFF=HQEO680F`), which is th
   Since 29 Nov: after a retry or restart in 13.41 (crash, busted, rewind, retry from the pause menu) the catch-up is
   prepared afresh; a teleport with the placement of the run before no longer happens. With THERUN_FIX_OFF=9 this check
   does not run.
+  Since 5 Dec nobody is caught up at the end of the first train scene ('One Last Shot') any more (row `7blk`).
 - **6 – garage cars unlocked in the game (27 Nov, evening):** the game unlocks the garage cars itself, with the same values as
   `Unlock-Coop-Garage.ps1` so far. The launcher then no longer starts this background script (PowerShell with memory
   access to the game). Experimental, not live-tested, switch off with THERUN_FIX_OFF=6 (then the script runs as before).
@@ -593,6 +710,33 @@ test: **H, Q, E, O, 6, 8, 0 and F off** (`THERUN_FIX_OFF=HQEO680F`), which is th
   `qte_mirror_net.ps1` starts automatically (`launcher.log`: `qte-mirror … mode=fallback`). Test function, **off** in the
   preset (then `qte_mirror_net.ps1` as before). Experimental, not live-tested, switch off with THERUN_FIX_OFF=8.
   To test it tick 8 or use `THERUN_FIX_OFF=QEHO60F`.
+
+**Quit and Select (5 Dec, no letter):** 'Quit to Menu' in the pause menu takes everybody in LAN to the main menu
+instead of a softlock. Select resets only your own car to the road, in 1.51 too, instead of reloading the mission for
+everybody; the shared rescue stays pause → Retry. All codes are taken, so there is no tick box. Row `qsel`.
+Experimental, not live-tested; the way back is the previous build.
+
+**Scene cameras and crash guard in the 1.51 intro (5 Dec night, no letter):** since Jack is visible in scenes, the
+scene cameras in LAN moved along with the hero car. On the host the camera flew far away (endless LOADING over the
+bay), on the guest the game crashed at the end of the intro. Since 6 Dec the scene cameras stay fixed in the world only
+on the host, as in the builds before 5 Dec (its own car drives the hero path). On the guest they follow the host car as
+in the original, so the guest sees it drive out. Jack stays visible, single player is unchanged. A camera that is
+already torn down is skipped instead of crashing; where the game would not crash, nothing changes. Row `pcguard`
+(`loops_skipped`: frames with fixed cameras on the host, `skipped`: caught cases on the guest, `role`). Experimental,
+not live-tested; the way back is the previous build.
+
+**No black screen after a crash or the start in 1.51 (6 Dec, no letter):** in 1.51 the game rewinds a crashed car to
+the checkpoint by itself (unlimited resets). The server used to refuse that rewind and the player stayed black. Now it
+restarts the event for everybody, like a crash in every other race (server, live-checked on 6 Dec). Also, the intro
+catch-up no longer moves a car after the 1.51 intro, because the race start already places the cars there; the double
+teleport triggered the same rewind right after the start (client, row `intro` `skip_151`). Other races are unchanged.
+Select still resets only your own car. Experimental; the way back is the previous build.
+
+**Timed-race checkpoint music (6 Dec, no letter):** the music used to move to the next section when the first player
+passed a checkpoint, and every further player at the same checkpoint restarted the section for everybody. Now a stage
+only moves up in a connected LAN client; stage 1 (start, restart) and resuming after a crash pass as before. The double
+repeat at the last checkpoint from single player is left out. Single player is unchanged. Row `cpmusic` (`dropped`:
+dropped repeats, `stage`). Experimental, not live-tested; the way back is the previous build.
 
 ## Server (only the host's server counts)
 - **H – race outro without group offset:** nobody is teleported behind the host at the race end.
@@ -613,6 +757,7 @@ test: **H, Q, E, O, 6, 8, 0 and F off** (`THERUN_FIX_OFF=HQEO680F`), which is th
   the deadline 4); before, the first confirmation removed them for everybody. No own code, part of C.
   Experimental, not live-tested, switch off with THERUN_FIX_OFF=C.
 - **L – team finish 1.2 and 11.4 (26 Nov):** the first human at the finish ends the race for everybody (like 1.51).
+  Since 5 Dec also **13.41**: if the first human arrives ahead of the rival, everybody wins together.
   Experimental, not live-tested, switch off with THERUN_FIX_OFF=L (then only 1.51, as in 0.7.14).
 - **1 – team finish in checkpoint races (26 Nov):** in 2.1, 2.3B, 4.1, 6.22, 9.22 and 12.32 the first human at the
   finish ends the race for everybody. Whoever only still drives thanks to the team time gets the time bank of a
@@ -623,10 +768,10 @@ test: **H, Q, E, O, 6, 8, 0 and F off** (`THERUN_FIX_OFF=HQEO680F`), which is th
   Experimental, not live-tested, switch off with THERUN_FIX_OFF=4 (then C waits without a deadline).
 - **5 – start slots for players 3 and 4 (26 Nov):** players 3 and 4 start behind the field in 33 of 39 story races
   instead of on the slot of an AI car or the rival. Players 1 and 2 stand as before.
-  Since 2 Dec it also covers **1.51**: the host starts on the hero slot (#7) like in solo, instead of an AI car; the
-  guest starts as the rival on #1. So the car of the intro, the hilltop and the final jump is the host's car on both
-  screens. The host is recognised by his nickname; if it does not match, the first human of the player list becomes
-  the hero. Belongs to G (1.51 race start).
+  Since 5 Dec it also covers **1.51** (S1-new): the host starts on #2, the guest on #1, the AI keeps the hero slot #7.
+  So the host drives normally (the old S1 of 2 Dec put him on #7 and gave him the scripted solo drive). The swap under
+  A makes him the hero of the scenes. The host is recognised by his nickname; if it does not match, the first human of
+  the player list takes #2. Belongs to G and A.
   Experimental, not live-tested, switch off with THERUN_FIX_OFF=5 (then as before, in 1.51 too).
 - **0 – 3.52 traffic end waits for everybody (29 Nov):** in 3.52 (Vegas, on foot through the traffic) the mission ends
   at the traffic end only when every human got there; whoever arrives first waits. If somebody does not arrive (e.g.
@@ -659,7 +804,7 @@ Since 26 Nov THERUN_FIX_OFF may also contain the digits 0-9; since 29 Nov all te
 words like 'one'). Since 2 Dec D is assigned, too (crash guard, reserved before), so all 33 launcher codes are taken;
 the launcher choice may have up to 63 characters, the game and the server each get only their part (at most 31).
 
-**Direct update (29 Nov):** the package also updates the previous experiment (client 4330d7c0, server 458ebe3c)
+**Direct update (6 Dec):** the package also updates the previous experiment (client cf59dba1, server 79b74f3e)
 directly. The installer backs up the replaced EXEs first; `Restore-Installation` then returns to exactly that state.
 
 """}
@@ -717,6 +862,30 @@ PUBLIC_DOC_TEXTS = {
                    'Host-Auto als Held der 1.51-Zwischensequenzen und ein genaueres Nachholen im 13.41-Tunnel. Diese drei sind noch nicht\n'
                    'live getestet. Offen sind unter anderem Jack in der Szene nach dem letzten Rennen und das Pausenmenü im Koop. Details\n'
                    'stehen in den Release-Notes.\n\n'
+                   'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.17-TEST': dict(   # 06.12., like RELEASE-NOTES-0.7.17-TEST-DE/EN.md
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   '1.51 ohne Schwarzbild nach einem Crash oder dem Rennstart, kein Absturz des Gastes am Ende des Intros, das Host-Auto\n'
+                   'als steuerbarer Held, Jack sichtbar in den Zwischensequenzen, „Quit to Menu“ und Select im LAN, Checkpoint-Musik in\n'
+                   'Zeitrennen ohne Rücksprung, gemeinsamer Sieg in 13.41. Das Setup bringt die LAN-Basis selbst mit. Die 1.51-Fixes\n'
+                   'liefen live, der Rest ist offline geprüft. Alle Änderungen und die bekannten Probleme stehen in **PATCH-NOTES-DE.md**\n'
+                   'und in den Release-Notes auf GitHub.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   '1.51 without a black screen after a crash or the race start, no guest crash at the end of the intro, the host\'s car as\n'
+                   'a drivable hero, Jack visible in cutscenes, "Quit to Menu" and Select in LAN, timed-race checkpoint music without\n'
+                   'restarts, a shared win in 13.41. The setup brings the LAN base itself. The 1.51 fixes ran live, the rest is checked\n'
+                   'offline. All changes and the known issues are in **PATCH-NOTES-EN.md** and in the release notes on GitHub.\n\n')},
+        blurb=('> **v{v}.** 1.51 without black screens or the guest crash, the host\'s car as a drivable hero, Jack visible in\n'
+               '> cutscenes, Quit/Select in LAN, checkpoint music fix, shared win in 13.41 and a setup that brings the LAN base,\n'
+               '> on top of v0.7.16-TEST. See the release notes for what ran live and for the known issues.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.\n'
+                   'Die veröffentlichten Downloads sind Testversionen. v{v} baut auf v0.7.16-TEST auf und bringt 1.51 ohne Schwarzbild\n'
+                   'und ohne Gast-Absturz, das Host-Auto als steuerbaren Helden, Jack sichtbar in den Zwischensequenzen, Quit/Select im\n'
+                   'LAN, die Checkpoint-Musik ohne Rücksprung und den gemeinsamen Sieg in 13.41. Das Setup bringt die LAN-Basis selbst\n'
+                   'mit. Offen sind unter anderem der Übergang des Gastes am Ende des 1.51-Intros, die Bergkuppen-Szene für beide und\n'
+                   'das Pausenmenü im Koop. Details stehen in den Release-Notes.\n\n'
                    'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
 }
 
@@ -826,7 +995,8 @@ HANDBACK_SOURCES = ('scene_ai_orphan_release_adapter.py', 'orphan_stop_release_a
                     'post_finish_stop_adapter.py', 'test_post_finish_stop_adapter.py', 'ghost_noblink_adapter.py', 'test_ghost_noblink_adapter.py',
                     # 26.11.: the build lock itself (imported by build/verify above) and its test
                     'package_privacy.py', 'test_package_privacy.py')
-EXPERIMENT_SOURCES = ('experiment_switches.py', 'test_experiment_switches.py', 'experiment_live_stats.py', 'fix_switches.py','start_grid_alias_adapter.py',
+EXPERIMENT_SOURCES = ('checkpoint_music_stage_adapter.py',   # 06.12.: imported by client_pair_0512 (checkpoint music)
+                      'experiment_switches.py', 'test_experiment_switches.py', 'experiment_live_stats.py', 'fix_switches.py','start_grid_alias_adapter.py',
                       'start_grid_slots.py', 'start_grid_track_adapter.py', 'takeover_151_gate_adapter.py',
                       'qtelbus_any_mode_switch.py', 'jack_parent_vehicle_adapter.py', 'scene_camera_gate_adapter.py',
                       'heli_outro_gather.py', 'vegas_qte_milestones.py', 'stage_end_lan_continue.py', 'racestart151_adapter.py',
@@ -861,7 +1031,14 @@ EXPERIMENT_SOURCES = ('experiment_switches.py', 'test_experiment_switches.py', '
                       'story_grid_151_hero_adapter.py', 'gamemode_lan_kick_guard_adapter.py',
                       # 03.12. (JACK-REBIND-VERDRAHTUNG-2026-12-03.md): Jack mesh rebind under Y (mode 0, count only);
                       # experiment_switches.client and experiment_live_stats import it
-                      'jack_mesh_rebind_adapter.py')
+                      'jack_mesh_rebind_adapter.py',
+                      # 05.12. (JACK-SICHTBAR / QUIT-SELECT / S1-NEU-2026-12-05.md): the shared client pair of the three 05.12.
+                      # client fixes and its modules (scene_hero_car_151_candidate: anchors of the swap); experiment_switches.client
+                      # and experiment_live_stats import them
+                      'client_pair_0512.py', 'test_client_pair_0512.py', 'jack_scene_show_adapter.py', 'quit_select_lan_adapter.py',
+                      'scene_swap_151_candidate.py', 'scene_hero_car_151_candidate.py',
+                      # 05.12. night (ABSTURZ-GAST-151-2026-12-05.md): the parenting child guard, part of the same pair
+                      'parenting_child_guard.py')
 # 27.11.: the superseded experiment gets a direct upgrade delta patches/<side>-exp0715-upgrade.json (exact images from
 # frozen_builds, full SHA-256 checked); Install-Coop.ps1 accepts the suffix after '-handback-upgrade'.
 # 27.11. abends: the previous experiment is the one installed 27.11. 02:27 (client 8e4fd973, server e3e77294; before: 41745363 /
@@ -869,8 +1046,14 @@ EXPERIMENT_SOURCES = ('experiment_switches.py', 'test_experiment_switches.py', '
 # 27.11. spaet (PAKET-EXPERIMENT-2026-11-18.md section 17): previous = the one installed 27.11. abends (client 597e14f8, server e3e77294).
 # 29.11. (section 18): previous = the one installed 27.11. spaet (client f9c78023, server e3e77294); both sides change now.
 # 29.11. late (section 19): previous = the one installed 29.11. 18:39 (client 4330d7c0, server 458ebe3c); both sides change.
-PREVIOUS_EXPERIMENT = {'client': '498961aea51813c2b387e4cbab6b224f5d347ce8ad156ee292c4272a6c073456',
-                       'server': '0c394aa6f687b3608170d437e6667e6ad274c2d664cb89eca0c4bdda650c96d9'}
+# 05.12. (Jack sichtbar, Quit/Select, S1-neu): previous = 5ae8b683/09817675, the experiment of 03.12. night = the public
+# 0.7.16-TEST (installed 03.12., frozen_builds: outputs/release-0.7.16); 0.7.16-TEST pins its own source in PUBLIC_SWITCH_RELEASES.
+# 05.12. night (CUTSCENE-SPAWN-151-NACHT-2026-12-05.md): previous = a813952c/79b74f3e, installed 05.12. 21:13 (weg-a); its
+# package moves to outputs/superseded/ before the build (frozen_builds finds the delta there).
+# 06.12. (live test cf59dba1, camera loop only on the host): previous = cf59dba1/79b74f3e, installed 06.12. 00:13 and
+# live-tested 06.12. 14:20; its package is in outputs/superseded/experiment-0.7.15-cf59dba1-livetested-20261206/.
+PREVIOUS_EXPERIMENT = {'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
+                       'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'}
 # 02.12. late: previous = 498961ae/0c394aa6, installed as 0.7.15-TEST (same EXEs as the live-tested experiment); the public
 # 0.7.15-TEST build itself keeps its own direct-update source via git (ceab33d..64583a8 used 4330d7c0/458ebe3c)
 # 03.12.: ... and now in PUBLIC_SWITCH_RELEASES['0.7.15-TEST']['experiment'] (direct_update_sources)
@@ -1013,6 +1196,10 @@ def main():
         # (02.12.: the public 0.7.15-TEST gets the same stage, but keeps every GitHub link; experiment_setup_edits.private)
         import experiment_setup_edits            # after av_hardening_edits (keeps its LIESMICH marker 'ZIP: **Install.cmd**')
         if not experiment_setup_edits.apply_dir(DEST)['ok']: raise ValueError('experiment setup edits not applied to package')
+    if RELEASE is None or not RELEASE['published']:   # 05.12.: the setup brings the LAN base (MIT parts, server from the client,
+        import lan_base_bundle                         # client from an existing installation; SETUP-LAN-MOD-INTEGRIERT-2026-12-05.md).
+        if not lan_base_bundle.apply_dir(DEST)['ok']:  # Published releases stay rebuildable as published.
+            raise ValueError('LAN base bundle not applied to package')
     privacy.assert_tree_clean(DEST, 'package ' + VERSION)   # 26.11.: inherited src, docs, scripts too; addons/ is third-party
     files = []
     for path in sorted(DEST.rglob('*')):
@@ -1034,6 +1221,11 @@ def main():
         import story_grid_151_hero_adapter as s1, gamemode_lan_kick_guard_adapter as lk
         if s1.check(server) != 'patched' or lk.check(server) != 'patched':
             raise ValueError('experiment server without S1 (13D6446) or the crash guard D (14043AE/13F2305)')
+        # 05.12.: S1-neu (host on #2) in the experiment, the shared client pair of the three 05.12. client fixes
+        if EXPERIMENT:
+            import client_pair_0512 as p5, experiment_switches as xsw
+            if s1.built_target_slot(server) != xsw.S1_TARGET_SLOT or p5.check(client) != 'wired':
+                raise ValueError('experiment without S1-neu (13D6446) or the 05.12. client pair (.p0512c)')
     write(DEST / 'package-manifest.json', manifest); verify_manifest(DEST, manifest)
     archive = Path(str(DEST) + '.zip')
     with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED) as z:
