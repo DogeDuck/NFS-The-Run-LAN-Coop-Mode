@@ -4,6 +4,7 @@
 #   manifest lists, only inside this package folder; no links are followed.
 # - Update-CoopStarterLinks: shortcuts (.lnk) on the desktop and in the start menu that still start an old co-op .vbs of
 #   this game folder through wscript now start the matching .cmd of the new package. Foreign shortcuts stay untouched.
+#   06.12.2026: the same for shortcuts straight to a .cmd starter of an older package folder of this game folder.
 # - Remove-CoopRetiredStarters: removes the four old .vbs starters next to this package, but only files the manifest no
 #   longer lists and that are byte-identical to a version the mod shipped. Anything else stays.
 $script:CoopRetiredStarters=[ordered]@{'Launch-Coop.vbs'='Launch-Coop.cmd';'Garage-Fenster.vbs'='Garage-Fenster.cmd';'Partner-Fenster.vbs'='Partner-Fenster.cmd';'Setup.vbs'='Install.cmd'}
@@ -83,13 +84,22 @@ function Update-CoopStarterLinks {
    try{
     $link=$shell.CreateShortcut($file.FullName)
     $old=Get-CoopLinkVbsPath $link
-    if(!$old){continue}
-    $name=[IO.Path]::GetFileName($old)
-    $new=$null;foreach($key in $script:CoopRetiredStarters.Keys){if($key -ieq $name){$new=$script:CoopRetiredStarters[$key]}}
+    $new=$null
+    if($old){
+     $name=[IO.Path]::GetFileName($old)
+     foreach($key in $script:CoopRetiredStarters.Keys){if($key -ieq $name){$new=$script:CoopRetiredStarters[$key]}}
+    }else{
+     # 06.12.2026: a link straight to one of the .cmd starters of an older package folder (left there by every launcher
+     # update so far: old launcher, old version, 'incompatible') follows the update, even if that folder is gone.
+     $cmd=[string]$link.TargetPath
+     if($cmd -notmatch '(?i)\.cmd$'){continue}
+     foreach($value in $script:CoopRetiredStarters.Values){if($value -ieq [IO.Path]::GetFileName($cmd)){$new=$value;$old=$cmd}}
+    }
     if(!$new){continue}
     $oldFolder=[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($old))
-    # Only links into a co-op package folder of this game folder.
+    # Only links into a co-op package folder of this game folder, and not already into this package.
     if([IO.Path]::GetDirectoryName($oldFolder) -ine $game -or [IO.Path]::GetFileName($oldFolder) -notmatch '^TheRun-Coop-v[A-Za-z0-9][A-Za-z0-9._-]*$'){continue}
+    if($oldFolder -ieq $package -and $old -match '(?i)\.cmd$'){continue}
     $target=Join-Path $package $new
     if(!(Test-Path -LiteralPath $target -PathType Leaf)){continue}
     $link.TargetPath=$target;$link.Arguments='';$link.WorkingDirectory=$package;$link.WindowStyle=7

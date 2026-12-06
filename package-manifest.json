@@ -233,8 +233,8 @@
     },
     {
       "path": "Coop-StarterMigration.ps1",
-      "bytes": 7357,
-      "sha256": "523c622f20c885a698993b486d0038b53fcf9008c4dccafdad6343a5db6b971b"
+      "bytes": 8046,
+      "sha256": "b3a36b188c8d9ab131eb7d93a62e73eabe23c8c892d247279f8fa1b314a9fa24"
     },
     {
       "path": "Coop-UiTheme.ps1",
