@@ -12,7 +12,7 @@
   "files": [
     {
       "RelativePath": "dinput8.dll",
-      "PackagePath": "addons/lan-base/dinput8.dll",
+      "PackagePath": "addons/lan-base/dinput8.dll.payload",
       "Component": "Ultimate ASI Loader 7.4.0",
       "Author": "ThirteenAG",
       "License": "MIT",

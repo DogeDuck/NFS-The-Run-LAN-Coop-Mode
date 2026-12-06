@@ -74,9 +74,18 @@ PUBLIC_SWITCH_RELEASES = {
     # 06.12.: 1.51 black screen fixes, camera loop on the host only + guard, Jack visible, Quit/Select, S1-neu, 13.41 L/7.6,
     # checkpoint music filter, setup with the LAN base, launcher tooltips (RELEASE-NOTES-0.7.17-TEST-DE/EN.md). The 1.51
     # fixes ran live (partly through live switches in cf59dba1); the built EXEs are checked offline only.
-    '0.7.17-TEST': dict(published=None, images=None, experiment=None,
+    # Published 06.12. (setup abd60c98, zip 7abfe2ab, mirror commit 51f8c4a). The build used PREVIOUS_EXPERIMENT
+    # cf59dba1/79b74f3e as its '-exp0715-upgrade' source.
+    '0.7.17-TEST': dict(published='2026-12-06',
+                        images={'client': '5507e4f99cd14338f3d22c93f2e3a1323cda4a610950ee92ca02a147068ab60a',
+                                'server': '57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75'},
+                        experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
+                                    'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'},
                         same_images_as='0.7.15-EXPERIMENT', live_tested_as=None),
 }
+# 06.12.: the releases published before the setup brought the LAN base (05.12.); a rebuild of them stays as published.
+# 0.7.17-TEST and every later release are published WITH it, so the published flag alone must not drop the bundle.
+PUBLISHED_WITHOUT_LAN_BASE = ('0.7.15-TEST', '0.7.16-TEST')
 SWITCH_RELEASES = tuple(PUBLIC_SWITCH_RELEASES)
 SWITCHES = EXPERIMENT or VERSION in SWITCH_RELEASES
 RELEASE = PUBLIC_SWITCH_RELEASES.get(VERSION)      # None for the experiment, 0.7.14 and every other version
@@ -1196,9 +1205,9 @@ def main():
         # (02.12.: the public 0.7.15-TEST gets the same stage, but keeps every GitHub link; experiment_setup_edits.private)
         import experiment_setup_edits            # after av_hardening_edits (keeps its LIESMICH marker 'ZIP: **Install.cmd**')
         if not experiment_setup_edits.apply_dir(DEST)['ok']: raise ValueError('experiment setup edits not applied to package')
-    if RELEASE is None or not RELEASE['published']:   # 05.12.: the setup brings the LAN base (MIT parts, server from the client,
+    if VERSION not in PUBLISHED_WITHOUT_LAN_BASE:      # 05.12.: the setup brings the LAN base (MIT parts, server from the client,
         import lan_base_bundle                         # client from an existing installation; SETUP-LAN-MOD-INTEGRIERT-2026-12-05.md).
-        if not lan_base_bundle.apply_dir(DEST)['ok']:  # Published releases stay rebuildable as published.
+        if not lan_base_bundle.apply_dir(DEST)['ok']:  # Releases published before it stay rebuildable as published.
             raise ValueError('LAN base bundle not applied to package')
     privacy.assert_tree_clean(DEST, 'package ' + VERSION)   # 26.11.: inherited src, docs, scripts too; addons/ is third-party
     files = []
