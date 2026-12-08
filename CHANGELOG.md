@@ -1,3 +1,142 @@
+# v0.7.18-TEST: Szenen im Rennen für alle, 2.5-Intro, TRY AGAIN in Checkpoint-Rennen, 1.51-Schlusssprung
+
+**Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.
+
+**Noch nicht live getestet.** Grundlage ist die Live-Sitzung vom 07.12. mit v0.7.17-TEST auf zwei PCs. Die Änderungen
+dieser Version sind nur offline geprüft (Paketprüfung, Emulation auf den echten Programmdateien). Jeder neue Fix lässt
+sich im Launcher auf der Seite „Fixes (Test)“ einzeln abschalten.
+
+## Neu gegenüber v0.7.17-TEST
+
+### Launcher-Vorauswahl
+- **W und I sind jetzt aus.** Neue Vorauswahl `QEWHIO680F`.
+  - Bei einer Szene im Rennen sehen wieder alle die Szene, und die KI fährt alle Autos, wie im Original.
+  - Bisher liefen KI-Übernahme und Szene nur beim Spieler, der sie auslöst. Die anderen behielten die Kontrolle und
+    konnten in das Szenen-Auto fahren.
+- **X bleibt an und lässt jetzt los** (Code `X`):
+  - Im Intro von 2.5 lenkte X die Fahrspur auf das Host-Auto und gab sie nie frei. Danach sprang das Host-Auto etwa
+    20 Sekunden lang hin und her und überschlug sich.
+  - Jetzt lässt X das Auto mit der Freigabe des Intros los. Der Host startet in 2.5 fliegend aus dem Intro, der Gast vom
+    Startplatz.
+- **Gespeicherte Auswahl:** Beim ersten Start übernimmt der Launcher einmal die neue Vorauswahl (W und I aus).
+  Eigene Abweichungen bleiben: Wer X abgewählt hatte, behält X aus. Wer W oder I danach wieder anhakt, behält das.
+
+### Neue Fixes (Experiment, abschaltbar)
+- **TRY AGAIN in Checkpoint-Rennen** (Code `2`):
+  - Am Ende zählt die eigene Zielzeit, auch wenn sie bis zu 0,7 s nach der Meldung „Rennen beendet“ ankommt.
+  - Niemand soll mehr trotz Restzeit „Try Again“ bekommen. Betroffen waren Host und Gast.
+- **Szenen mitten im Rennen** (Code `A`, z. B. 3.1, 11.4, 13.41):
+  - Läuft eine Szene, die im Original keine KI-Übergabe hat, fährt die KI die Autos der anderen Spieler, bis die Szene
+    endet.
+  - Die alte 6-Sekunden-KI-Rückgabe wartet so lange. Die KI fasst nur Autos an, die noch im Spiel sind.
+- **13.41-Tunnel** (Teil von Code `7`): Wer kurz nach dem Start das Pausenmenü öffnet, wird an der Tunneleinfahrt nicht
+  mehr hinter den falschen Wagen gesetzt.
+- **1.51-Schlusssprung** (Code `T`, neu gebaut):
+  - Wer zuerst am Ziel ist, fährt den Schlusssprung mit dem eigenen Auto.
+  - Bisher wurde das Auto für einen Moment an einen falschen Ort gesetzt, und danach sprang der KI-Camaro.
+  - Die Sprung-Spur hält jetzt bis zum Ende der Szene. Sie gibt nach spätestens 30 Sekunden frei, falls die Szene hängt.
+- **B und U bleiben an** (1.51 Bergkuppe und Sprung): Ohne sie verliert der weiter entfernte Spieler die Steuerung, und
+  das Rennen startet für beide neu.
+
+### Hintergrund
+- **Garage** (Code `6`): Das Freischalten der Autos braucht viel weniger Systemaufrufe.
+- **Hilfsprogramme neben dem Spiel:**
+  - Sie prüfen nach der Garagen-Freischaltung seltener.
+  - Sie brechen nicht mehr ab, wenn das Schreiben ihrer Statusdatei einmal scheitert.
+  - Der QTE-Spiegel behält seine Zielliste und übersteht einen Schreibfehler.
+
+### Unverändert aus v0.7.17-TEST
+Alles aus v0.7.17-TEST bleibt; die Liste steht in PATCH-NOTES-DE.md direkt unter diesem Eintrag.
+
+## Bekannte Probleme
+- **Scheinwerfer:** Der Gast sieht das Auto des Hosts weiter ohne Licht.
+- **Kurze Standbilder im Vollbild:** Am 07.12. gab es kurze Hänger, nur im exklusiven Vollbild, nicht im Fenstermodus.
+  Empfehlung: im Spiel den Fenstermodus wählen.
+- **1.51, Intro-Anfang:** In den ersten Sekunden sieht nur der Host Jack, danach beide.
+- **1.51, Ende des Intros:** Der Gast landet nach dem Herausfahren kurz in der Seitenstraße und wird dann auf seine Spur
+  gesetzt.
+- **1.51, Crash:** Statt zum Checkpoint geht es zurück an den Start des Events, für beide.
+- **1.51, Bergkuppe:** Die Zwischensequenz kommt nur für den Spieler, der als Erster durchfährt.
+- **1.51, Endszene:** Für den zweiten Spieler zeigt sie nicht unbedingt sein eigenes Auto.
+- **Pausenmenü:** Im Koop pausiert das Spiel nicht, die KI fährt weiter.
+- **Züge** werden auf jedem Client einzeln berechnet und stehen deshalb nicht überall gleich. Das ist so im Original.
+
+## Korrekturen an älteren Notes
+- **„Steht ein Spieler im Pausenmenü, kann TRY AGAIN kommen“** (v0.7.15 bis v0.7.17): falsch. Am 07.12. fuhr der Gast,
+  als er „Try Again“ bekam. Ursache war die Reihenfolge der Meldungen, siehe Code `2`.
+- **„Zwei getrennte PCs: nicht neu geprüft“** (v0.7.15 bis v0.7.17): Am 07.12. lief eine ganze Sitzung auf zwei PCs über
+  Radmin, ohne Schwarzbild.
+
+
+# v0.7.18-TEST: in-race scenes for everybody, 2.5 intro, TRY AGAIN in checkpoint races, 1.51 final jump
+
+**Both players need exactly this version.** Otherwise the launcher reports "incompatible".
+
+**Not live-tested yet.** It builds on the live session of 7 Dec with v0.7.17-TEST on two PCs. The changes in this
+version are checked offline only (package check, emulation on the real program files). Every new fix can be switched
+off on its own on the launcher page "Fixes (Test)".
+
+## New since v0.7.17-TEST
+
+### Launcher preset
+- **W and I are now off.** New preset `QEWHIO680F`.
+  - During an in-race scene everybody sees the scene again and the AI drives every car, as in the original game.
+  - Before, the AI takeover and the scene only happened for the player who triggered it. The others kept control and
+    could drive into the scene car.
+- **X stays on and now lets go** (code `X`):
+  - In the 2.5 intro X moved the scripted path onto the host car and never let go. Afterwards the host car jumped and
+    flipped for about 20 seconds.
+  - Now X lets go with the intro's own release. The host starts 2.5 rolling out of the intro, the guest from the grid.
+- **Saved choice:** on the first start the launcher applies the new preset once (W and I off). Your own changes stay:
+  whoever had unticked X keeps X off; whoever ticks W or I again afterwards keeps that.
+
+### New fixes (experimental, can be switched off)
+- **TRY AGAIN in checkpoint races** (code `2`):
+  - The verdict now uses your own finish time, even if it arrives up to 0.7 s after the "race over" event.
+  - Nobody should get "Try Again" with time left any more. It hit host and guest alike.
+- **Scenes during a race** (code `A`, e.g. 3.1, 11.4, 13.41):
+  - For scenes without an AI handover in the original, the AI drives the other players' cars until the scene ends.
+  - The old 6-second AI handback waits that long. The AI only takes cars that are still in the game.
+- **13.41 tunnel** (part of code `7`): whoever opens the pause menu right after the start is no longer placed behind the
+  wrong car at the tunnel entry.
+- **1.51 final jump** (code `T`, rebuilt):
+  - Whoever reaches the finish first does the final jump in their own car.
+  - Before, the car was put in a wrong place for a moment and then the AI Camaro jumped.
+  - The jump path now holds until the scene ends. It lets go after 30 seconds at most if the scene hangs.
+- **B and U stay on** (1.51 hilltop and jump): without them the player further away loses control and the race restarts
+  for both.
+
+### Background
+- **Garage** (code `6`): unlocking the cars needs far fewer system calls.
+- **Helper programs next to the game:**
+  - They check less often after the garage unlock.
+  - They no longer stop when writing their status file fails once.
+  - The QTE mirror keeps its target list and survives a write error.
+
+### Unchanged from v0.7.17-TEST
+Everything from v0.7.17-TEST stays; the list is in PATCH-NOTES-EN.md right below this entry.
+
+## Known issues
+- **Headlights:** the guest still sees the host's car without lights.
+- **Short freezes in fullscreen:** on 7 Dec there were short freezes, only in exclusive fullscreen, not in windowed mode.
+  Use the game's windowed mode.
+- **1.51, start of the intro:** for the first seconds only the host sees Jack, then both do.
+- **1.51, end of the intro:** after driving out, the guest briefly lands in the side street and is then put on their lane.
+- **1.51, crash:** instead of the checkpoint you go back to the start of the event, both players.
+- **1.51, hilltop:** the cutscene only plays for the player who passes first.
+- **1.51, final scene:** for the second player it does not always show their own car.
+- **Pause menu:** in co-op the game does not pause, the AI keeps driving.
+- **Trains** are simulated on each client separately and are not in the same place everywhere. That is how the original
+  works.
+
+## Corrections to older notes
+- **"A player in the pause menu can cause TRY AGAIN"** (v0.7.15 to v0.7.17): wrong. On 7 Dec the guest was driving when
+  they got "Try Again". The cause was the order of the messages, see code `2`.
+- **"Two separate PCs: not re-checked"** (v0.7.15 to v0.7.17): on 7 Dec a whole session ran on two PCs over Radmin,
+  without a black screen.
+
+---
+
 # v0.7.17-TEST: 1.51 ohne Schwarzbild und Absturz, Jack sichtbar, Quit/Select, Checkpoint-Musik, Setup mit LAN-Basis
 
 **Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.

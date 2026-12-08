@@ -73,11 +73,15 @@ try{
         Write-Output "Host-Spiegel aktiv: $($Peers -join ', ') Port $Port"
         while((Get-Date) -lt $end -and (Test-QteGameRunning)){
             if($SessionFile -and $Peers.Count -eq 0 -and [datetime]::UtcNow -ge $nextDiscovery){
-             $nextDiscovery=[datetime]::UtcNow.AddSeconds(1);$targets=@()
-             try{$status=Get-Content -LiteralPath (Join-Path (Split-Path $SessionFile) 'session-status.json') -Raw|ConvertFrom-Json
+             # 08.12.2026 (LAUFZEIT-PRUEFUNG-2026-12-08.md Nr. 2): die neue Liste entsteht in $fresh und ersetzt $targets erst
+             # nach einem vollstaendig gelungenen Lesen. Schlaegt es fehl (Datei wird gerade ersetzt, gesperrt, noch nicht da),
+             # bleibt die alte Zielliste. Vorher war sie dann 1 s leer und ein QTE-Druck in dieser Zeit ging an niemanden.
+             $nextDiscovery=[datetime]::UtcNow.AddSeconds(1)
+             try{$status=Get-Content -LiteralPath (Join-Path (Split-Path $SessionFile) 'session-status.json') -Raw|ConvertFrom-Json;$fresh=@()
               foreach($address in @($status.Players|Where-Object Role -eq 'Guest'|Select-Object -ExpandProperty Address -Unique)){
-               $ip=$null;if([Net.IPAddress]::TryParse($address,[ref]$ip) -and $ip.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork -and $ip.GetAddressBytes()[0] -lt 224 -and !$ip.Equals([Net.IPAddress]::Any)){$targets+= [Net.IPEndPoint]::new($ip,$Port)}
+               $ip=$null;if([Net.IPAddress]::TryParse($address,[ref]$ip) -and $ip.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork -and $ip.GetAddressBytes()[0] -lt 224 -and !$ip.Equals([Net.IPAddress]::Any)){$fresh+= [Net.IPEndPoint]::new($ip,$Port)}
               }
+              $targets=$fresh
              }catch{}
             }
             $b=Read-Block 0x40 8;$mask=[BitConverter]::ToUInt32($b,0);$seq=[BitConverter]::ToUInt32($b,4)
@@ -85,6 +89,8 @@ try{
                 $pkt=[byte[]](0x54,0x52,0x51,0x4D,1)+[BitConverter]::GetBytes([uint32]$seq)+[BitConverter]::GetBytes([uint32]$mask)
                 foreach($t in $targets){[void]$udp.Send($pkt,$pkt.Length,$t)};$lastSeq=$seq;$count++
             }
+            # 08.12.2026: die 10 ms bleiben bewusst fest. Eine laengere Wartezeit im Leerlauf wuerde den ersten Druck nach
+            # einer Pause spaeter senden (der Stub mischt nur Masken < 300 ms ein); die CPU-Ersparnis waere klein.
             Start-Sleep -Milliseconds 10
         }
     }else{
@@ -92,18 +98,23 @@ try{
         if(!$HostAddress){throw 'Verified host address required'}
         $hostIp=[Net.IPAddress]::Parse($HostAddress)
         Write-Output "Gast-Spiegel aktiv: Port $Port$(if($hostIp){', nur von '+$hostIp})"
-        $remote=New-Object Net.IPEndPoint([Net.IPAddress]::Any,0);$lastSeq=-1;$lastAccepted=[datetime]::MinValue
+        $remote=New-Object Net.IPEndPoint([Net.IPAddress]::Any,0);$lastSeq=-1;$lastAccepted=[datetime]::MinValue;$writeErrors=0
         while((Get-Date) -lt $end -and (Test-QteGameRunning)){
             try{$pkt=$udp.Receive([ref]$remote)}catch [Net.Sockets.SocketException]{continue}
             if($pkt.Length -ne 13 -or $pkt[0] -ne 0x54 -or $pkt[1] -ne 0x52 -or $pkt[2] -ne 0x51 -or $pkt[3] -ne 0x4D -or $pkt[4] -ne 1){continue}
             if($hostIp -and -not $remote.Address.Equals($hostIp)){continue}
             $seq=[BitConverter]::ToUInt32($pkt,5);$mask=[BitConverter]::ToUInt32($pkt,9)
             if(-not (Test-QteSeqAccept $seq $lastSeq ([datetime]::UtcNow-$lastAccepted).TotalSeconds)){continue}
-            Write-Block 0x48 ([BitConverter]::GetBytes([uint32]$mask)+[BitConverter]::GetBytes([uint32][TRQ.Native]::GetTickCount()))
+            # 08.12.2026 (LAUFZEIT-PRUEFUNG-2026-12-08.md Abschnitt 2): ein einzelner Schreibfehler beendet den Gast-Spiegel
+            # nicht mehr (vorher Ausnahme -> Skriptende, Start-SessionTools startet ihn nicht neu). Das Spielende beendet die
+            # Schleife weiter ueber Test-QteGameRunning. Der Druck gilt dann als nicht angekommen ($lastSeq bleibt).
+            try{Write-Block 0x48 ([BitConverter]::GetBytes([uint32]$mask)+[BitConverter]::GetBytes([uint32][TRQ.Native]::GetTickCount()))}
+            catch{$writeErrors++;continue}
             $lastSeq=$seq;$lastAccepted=[datetime]::UtcNow;$count++
         }
     }
 }finally{
     $udp.Close();[TRQ.Native]::CloseHandle($handle)|Out-Null;[TRQ.Native]::CloseHandle($alive)|Out-Null
+    if($writeErrors){Write-Output "Schreibfehler: $writeErrors"}
     Write-Output "Beendet, Masken: $count"
 }

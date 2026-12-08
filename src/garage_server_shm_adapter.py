@@ -67,7 +67,8 @@ Page (create-or-open, the window may create it first; 0x1000 bytes, little endia
   MAGIC 0 with VERSION 0/1, or MAGIC 'TRGS' with VERSION 1, else 7 (foreign page). Any failure: unmap/close, STATE 3,
   every later call native with two compares more.
 Registers, EFLAGS, the stack, x87/SSE (fxsave around the kernel32 calls of the open; VirtualQuery routine = the code 6
-copy garage_unlock_native_adapter.query_code) are kept. Nothing here installs, starts or writes anything outside the
+copy garage_unlock_native_adapter.query_code, deliberately WITHOUT the 08.12. region cache: at most 18 queries per call,
+no pass start to invalidate it, and the pointers are foreign player objects across calls) are kept. Nothing here installs, starts or writes anything outside the
 returned bytes.
 """
 import struct

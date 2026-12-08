@@ -1,5 +1,5 @@
-> Historische Notiz zu einem früheren internen Testkandidaten, beschreibt nicht v0.7.17-TEST. Aktuell: PATCH-NOTES-DE.md.
-> Historical note about an earlier internal test candidate, it does not describe v0.7.17-TEST. Current: PATCH-NOTES-EN.md.
+> Historische Notiz zu einem früheren internen Testkandidaten, beschreibt nicht v0.7.18-TEST. Aktuell: PATCH-NOTES-DE.md.
+> Historical note about an earlier internal test candidate, it does not describe v0.7.18-TEST. Current: PATCH-NOTES-EN.md.
 
 # Local actors + HOST milestones / Lokale Akteure + HOST-Szenenfortschritt
 

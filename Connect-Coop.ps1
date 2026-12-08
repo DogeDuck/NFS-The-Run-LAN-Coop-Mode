@@ -94,7 +94,7 @@ function Save-LauncherState($s){
     # Persoenlich: Taste "Zum Partner" (B1), geht beim Start als THERUN_PARTNER_KEY an das Spiel.
     if($script:PartnerKey -cin $script:PartnerKeyChoices){$s['PartnerKey']=[string]$script:PartnerKey}
     # Persoenlich (25.11.): abgeschaltete experimentelle Fixes und die dabei bekannten Buchstaben (neue bekommen die Empfehlung).
-    if($script:CoopFixSwitchesEnabled){$s['FixOff']=[string]$script:CoopFixOff;$s['FixKnown']=Get-CoopFixSwitchLetters}
+    if($script:CoopFixSwitchesEnabled){$s['FixOff']=[string]$script:CoopFixOff;$s['FixKnown']=Get-CoopFixSwitchLetters;$s['FixPreset']=ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff}   # 08.12.: Vorauswahl beim Speichern (FixPreset)
     # Persoenlich: Grafik-Werte fuer die Definitive-Edition-INI.
     if($null -ne $script:Graphics){foreach($key in $script:CoopGraphicsKeys){$s[$key]=[int]$script:Graphics[$key]}}
     if(!(Test-Path -LiteralPath $stateRoot)){[void](New-Item -ItemType Directory -Path $stateRoot)}

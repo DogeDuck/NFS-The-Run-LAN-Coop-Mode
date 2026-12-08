@@ -82,6 +82,12 @@ PUBLIC_SWITCH_RELEASES = {
                         experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
                                     'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'},
                         same_images_as='0.7.15-EXPERIMENT', live_tested_as=None),
+    # 08.12.: the night build 07./08.12. (ABSCHLUSS-2026-12-08.md): preset QEWHIO680F (W and I off, X on) with the one-time
+    # FixPreset takeover, X lets go with the 2.5 intro release, 2 TRY AGAIN, A relay for in-race scenes, 7 13.41 part 7,
+    # T t_hero_151, 6 region cache, helper hardening (RELEASE-NOTES-0.7.18-TEST-DE/EN.md). Same images as the experiment
+    # eb6bbf64/57479c86; nothing of it live-tested.
+    '0.7.18-TEST': dict(published=None, images=None, experiment=None,
+                        same_images_as='0.7.15-EXPERIMENT', live_tested_as=None),
 }
 # 06.12.: the releases published before the setup brought the LAN base (05.12.); a rebuild of them stays as published.
 # 0.7.17-TEST and every later release are published WITH it, so the published flag alone must not drop the bundle.
@@ -896,6 +902,31 @@ PUBLIC_DOC_TEXTS = {
                    'mit. Offen sind unter anderem der Übergang des Gastes am Ende des 1.51-Intros, die Bergkuppen-Szene für beide und\n'
                    'das Pausenmenü im Koop. Details stehen in den Release-Notes.\n\n'
                    'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.18-TEST': dict(   # 08.12., like RELEASE-NOTES-0.7.18-TEST-DE/EN.md
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Szenen im Rennen wieder für alle mit KI-Fahrt (neue Vorauswahl, W und I aus), 2.5-Intro ohne Überschläge des\n'
+                   'Host-Autos (X), TRY AGAIN in Checkpoint-Rennen nur noch bei echter Niederlage (2), KI für die anderen Autos in Szenen\n'
+                   'mitten im Rennen (A), 13.41-Tunnel nach der Pause (7), 1.51-Schlusssprung mit dem eigenen Auto (T) und robustere\n'
+                   'Hilfsprogramme. Diese Änderungen sind noch nicht live getestet. Alle Änderungen und die bekannten Probleme stehen in\n'
+                   '**PATCH-NOTES-DE.md** und in den Release-Notes auf GitHub.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'In-race scenes for everybody again with the AI driving (new preset, W and I off), the 2.5 intro without the host car\n'
+                   'flipping (X), TRY AGAIN in checkpoint races only for a real loss (2), the AI drives the other cars in mid-race scenes\n'
+                   '(A), the 13.41 tunnel after a pause (7), the 1.51 final jump in your own car (T) and sturdier helper programs. These\n'
+                   'changes are not live-tested yet. All changes and the known issues are in **PATCH-NOTES-EN.md** and in the release\n'
+                   'notes on GitHub.\n\n')},
+        blurb=('> **v{v}.** In-race scenes for everybody again (new preset), 2.5 intro fix, TRY AGAIN fix for checkpoint races,\n'
+               '> AI for the other cars in mid-race scenes, 13.41 tunnel and 1.51 final jump fixes, on top of v0.7.17-TEST.\n'
+               '> Not live-tested yet; see the release notes for the known issues.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.\n'
+                   'Die veröffentlichten Downloads sind Testversionen. v{v} baut auf v0.7.17-TEST auf: Szenen im Rennen laufen wieder für\n'
+                   'alle mit KI-Fahrt, das 2.5-Intro ohne Überschläge, TRY AGAIN in Checkpoint-Rennen nur bei echter Niederlage, KI für\n'
+                   'die anderen Autos in Szenen mitten im Rennen, der 13.41-Tunnel nach der Pause und der 1.51-Schlusssprung. Das ist noch\n'
+                   'nicht live getestet. Offen sind unter anderem die Scheinwerfer des Hosts beim Gast, kurze Hänger im Vollbild und\n'
+                   'das Intro von 1.51 beim Gast. Details stehen in den Release-Notes.\n\n'
+                   'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
 }
 
 
@@ -1013,6 +1044,8 @@ EXPERIMENT_SOURCES = ('checkpoint_music_stage_adapter.py',   # 06.12.: imported 
                       'hill151_gate_adapter.py', 'scene_load_hold_adapter.py', 'scene_load_hold_table.py',
                       'train106_sync_hold_adapter.py', 'vegas352_rest_mesh_adapter.py', 'tunnel1341_minimap_proxy_adapter.py',
                       'takeover_gate_table.py', 'takeover_gate_table_adapter.py', 'track_slots_adapter.py',
+                      'track_slots_release_adapter.py', 'test_track_slots_release_adapter.py',   # 08.12.: X release follow
+                      'checkpoint_tryagain_fix.py', 'test_checkpoint_tryagain_fix.py',   # 08.12. night: 2 try-again getter
                       'atlas_tp_inputlock_adapter.py', 'atlas_tp_warp_adapter.py', 'exit_all_table_adapter.py',
                       'vegas_qte_exit_all_adapter.py', 'fix_switch_launcher_edits.py', 'test_fix_switch_launcher_edits.py',
                       # 26.11.: server letters C and L; 26.11. early: code 1
@@ -1021,7 +1054,7 @@ EXPERIMENT_SOURCES = ('checkpoint_music_stage_adapter.py',   # 06.12.: imported 
                       'altcode26_cooptmr_own_record.py', 'altcode26b_battle_rival_guard.py', 'carselect_deadline_adapter.py',
                       'convoy_spawn_adapter.py', 'story_start_spawn_adapter.py',
                       # 27.11. (PAKET-EXPERIMENT-2026-11-18.md section 15): garage cars hold (follows C), code 7/9
-                      'carselect_garage_cars_hold.py', 'tunnel1341_catchup_adapter.py',
+                      'carselect_garage_cars_hold.py', 'tunnel1341_catchup_adapter.py', 'pause1341_guard_adapter.py', 'test_pause1341_guard_adapter.py',
                       # 27.11. abends (section 16): code 6, garage unlock inside the client
                       'garage_unlock_native_adapter.py',
                       # 29.11. (QTE-SHM-VERDRAHTUNG-2026-11-29.md): code 8, QTE mirror over the game's page (qte_mirror_shm.ps1
@@ -1047,7 +1080,12 @@ EXPERIMENT_SOURCES = ('checkpoint_music_stage_adapter.py',   # 06.12.: imported 
                       'client_pair_0512.py', 'test_client_pair_0512.py', 'jack_scene_show_adapter.py', 'quit_select_lan_adapter.py',
                       'scene_swap_151_candidate.py', 'scene_hero_car_151_candidate.py',
                       # 05.12. night (ABSTURZ-GAST-151-2026-12-05.md): the parenting child guard, part of the same pair
-                      'parenting_child_guard.py')
+                      'parenting_child_guard.py',
+                      # 08.12. (SZENEN-KI-FUER-ALLE-2026-12-08.md): the scene AI relay under A, part of the same pair
+                      'scene_ai_relay_adapter.py', 'test_scene_ai_relay_adapter.py',
+                      # 08.12. night: the orphan release guard (relay owner), part of the same pair
+                      'orphan_relay_guard_adapter.py', 'test_orphan_relay_guard_adapter.py',
+                      't_hero_151_candidate.py', 'test_t_hero_151_candidate.py')   # 08.12. night: T drop-in (1.51 end scene)
 # 27.11.: the superseded experiment gets a direct upgrade delta patches/<side>-exp0715-upgrade.json (exact images from
 # frozen_builds, full SHA-256 checked); Install-Coop.ps1 accepts the suffix after '-handback-upgrade'.
 # 27.11. abends: the previous experiment is the one installed 27.11. 02:27 (client 8e4fd973, server e3e77294; before: 41745363 /

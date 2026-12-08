@@ -92,6 +92,17 @@ shows it, wrapped, above the full row text ('Details:'), also over the state col
 (Windows sends no mouse events to disabled controls, the scroll area shows the tooltip there). check_dir: a '*-EXPERIMENT'
 package built before (e.g. 4a1834a6/79b74f3e, 06.12. 14:33) may carry both files without the tooltips (BEFORE_HELP, like
 BEFORE_G5); both files must agree (result key help_tooltips). A BEFORE_G5 copy predates the tooltips as well.
+08.12.2026 night (LIVE-ERGEBNISSE-2026-12-07.md): the preselection is QEWHIO680F (W and I off as well, see DEFAULT_OFF; X was
+off for an hour and is on again at the user's request, with the release follow).
+Only the preset changes; a saved choice keeps its letters because its FixKnown already knows W and I (until FixPreset, below).
+08.12.2026 (VORAUSWAHL-UEBERNAHME-2026-12-08.md): the new preset reaches saved choices, too. Connect-Coop.ps1 also saves FixPreset
+(the canonical preset at saving time; an extra pair SAVE_KNOWN -> SAVE_PRESET on the line of the FixKnown pair). Coop-FixSwitch.ps1
+Read-CoopFixSwitchSetting passes it to Resolve-CoopFixSwitchSetting (third parameter); a choice without FixPreset was saved before
+08.12. under $script:CoopFixSwitchLegacyDefaultOff = 'QEHO680F'. A known letter whose preset state changed since then follows the
+new preset only where the saved choice still equals the old preset there (W and I go off for an untouched QEHO680F); an own choice
+stays. Return key Redefault (e.g. 'WI'). check_dir: a '*-EXPERIMENT' package built before may carry Coop-FixSwitch.ps1 without it
+(BEFORE_PRESET, kind 'before_preset'; the older kinds predate it as well) together with the old save line; reader and writer must
+agree (result key fix_preset), a package without the suffix needs the new copies. Coop-FixSwitchDialog.ps1 is unchanged.
 Nothing here starts the game, the launcher or a server, and nothing writes outside the given package directory.
 """
 import argparse
@@ -115,15 +126,24 @@ SOURCE_DIRS = {'qte_mirror_shm.ps1': ROOT}       # every other new file comes fr
 # 29.11. late (GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md): server code F (garage over the page) is off until it is live-tested.
 # 02.12. late (VERDRAHTUNG-2026-12-02.md): server code D (crash guard) stays ON, so DEFAULT_OFF is unchanged (preset QEHO680F);
 # S1 follows 5 and is on as well.
-DEFAULT_OFF = 'HQEO680F'
+# 08.12. night (LIVE-ERGEBNISSE-2026-12-07.md, ROADMAP-2026-12-08.md): W, X and I are off in the preselection, too.
+# W + I keep AI takeover and input lock at the trigger only; the user decided on 07.12. that during an in-race scene
+# everybody sees it and the AI drives every car (native behaviour). X redirected the 2.5 intro track onto the host car
+# and never released it live (swallowed 0, releases 0): the host car jumped and flipped for ~20 s after the start.
+# Preset now QEWXHIO680F (client part QEWX68, server part HIO0F). A saved choice keeps its letters (FixKnown has W X I).
+# 08.12. ~00:03, user: "schalte x Standard mäßig ein": X is ON again, now with the release follow at EF1AFF
+# (track_slots_release_adapter). Preset QEWHIO680F (client part QEW68, server part HIO0F).
+DEFAULT_OFF = 'HQEOWI680F'
 # Short descriptions (DE, EN). Letters that fix_switches.py does not know are ignored; a letter added there without an
 # entry here falls back to experiment_switches.LETTERS (German text for both languages), so the build never fails.
 DESCRIPTIONS = {
     # 05.12. (S1-NEU-2026-12-05.md): A also switches the 1.51 scene swap #7<->#2 (client half of S1-neu under 5)
     'A': ('F1 Startplatz-Alias: Szenen nehmen dein Auto statt Startplatz 7. Dazu 1.51: Intro und Ende zeigen den Menschen '
-          'auf #2 (den Host) als Helden, der KI-Camaro spielt den geparkten Wagen (gehört zu 5)',
+          'auf #2 (den Host) als Helden, der KI-Camaro spielt den geparkten Wagen (gehört zu 5). Neu: In Szenen mitten im Rennen '
+          'fährt die KI die anderen Spieler',
           'F1 grid alias: scenes use your car instead of grid slot 7. Also 1.51: intro and ending show the human on #2 '
-          '(the host) as the hero, the AI Camaro plays the parked car (belongs to 5)'),
+          '(the host) as the hero, the AI Camaro plays the parked car (belongs to 5). New: in cutscenes during a race the AI '
+          'drives the other players'),
     'T': ('1.51 Sprung-Spur auf das eigene Auto', '1.51 jump track on your own car'),
     'U': ('1.51 KI-Übernahme und Sprung-Kamera nur am Auslöser', '1.51 AI takeover and jump camera only at the trigger'),
     'Q': ('Renn-Intro: jeder sieht seine eigene Figur (.qtelbus)', 'Race intro: everyone sees their own driver (.qtelbus)'),
@@ -166,8 +186,10 @@ DESCRIPTIONS = {
           'Server (digit one): team finish in checkpoint races (2.1, 2.3B, 4.1, 6.22, 9.22, 12.32): the first human at the finish ends it '
           'for everybody, time bank from the teammate'),
     # 26.11. day (PAKET-EXPERIMENT-2026-11-18.md section 13): every finished candidate in the package
-    '2': ('Checkpoint-Timer zeigt deine eigene Zeit, nicht die von Spieler 0 (.cooptmr)',
-          'Checkpoint timer shows your own time, not the one of player 0 (.cooptmr)'),
+    '2': ('Checkpoint-Timer zeigt deine eigene Zeit, nicht die von Spieler 0 (.cooptmr). Neu: TRY AGAIN wertet deine eigene '
+          'Zeit, auch wenn sie spät ankommt',
+          'Checkpoint timer shows your own time, not the one of player 0 (.cooptmr). New: TRY AGAIN judges your own time, '
+          'even if it arrives late'),
     '3': ('Eliminator: der neue Gegner nach einem Retry kommt an (nur der doppelte START des laufenden Gegners wird verworfen)',
           'Eliminator: the new rival after a retry gets through (only a duplicate START of the running rival is dropped)'),
     '4': ('Server: Frist 90 s für die Autowahl (C): wer dann noch wählt, behält sein altes Auto; ohne C wirkungslos',
@@ -190,8 +212,10 @@ DESCRIPTIONS = {
           'since 29 Nov also in the menu before the first stage. Test function; if the game does not unlock them, the script starts automatically. '
           'Off (preset) = the script runs as before'),
     # 27.11. (section 15): code 7 and its comparison code 9 (tunnel1341_catchup_adapter, own switch routine)
-    '7': ('13.41-Tunnel (Ziffer sieben): wer bei der ersten Einfahrt weit hinten ist, wird nach 4,5 s hinter den Führenden geholt, auch mit M',
-          '13.41 tunnel (digit seven): whoever is far behind at the first entry is brought behind the leader after 4.5 s, also with M'),
+    '7': ('13.41-Tunnel (Ziffer sieben): wer bei der ersten Einfahrt weit hinten ist, wird nach 4,5 s hinter den Führenden geholt, auch mit M. '
+          'Neu: Pausieren kurz nach dem Start führt an der Einfahrt nicht mehr zu einem falschen Zurücksetzen',
+          '13.41 tunnel (digit seven): whoever is far behind at the first entry is brought behind the leader after 4.5 s, also with M. '
+          'New: pausing right after the start no longer causes a wrong teleport at the entry'),
     '9': ('13.41-Tunnel (Ziffer neun, Vergleich zu 7): Nachholen je Spieler; aus = nur der echte Minikarten-Zustand, Nachholen erst bei der ersten Ausfahrt',
           '13.41 tunnel (digit nine, comparison for 7): catch-up per player; off = only the real minimap state, catch-up at the first exit'),
     # 29.11. (QTE-SHM-VERDRAHTUNG-2026-11-29.md): code 8 (qte_shm_adapter, own switch routine); off = qte_mirror_net.ps1 as before
@@ -283,6 +307,42 @@ BEFORE_HELP = {
 }
 
 
+# 08.12.2026 (VORAUSWAHL-UEBERNAHME-2026-12-08.md): Coop-FixSwitch.ps1 as built before FixPreset (packaged_file(before_preset=True)),
+# same span form as BEFORE_G5; OLD_SETTING is the exact text of both setting functions before 08.12.
+OLD_SETTING = """function Resolve-CoopFixSwitchSetting([AllowNull()]$Saved,[AllowNull()]$Known){
+    $all=Get-CoopFixSwitchLetters;$default=ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff
+    if($null -eq $Saved){return [ordered]@{Off=$default;Source='default';NewLetters=''}}
+    if($Saved -isnot [string] -or $Saved -notmatch '^[A-Za-z0-9]{0,63}$'){return [ordered]@{Off=$default;Source='invalid';NewLetters=''}}
+    $knownLetters=if($Known -is [string] -and $Known -match '^[A-Za-z0-9]{0,64}$'){ConvertTo-CoopFixOffLetters $Known}else{$all}
+    $upper=$Saved.ToUpperInvariant();$off='';$new=''
+    foreach($letter in $all.ToCharArray()){
+        if($knownLetters.IndexOf($letter) -ge 0){if($upper.IndexOf($letter) -ge 0){$off+=$letter}}
+        else{$new+=$letter;if($default.IndexOf($letter) -ge 0){$off+=$letter}}
+    }
+    return [ordered]@{Off=$off;Source='saved';NewLetters=$new}
+}
+function Read-CoopFixSwitchSetting([string]$Path){
+    $saved=$null;$known=$null
+    try{
+        if($Path -and (Test-Path -LiteralPath $Path -PathType Leaf) -and (Get-Item -LiteralPath $Path).Length -le 1MB){
+            $json=Get-Content -LiteralPath $Path -Raw -Encoding UTF8|ConvertFrom-Json
+            if($json -and $json.PSObject.Properties.Name -contains 'FixOff'){$saved=$json.FixOff}
+            if($json -and $json.PSObject.Properties.Name -contains 'FixKnown'){$known=$json.FixKnown}
+        }
+    }catch{return [ordered]@{Off=(ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff);Source='unreadable';NewLetters=''}}
+    return Resolve-CoopFixSwitchSetting $saved $known
+}
+"""
+BEFORE_PRESET = {
+    'Coop-FixSwitch.ps1': (
+        ('#   uebernehmen die neue Vorauswahl dort, wo sie noch der alten folgen (FixPreset, VORAUSWAHL-UEBERNAHME-2026-12-08.md).', None,
+         '#   behalten ihre Buchstaben.'),
+        ('# 08.12.2026 (VORAUSWAHL-UEBERNAHME-2026-12-08.md): $Preset = FixPreset', '# Strenges Lesen einer von Hand gesetzten THERUN_FIX_OFF.',
+         OLD_SETTING),
+    ),
+}
+
+
 def revert_spans(spans, name, text, what):
     """Replace each (start, end, old) span: from the start text (exactly once) up to the first end text after it (end None =
     only the start text) by the old text. LF text in, LF text out; drift raises ValueError."""
@@ -303,6 +363,11 @@ def before_g5_text(name, text):
 def before_help_text(name, text):
     """06.12.: the text of a file without the tooltips (LF text in, LF text out; files without tooltip code unchanged)."""
     return revert_spans(BEFORE_HELP.get(name, ()), name, text, 'tooltip')
+
+
+def before_preset_text(name, text):
+    """08.12.: the text of a file without FixPreset (LF text in, LF text out; files without preset code unchanged)."""
+    return revert_spans(BEFORE_PRESET.get(name, ()), name, text, 'FixPreset')
 
 
 def ps(text):
@@ -389,13 +454,16 @@ def catalog_block(help=True):
     return '\n'.join(lines)
 
 
-def packaged_file(name, name_only=False, before_g5=False, before_help=False):
+def packaged_file(name, name_only=False, before_g5=False, before_help=False, before_preset=False):
     """Bytes of a new file as it goes into the package: UTF-8 with BOM, CRLF, catalog regenerated.
     name_only=True: Coop-FixSwitch.ps1 as built before 02.12. (package detection by '*-EXPERIMENT' only, NAME_ONLY).
     before_g5=True: Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 as built before 03.12. (no G/5 coupling, BEFORE_G5; no
-    tooltips either). before_help=True: both files as built before 06.12. (no tooltips, BEFORE_HELP)."""
+    tooltips either). before_help=True: both files as built before 06.12. (no tooltips, BEFORE_HELP).
+    before_preset=True: Coop-FixSwitch.ps1 as built before 08.12. FixPreset (BEFORE_PRESET); every older copy lacks it, too."""
     before_help = before_help or before_g5
+    before_preset = before_preset or before_help or name_only
     text = (SOURCE_DIRS.get(name, TOOLS) / name).read_text(encoding='utf-8-sig').replace('\r\n', '\n')
+    if before_preset: text = before_preset_text(name, text)
     if before_help: text = before_help_text(name, text)
     if before_g5: text = before_g5_text(name, text)
     if name == 'Coop-FixSwitch.ps1':
@@ -416,13 +484,14 @@ def package_version(dest):
 
 def file_kind(dest, name):
     """'current' = as generated now; only in a '*-EXPERIMENT' package also 'name_only' (Coop-FixSwitch.ps1 before 02.12.),
-    'before_g5' (Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 before 03.12.) or 'before_help' (both before 06.12.);
-    None = missing or different."""
+    'before_g5' (Coop-FixSwitch.ps1 / Coop-FixSwitchDialog.ps1 before 03.12.), 'before_help' (both before 06.12.) or
+    'before_preset' (Coop-FixSwitch.ps1 before 08.12. FixPreset); None = missing or different."""
     target = Path(dest) / name
     if not target.is_file(): return None
     data = target.read_bytes()
     if data == packaged_file(name): return 'current'
     if not package_version(dest).endswith('-EXPERIMENT'): return None
+    if name in BEFORE_PRESET and data == packaged_file(name, before_preset=True): return 'before_preset'
     if name in TIP_FILES and data == packaged_file(name, before_help=True): return 'before_help'
     if name in BEFORE_G5 and data == packaged_file(name, before_g5=True): return 'before_g5'
     if name == 'Coop-FixSwitch.ps1' and data == packaged_file(name, name_only=True): return 'name_only'
@@ -439,7 +508,7 @@ def g5_coupling(dest):
     """03.12.: True = both files with the G/5 coupling, False = both without it (older '*-EXPERIMENT' package), None = mixed
     or a file missing/different."""
     kinds = {file_kind(dest, name) for name in BEFORE_G5}
-    if kinds <= {'current', 'name_only', 'before_help'}: return True      # 06.12.: the copies before the tooltips have G/5
+    if kinds <= {'current', 'name_only', 'before_help', 'before_preset'}: return True   # 06.12./08.12.: these copies have G/5
     return False if kinds == {'before_g5'} else None
 
 
@@ -450,8 +519,28 @@ def help_tooltips(dest):
     """06.12.: True = both files with the tooltips, False = both from before them (older '*-EXPERIMENT' package: before_help or
     before_g5), None = mixed or a file missing/different."""
     kinds = {file_kind(dest, name) for name in TIP_FILES}
-    if kinds <= {'current', 'name_only'}: return True
+    if kinds <= {'current', 'name_only', 'before_preset'}: return True     # 08.12.: the copy before FixPreset has the tooltips
     return False if kinds <= {'before_help', 'before_g5'} else None
+
+
+# 08.12.2026 (VORAUSWAHL-UEBERNAHME-2026-12-08.md): the save line of Connect-Coop.ps1 before and after FixPreset (pair 4 writes
+# SAVE_KNOWN, the extra pair at the end of EDITS['Connect-Coop.ps1'] turns it into SAVE_PRESET). The preset is written in the
+# canonical form of the catalog that saves it, the same form Resolve-CoopFixSwitchSetting compares.
+SAVE_KNOWN = "$s['FixKnown']=Get-CoopFixSwitchLetters}"
+SAVE_PRESET = "$s['FixKnown']=Get-CoopFixSwitchLetters;$s['FixPreset']=ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff}"
+
+
+def fix_preset(dest):
+    """08.12.: True = Connect-Coop.ps1 saves FixPreset and Coop-FixSwitch.ps1 reads it, False = neither (older '*-EXPERIMENT'
+    package), None = mixed, a file missing/different or no save line. Mixed is never accepted: a reader without a writer would
+    treat every later save as one from before 08.12. and take an own W/I choice back to the preset each time."""
+    kind = file_kind(dest, 'Coop-FixSwitch.ps1')
+    target = Path(dest) / 'Connect-Coop.ps1'
+    if kind is None or not target.is_file(): return None
+    launcher = target.read_bytes()
+    writes = SAVE_PRESET.encode('utf-8') in launcher
+    if not writes and SAVE_KNOWN.encode('utf-8') not in launcher: return None
+    return writes if writes == (kind == 'current') else None
 
 
 INIT_CONTROLS = ("Initialize-CoopFixSwitchControls -Form $form -PackageDirectory $PSScriptRoot -LauncherFile $launcherFile -StateRoot $stateRoot"
@@ -578,6 +667,9 @@ EDITS = {
          "        if($diagnosticsBox.Checked){$command+=' -DiagnosticsEnabled'}\n"
          "        if($script:CoopFixSwitchesEnabled){$command+=' -FixOff '+(Quote-CoopLiteral (ConvertTo-CoopFixOffArgument $script:CoopFixOff))}   # 25.11.: THERUN_FIX_OFF\n"),
         (";Graphics=$script:Graphics;GraphicsDialog=", ";FixSwitches=(Get-CoopFixSwitchFormState);Graphics=$script:Graphics;GraphicsDialog="),
+        # 08.12. (VORAUSWAHL-UEBERNAHME-2026-12-08.md): also save the preset at saving time (an extra pair on the line above,
+        # so packages built before still revert cleanly)
+        (SAVE_KNOWN + "\n", SAVE_PRESET + "   # 08.12.: Vorauswahl beim Speichern (FixPreset)\n"),
     ],
     'Start-Coop.ps1': [
         ("')\n$ErrorActionPreference='Stop'\n", "',[ValidatePattern('^(-|[A-Za-z0-9]{1,31})?$')][string]$FixOff='')\n$ErrorActionPreference='Stop'\n"),
@@ -714,8 +806,10 @@ def check_dir(dest):
     edits = {name: MARKER[name] in (dest / name).read_bytes() for name in EDITS}
     g5 = g5_coupling(dest)                       # 03.12.: both G/5 files from the same build
     tips = help_tooltips(dest)                   # 06.12.: both tooltip files from the same build
-    return dict(files=files, edits=edits, ok=all(files.values()) and all(edits.values()) and g5 is not None and tips is not None,
-                g5_coupling=g5, help_tooltips=tips, letters=''.join(r[0] for r in catalog()), default_off=default_off())
+    preset = fix_preset(dest)                    # 08.12.: FixPreset reader and writer from the same build
+    return dict(files=files, edits=edits,
+                ok=all(files.values()) and all(edits.values()) and g5 is not None and tips is not None and preset is not None,
+                g5_coupling=g5, help_tooltips=tips, fix_preset=preset, letters=''.join(r[0] for r in catalog()), default_off=default_off())
 
 
 def main():

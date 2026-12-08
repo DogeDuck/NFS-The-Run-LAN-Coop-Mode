@@ -60,7 +60,7 @@ public sealed class NFSTRCoopGarageSession : IDisposable {
 if($CompileOnly){Write-Output 'Garage helper compiled; no process opened.';return}
 if($GameProcessId -le 0 -or !$GameDirectory){throw 'GameProcessId and GameDirectory required'}
 $exe=Join-Path $GameDirectory 'Need For Speed The Run.exe'
-if((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne '5507E4F99CD14338F3D22C93F2E3A1323CDA4A610950EE92CA02A147068AB60A'){throw 'Unsupported garage helper build'}
+if((Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash -ne 'EB6BBF64767ADEA4EF1EE14BA9A8D8F928B9813B67EF0DF50C22CBB33D27D51C'){throw 'Unsupported garage helper build'}
 $session=[NFSTRCoopGarageSession]::new($GameProcessId,$exe)
 try {
  while($session.Alive){

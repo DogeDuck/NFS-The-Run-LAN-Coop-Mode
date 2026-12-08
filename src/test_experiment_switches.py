@@ -161,7 +161,7 @@ class Placement(unittest.TestCase):
         for raw in (self.c, self.s, self.xc, self.xs): self.assertEqual(x.import_name(raw, x.GETENV_IAT), x.GETENV_NAME)
 
     def test_client_stubs_and_sites(self):
-        import start_grid_alias_adapter as f1, start_grid_track_adapter as track, takeover_151_gate_adapter as tk
+        import start_grid_alias_adapter as f1, t_hero_151_candidate as track, takeover_151_gate_adapter as tk   # 08.12.: T
         import qtelbus_any_mode_switch as q, jack_parent_vehicle_adapter as jack, scene_camera_gate_adapter as cam
         import stage_end_lan_continue as stage, racestart151_adapter as rs
         pe, rd = self.pc, self.pc.read
@@ -259,6 +259,11 @@ class Placement(unittest.TestCase):
         self.assertEqual(rd(old_tm, 0x40), PE32(self.c).read(old_tm, 0x40))           # Codex' .cooptmr unchanged
         self.assertEqual(rd(old_bp, 0x40), PE32(self.c).read(old_bp, 0x40))           # Codex' .btlphg unchanged
         want += [(tm, old_tm), (bp, old_bp)]
+        # 08.12. night: code 2 also on the try-again getter 991237 (wrapper 30, fix .ac26tm+80, off 98D300)
+        import checkpoint_tryagain_fix as cpt
+        want += [(tm + cpt.HOST_CODE_OFFSET, cpt.NATIVE_GETTER)]
+        self.assertEqual(rd(cpt.SITE, 5), x.rel('e8', cpt.SITE, self.entry(30)))
+        self.assertEqual(rd(tm + cpt.HOST_CODE_OFFSET, len(cpt.make_code(tm + cpt.HOST_CODE_OFFSET, tmd + cpt.HOST_STATS_OFFSET))), cpt.make_code(tm + cpt.HOST_CODE_OFFSET, tmd + cpt.HOST_STATS_OFFSET))
         self.assertEqual([(int(w['fix'], 16), int(w['off'], 16)) for w in self.rc['wrappers']], want)
         self.assertEqual([w['letter'] for w in self.rc['wrappers']], [h[0] for h in x.CLIENT_HOOKS])
 
@@ -548,7 +553,7 @@ class RaceStartChain(unittest.TestCase):
 
     def test_track_chain_order(self):
         """25.11.: X (track slot table, intro rows) is outermost: X wrapper -> X -> G wrapper -> G2 -> T wrapper -> T."""
-        import racestart151_adapter as rs, start_grid_track_adapter as track, track_slots_adapter as ts
+        import racestart151_adapter as rs, t_hero_151_candidate as track, track_slots_adapter as ts
         _, _, xc, _, rc, _ = images()
         pe = PE32(xc)
         start = rs.TRACK_SITE + 5 + struct.unpack('<i', pe.read(rs.TRACK_SITE + 1, 4))[0]
@@ -621,8 +626,10 @@ class ReviewedCandidates27(unittest.TestCase):
         pe, rd = self.pc, self.pc.read
         code, data = section(pe, '.t41cu')[0], section(pe, '.t41cud')[0]
         self.assertEqual([s['name'] for s in pe.sections][-11:-7], ['.t41cu', '.t41cud', '.gunlk', '.gunlkd'])   # 27.11. abends: 6 after 7 (29.11.: then .gunlkm, 8; 03.12.: .jkrbc/.jkrbd; 05.12.: .p0512c/.p0512d)
-        blob = tc.block(code, data); self.assertEqual(rd(code, len(blob)), blob)
+        import pause1341_guard_adapter as p41   # 08.12. night: part 7 (guarded ols_check, routine copy +1F78, data +740..)
+        blob = p41.block(code, data); self.assertEqual(rd(code, len(blob)), blob)
         self.assertEqual(rd(data, tc.DATA_SIZE), tc.data_init())
+        self.assertEqual(rd(data + p41.G_BASE, p41.DATA_SIZE - p41.G_BASE), p41.data_tail()); self.assertEqual(p41.check(pe.data), 'patched')
         self.assertEqual(rd(tc.SITE, 10), tc.site_patch(code))
         for s in tc.INTRO_SITES: self.assertEqual(rd(s, 6), tc.intro_patch(s, code))
         self.assertEqual(tc.check(rd), 'patched'); self.assertEqual(tc.m_state(rd), 'experiment')
@@ -632,7 +639,7 @@ class ReviewedCandidates27(unittest.TestCase):
         # 03.12.: then the Jack mesh rebind link under Y (jack_mesh_rebind_adapter.patch_experiment, JACK_REBIND_MODE)
         import frozen_builds, garage_unlock_native_adapter as gu, garage_unlock_menu_adapter as gm, qte_shm_adapter as qs
         import pe_header_room as hroom, jack_mesh_rebind_adapter as jr
-        expected = gu.patch_client(tc.patch_client(frozen_builds.image(frozen_builds.EXPERIMENT_0715['client']))[0])[0]
+        expected = gu.patch_client(p41.patch_client(tc.patch_client(frozen_builds.image(frozen_builds.EXPERIMENT_0715['client']))[0])[0])[0]
         expected = hroom.make_header_room(qs.patch_client(gm.patch_client(expected)[0])[0])[0]
         expected = jr.patch_experiment(expected, x.JACK_REBIND_MODE)[0]
         # 05.12.: then the shared pair of the three 05.12. client fixes (client_pair_0512), last
@@ -647,10 +654,36 @@ class ReviewedCandidates27(unittest.TestCase):
         at = pe_e.offset(section(pe_e, '.rs151d')[0], len(lanes))
         self.assertNotEqual(expected[at:at + len(lanes)], lanes)             # a813952c still had the old lanes
         expected = expected[:at] + lanes + expected[at + len(lanes):]
-        self.assertEqual(self.rc['sha256'], x.sha(expected))
+        # 08.12. (c03ad59): X carries the release follow (built in the middle of the chain, not rebuilt here):
+        # .trkslt = the X code above + tsr stub at +0x600, .trksls = tsr.stats_init, EF1AFF calls the stub;
+        # every other section (the pair with the 08.12. relay included) is byte for byte the chain above.
+        import track_slots_release_adapter as tsr, track_slots_adapter as ts, checkpoint_tryagain_fix as cpt
+        pe_x = PE32(expected)
+        self.assertEqual(pe_x.read(cpt.SITE, 5), cpt.call_bytes(cpt.SITE, cpt.NATIVE_GETTER))
+        self.assertEqual([(s['name'], s['rva']) for s in pe_x.sections], [(s['name'], s['rva']) for s in pe.sections])
+        tcode, tdata = section(pe, '.trkslt')[0], section(pe, '.trksls')[0]
+        old_x = pe_x.read(tcode, tsr.RELEASE_OFFSET).rstrip(b'\xcc')
+        self.assertEqual(rd(tcode, len(old_x)), old_x)
+        stub = tsr.make_code(tcode + tsr.RELEASE_OFFSET, tdata, tsr.EF0EE0)
+        self.assertEqual(rd(tcode + tsr.RELEASE_OFFSET, len(stub)), stub)
+        self.assertEqual(rd(tdata, tsr.STATS_SIZE), tsr.stats_init(ts.INTRO))
+        self.assertEqual(pe_x.read(tsr.SITE, 5), tsr.SITE_BYTES)
+        self.assertEqual(rd(tsr.SITE, 5), x.rel('e8', tsr.SITE, tcode + tsr.RELEASE_OFFSET))
+        for sx, sb in zip(pe_x.sections, pe.sections):
+            # 08.12. night: the 2 try-again wiring changes .ac26tm/.ac26td (getter +80, stats +10) and adds wrapper 30 to
+            # .expsw/.expswd (checked in Placement.test_client_stubs_and_sites) and CALL 991237 in .text
+            # 08.12. night: T is t_hero_151_candidate (.gridtrk/.gridtrs, checked in Placement.test_client_stubs_and_sites)
+            if sb['name'] in ('.trkslt', '.trksls', '.ac26tm', '.ac26td', '.expsw', '.expswd', '.gridtrk', '.gridtrs'): continue
+            a = bytearray(pe_x.bytes(sx['raw'], sx['size'])) if sx['size'] else b''
+            b = pe.bytes(sb['raw'], sb['size']) if sb['size'] else b''
+            lo = tsr.SITE - pe.base - sb['rva']
+            if 0 <= lo < len(a): a[lo:lo + 5] = x.rel('e8', tsr.SITE, tcode + tsr.RELEASE_OFFSET)
+            lo = cpt.SITE - pe.base - sb['rva']
+            if 0 <= lo < len(a): a[lo:lo + 5] = rd(cpt.SITE, 5)
+            self.assertEqual(bytes(a) == b, True, sb['name'])
         # the own routine knows exactly 7 and 9 (bits 1/2 in .t41cud), the .expswd routine neither
-        self.assertEqual(rd(code + tc.INIT_OFFSET, len(fs.init_code(0, 0, bits=tc.BITS, ready_last=True))),
-                         fs.init_code(code + tc.INIT_OFFSET, data, bits=tc.BITS, ready_last=True))
+        self.assertEqual(rd(code + p41.INIT_OFFSET, len(fs.init_code(0, 0, bits=tc.BITS, ready_last=True))),
+                         fs.init_code(code + p41.INIT_OFFSET, data, bits=tc.BITS, ready_last=True))
         self.assertFalse(set('79') & set(fs.EXPERIMENT_CLIENT_BITS))
 
     def test_garage_unlock_stubs_and_sites(self):
@@ -707,7 +740,7 @@ class LiveStatsReader(unittest.TestCase):
         # review fixes 25.11.: Y STALE/REPLACED, Z R_STALE/R_SUB_OUT per row, X REARMS (all zero in the built image)
         self.assertEqual((crow['Y']['stale'], crow['Y']['replaced'], crow['X']['rearms']), (0, 0, 0))
         self.assertEqual({(r['stale'], r['sub_out']) for r in crow['Z']['rows']}, {(0, 0)})
-        self.assertEqual((crow['2'], crow['3']), (dict(own_skips=0, no_own=0), dict(dropped=0, passed=0, calls=0)))   # 26.11. day
+        self.assertEqual((crow['2'], crow['3']), (dict(own_skips=0, no_own=0, try_presumed=0, try_had_data=0, try_native=0), dict(dropped=0, passed=0, calls=0)))   # 26.11. day (08.12. night: + try-again)
         # 27.11.: code 7 (.t41cud, own switch routine not run yet) and the garage cars hold inside the C row (.csgcd)
         t = crow['7']
         self.assertEqual((t['switch_ready'], t['switch_off'], t['forced'], t['req'], t['lead'], t['own_idx']), (0, None, 0, 1, -1, 0))

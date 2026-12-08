@@ -4,7 +4,8 @@ images, every candidate switchable off with its own THERUN_FIX_OFF letter. Priva
 Client (input: build_handback_package.client_image = the 0.7.14 client 56dfa7c9):
   first .expsw/.expswd (one switch routine + one 0x40 wrapper per hooked place), then in this order:
     A  start_grid_alias_adapter   F1 v2 link side, mode HYBRID              slot 25906C4
-    T  start_grid_track_adapter   1.51 jump track, mode ALL_CLIENTS         CALL EF21D7
+    T  t_hero_151_candidate       1.51 jump track, mode ALL_CLIENTS         CALL EF21D7
+                                  (08.12.: drop-in for start_grid_track_adapter - origin frame dropped, latch held)
     U  takeover_151_gate_adapter  1.51 takeover + camera gate (both bits)   slots 23E3214, 23E22EC
     Q  qtelbus_any_mode_switch    .qtelbus local hero in every mode         jne 2B92059
     J  jack_parent_vehicle_adapter J2, after F1 and .qtelbus                CALL 8188E7, CALL 818B17, slots 246F2B4, 25906C4
@@ -176,6 +177,9 @@ Client, 05.12. (JACK-SICHTBAR / QUIT-SELECT / S1-NEU-2026-12-05.md), AFTER the J
        05.12. night: parenting_child_guard 8149AB / 814A47 (PARENTING_LOOP_MODE / PARENTING_GUARD_MODE, no letter)
        06.12.: checkpoint_music_stage_adapter 5D7127 (SoundEntity::event, timed-race music only moves up a stage in a
                connected LAN client; CHECKPOINT_MUSIC_MODE 1, no letter)
+       08.12.: A  scene_ai_relay_adapter vtable slots 247E9C4 / 247E9D4 (ClientVehicleInteractionEntity onEvent 8D3EB0 /
+               destructor 8CA8C0) -> A wrappers -> relay (in-race NIS: the AI drives the own car when it is no scene car
+               and not the F1 hero, SZENEN-KI-FUER-ALLE-2026-12-08.md) / 8D3EB0 / 8CA8C0; SCENE_AI_RELAY_MODE 0x3B
   Codes: letters A-Z and (26.11.) digits 0-9 (fix_switches.CODES); assigned digits 0 1 2 3 4 5 6 7 8 9; with F (29.11.)
   every code was taken except D (reserved); 02.12.: D is the crash guard, all 36 codes are assigned (33 in the launcher
   catalog, P R S are the hidden 0.7.14 letters); fix_switches.RESERVED is empty.
@@ -221,7 +225,9 @@ CLIENT_HOOKS = (('A', 'slot', 0x25906C4), ('T', 'call', 0xEF21D7), ('U', 'slot',
                 ('W', 'slot', 0x248729C), ('W', 'slot', 0x23E288C), ('W', 'slot', 0x2581C2C),
                 ('X', 'call', 0xEF21D7),
                 # 26.11. day: '2' .cooptmr own record, '3' Eliminator START after a retry
-                ('2', 'jmp', 0x98CF9C), ('3', 'jmp', 0x990A50))
+                ('2', 'jmp', 0x98CF9C), ('3', 'jmp', 0x990A50),
+                # 08.12. night: '2' also the try-again getter (CHECKPOINT-TRYAGAIN-2026-12-08.md, wrapper entry 30)
+                ('2', 'call', 0x991237))
 SERVER_HOOKS = (('H', 'call', 0x13CE090), ('V', 'jmp', 0x12A3AC0),
                 ('I', 'jmp', 0x1356831), ('N', 'call', 0x13E2A5C), ('O', 'call', 0x13E2BAE),
                 # 26.11.: C car select for every human, L team finish 1.2/11.4 (chains .racefin)
@@ -231,8 +237,8 @@ SERVER_HOOKS = (('H', 'call', 0x13CE090), ('V', 'jmp', 0x12A3AC0),
                 # 26.11. day: '4' deadline for C (GameMode::update), '5' start slots humans 3/4 (both S2 places)
                 ('4', 'jmp', 0x1404300), ('5', 'call', 0x13D6446), ('5', 'jmp', 0x127EAA1))
 LETTERS = {
-    'A': ('F1 Startplatz-Alias (Link-Seite, Hybrid); 05.12.: dazu 1.51-Szenentausch #7<->#2 (S1-neu Client, client_pair_0512)', 'start_grid_alias_adapter'),
-    'T': ('1.51 Sprung-Spur auf das eigene Auto', 'start_grid_track_adapter'),
+    'A': ('F1 Startplatz-Alias (Link-Seite, Hybrid); 05.12.: dazu 1.51-Szenentausch #7<->#2 (S1-neu Client, client_pair_0512); 08.12.: Szenen-KI-Relais', 'start_grid_alias_adapter'),
+    'T': ('1.51 Sprung-Spur auf das eigene Auto; 08.12.: Ursprungs-Bild verworfen, Spur haelt bis zum Szenenende', 't_hero_151_candidate'),
     'U': ('1.51 KI-Uebernahme und Sprung-Kamera nur am Trigger', 'takeover_151_gate_adapter'),
     'Q': ('.qtelbus: eigene Figur in allen Modi', 'qtelbus_any_mode_switch'),
     'J': ('J2 Jack im eigenen Auto (ParentVehicle)', 'jack_parent_vehicle_adapter'),
@@ -256,7 +262,7 @@ LETTERS = {
     # 26.11. early: first digit code (CHECKPOINT-KOOP-2026-11-26.md section 4)
     '1': ('Server: Team-Ziel Checkpoint 2.1/2.3B/4.1/6.22/9.22/12.32 (erster Mensch im Ziel beendet fuer alle, Zeitkonto vom Mitspieler)', 'checkpoint_coop_finish'),
     # 26.11. day: every finished candidate in the package (PAKET-EXPERIMENT-2026-11-18.md section 13)
-    '2': ('Checkpoint-Timer (.cooptmr) zeigt den eigenen Satz, nicht die Zeit von Spieler 0', 'altcode26_cooptmr_own_record'),
+    '2': ('Checkpoint-Timer (.cooptmr) zeigt den eigenen Satz, nicht die Zeit von Spieler 0; 08.12.: TRY-AGAIN-Urteil 991237', 'altcode26_cooptmr_own_record'),
     '3': ('Eliminator: neuer START nach Retry kommt an, verworfen wird nur der doppelte START des laufenden Gegners (Codex .btlphg)', 'altcode26b_battle_rival_guard'),
     '4': ('Server: Frist 90 s fuer die Autowahl C ab der ersten Bestaetigung, dann weiter wie nativ (ohne C wirkungslos)', 'carselect_deadline_adapter'),
     # 02.12. late: S1 (story_grid_151_hero_adapter, 1.51 host on the solo slot #7) has no code of its own, it follows 5
@@ -267,7 +273,7 @@ LETTERS = {
     # 27.11. abends (section 16): client code of the adapter's own routine copy (fix_switches.EXPERIMENT_CLIENT_GARAGE_BITS)
     '6': ('Garagenautos im Spiel freischalten (statt Unlock-Coop-Garage.ps1; mit 6 aus startet der Launcher das Skript wie bisher)', 'garage_unlock_native_adapter'),
     # 27.11. (section 15): client codes of the candidate's own routine copy (fix_switches.EXPERIMENT_CLIENT_OWN_BITS)
-    '7': ('13.41 Tunnel: Nachholen je Spieler, auch mit M (intro_catchup liest den echten Minikarten-Zustand)', 'tunnel1341_catchup_adapter'),
+    '7': ('13.41 Tunnel: Nachholen je Spieler, auch mit M (intro_catchup liest den echten Minikarten-Zustand); 08.12.: Teil 7 Pause', 'tunnel1341_catchup_adapter'),
     '9': ('13.41 Tunnel: nur Teil 1 von 7, Nachholen erst bei der ersten Ausfahrt (Vergleichscode)', 'tunnel1341_catchup_adapter'),
     # 29.11. (QTE-SHM-VERDRAHTUNG-2026-11-29.md): client code of the adapter's own routine copy (QTE_SHM_BITS below)
     '8': ('QTE-Spiegel ueber eine eigene Seite des Spiels (THERUN_COOP_SHM) statt Prozesszugriff; mit 8 aus statischer Block und qte_mirror_net.ps1 wie bisher', 'qte_shm_adapter'),
@@ -317,6 +323,12 @@ PARENTING_LOOP_MODE = 2
 # checkpoint no longer restarts the section. 1 = filter in a connected LAN client, 2 = observe (music as before, 'dropped'
 # counts what 1 would drop), 0 = native. Single player stays native. One dword (.p0512d+380), like the other MODEs.
 CHECKPOINT_MUSIC_MODE = 1
+# 08.12. (SZENEN-KI-FUER-ALLE-2026-12-08.md, user decision 07.12.: in-race scenes are seen by all, the AI drives the other
+# humans): scene AI relay in the same pair (scene_ai_relay_adapter, under the client letter A because its HOST_HERO rule
+# presumes the F1 alias; A off -> the two vtable slots go straight to the native functions). MODE bits: 1 INTRO, 2 MID,
+# 4 OUTRO, 8 GHOST, 0x10 HOST_HERO, 0x20 DTOR, 0x40 LOCK, 0x80 OBSERVE; 0x3B = intro + mid-race scenes (3.1 is an intro
+# row), ghost, host hero, release on destruction; 0 = native. One dword (.p0512d+400), like the other MODEs.
+SCENE_AI_RELAY_MODE = 0x3B
 # 05.12. (S1-NEU-2026-12-05.md 4a): S1-neu, the 1.51 host gets slot #2 (index 1) instead of the solo slot #7 (old S1 took
 # away the host's control live on 05.12.); still the head link at 13D6446 under code 5. None would be the old S1 again.
 S1_TARGET_SLOT = 1
@@ -544,7 +556,7 @@ def _finish(img, code, data, bits, plan):
 
 def client(raw):
     """0.7.14 client -> experimental client. Returns (bytes, report)."""
-    import start_grid_alias_adapter as f1, start_grid_track_adapter as track, takeover_151_gate_adapter as tk
+    import start_grid_alias_adapter as f1, t_hero_151_candidate as track, takeover_151_gate_adapter as tk   # 08.12.: T
     import qtelbus_any_mode_switch as q, jack_parent_vehicle_adapter as jack, scene_camera_gate_adapter as cam
     import stage_end_lan_continue as stage, racestart151_adapter as rs
     if sha(bytes(raw)) != CLIENT_0714: raise ValueError('exact 0.7.14 client 56dfa7c9 required')
@@ -567,7 +579,7 @@ def client(raw):
     slot(0, f1.SLOT, int(_section_va(img, '.gridali')), previous)
     # T: 1.51 jump track (CALL EF21D7, previous target .spnfix 2B80000)
     previous = img.call_target(track.SITE)
-    img.refresh(track.patch_client(bytes(img.raw))[0]); info['T'] = 'mode ALL_CLIENTS'
+    img.refresh(track.patch_client(bytes(img.raw))[0]); info['T'] = 'mode ALL_CLIENTS, t_hero_151 (origin drop, latch hold)'
     call(1, track.SITE, previous)
     # U: takeover gate, both onEvent slots
     prev_cf, prev_gate = img.dword(tk.SLOT), img.dword(tk.GATE_SLOT)
@@ -654,7 +666,11 @@ def client(raw):
     for i, va, prev in zip((24, 25, 26), w_slots, w_prev): slot(i, va, img.dword(va), prev)
     # X: track slot table, intro rows only (mode INTRO; T keeps the 1.51 jump), AFTER T and G
     if img.call_target(ts.SITE) != entry(13): raise ValueError('X must chain the G wrapper')
-    img.refresh(ts.patch_client(bytes(img.raw), mode=ts.INTRO)[0]); info['X'] = 'mode INTRO (2.5, 6.1, 6.21)'
+    # 08.12. (X-INTRO-SPUR-2026-12-08.md): plus the release follow at EF1AFF (spawner release 0x32EDC051 -> X released
+    # too); idle without an X latch, so no own switch wrapper: with X off the stub only passes on to EF0EE0
+    import track_slots_release_adapter as tsr
+    img.refresh(tsr.patch_client_with_release(bytes(img.raw), mode=ts.INTRO)[0])
+    info['X'] = 'mode INTRO (2.5, 6.1, 6.21), release follow EF1AFF'
     call(27, ts.SITE, entry(13))
     # ---- 26.11. day: '2' and '3' (PAKET-EXPERIMENT-2026-11-18.md section 13) ----
     import altcode26_cooptmr_own_record as ac26, altcode26b_battle_rival_guard as rg
@@ -674,6 +690,13 @@ def client(raw):
     if img.read(bp_code, len(rg.make_code(bp_code, bp_stats))) != rg.make_code(bp_code, bp_stats): raise ValueError('.btlrg mismatch')
     img.write(rg.SITE, rel('e9', rg.SITE, entry(29)) + b'\x90'); plan.append(('3', 'jmp', rg.SITE, bp_code, old_bp))
     info['3'] = 'current-rival filter (.btlrg)'
+    # 2 (08.12. night, CHECKPOINT-TRYAGAIN-2026-12-08.md): the try-again verdict reads the own record without the late
+    # ghost-bit target update; 991237 CALL 98D300 -> wrapper 30 -> .ac26tm+80 (2 off -> 98D300 native)
+    import checkpoint_tryagain_fix as cpt
+    patched, cpt_info = cpt.patch_in_ac26(bytes(img.raw)); img.refresh(patched)
+    if img.call_target(cpt.SITE) != cpt_info['getter']: raise ValueError('991237 not on the try-again getter')
+    call(30, cpt.SITE, cpt.NATIVE_GETTER)
+    info['2'] = 'own record (.ac26tm) + try-again getter 991237 (.ac26tm+80)'
     if [p[0] for p in plan] != [h[0] for h in CLIENT_HOOKS] or [p[2] for p in plan] != [h[2] for h in CLIENT_HOOKS]:
         raise ValueError('wrapper order changed')
     wrappers = _finish(img, code, data, bits, plan)
@@ -685,7 +708,13 @@ def client(raw):
     if tc.m_state(PE32(out).read) != 'experiment': raise ValueError('901604 must hold the M wrapper jump before 7')
     out, t_info = tc.patch_client(out)
     if tc.check(PE32(out).read) != 'patched': raise ValueError('candidate 7 not applied')
-    info['7'] = 'catch-up per player (own codes 7 off, 9 part 1 only)'
+    # 08.12. night (PAUSE-NACHHOLEN-1341-2026-12-08.md): Part 7 of code 7 - an intro_catchup snapback check armed while
+    # the pause menu is open is void (30 bytes in ols_check; .t41cu 0x1FF2 -> 0x1FFA, routine copy +1F78, .t41cud 0x780)
+    import pause1341_guard_adapter as p41
+    out, p41_info = p41.patch_client(out)
+    if p41.check(out) != 'patched' or tc.check(PE32(out).read) != 'patched': raise ValueError('Part 7 of code 7 not applied')
+    t_info = dict(t_info, pause_guard=p41_info)
+    info['7'] = 'catch-up per player (own codes 7 off, 9 part 1 only); part 7: snapback check void in the pause menu'
     # ---- 27.11. abends (section 16): '6' garage unlock in the client, HEAD link at E60AF7 in front of the Y wrapper ----
     import garage_unlock_native_adapter as gu
     if gu.BITS != fs.EXPERIMENT_CLIENT_GARAGE_BITS or (gu.CODE_SECTION, gu.DATA_SECTION) != GARAGE_UNLOCK_SECTIONS:
@@ -749,24 +778,29 @@ def client(raw):
     # ---- 05.12. (JACK-SICHTBAR / QUIT-SELECT / S1-NEU-2026-12-05.md): ONE shared pair for the three client fixes of 05.12.,
     # the LAST link (client_pair_0512): Jack visible in scenes 8C7BE1 under Y, Quit MP 887A60 / Select 8F79E0 by MODE words
     # (no letter left), 1.51 scene swap #7<->#2 at the vtable slot 25906C8 under A; 05.12. night the parenting loop
-    # 8149AB / guard 814A47, 06.12. the checkpoint music filter 5D7127 (MODE words). None of the seven places carries an
-    # .expsw wrapper; the Y and A wrappers inside the pair use the .expsw routine and flags like every Y / A wrapper.
+    # 8149AB / guard 814A47, 06.12. the checkpoint music filter 5D7127 (MODE words); 08.12. the scene AI relay at the two
+    # vtable slots 247E9C4 / 247E9D4 under A (SCENE_AI_RELAY_MODE). None of the nine places carries an .expsw wrapper;
+    # the Y and A wrappers inside the pair use the .expsw routine and flags like every Y / A wrapper.
     import client_pair_0512 as p5
     if p5.SECTIONS != CLIENT_PAIR_0512_SECTIONS or set(p5.LETTERS.values()) - set(bits):
         raise ValueError('client_pair_0512 sections/letters differ from experiment_switches')
-    p5_sites = {va for va, _patch in p5.site_patches(0)}
+    p5_sites = {va for va, _patch in p5.all_patches(0)}
     if p5_sites & {h[2] for h in CLIENT_HOOKS} or jr.SITE in p5_sites:
         raise ValueError('the 05.12. places must not carry an .expsw wrapper or the rebind link')
     if p5.check(out) != 'native' or p5.expsw(out) != (code + INIT_OFFSET, data + fs.FLAGS, bits['Y'], bits['A']):
         raise ValueError('05.12. places not native before the pair, or not the .expsw switch')
     before_p5 = out
     out, p5_info = p5.patch_experiment(out, JACK_SHOW_MODE, QUIT_SELECT_MODES[0], QUIT_SELECT_MODES[1], SCENE_SWAP_MODE,
-                                       PARENTING_GUARD_MODE, PARENTING_LOOP_MODE, CHECKPOINT_MUSIC_MODE)
+                                       PARENTING_GUARD_MODE, PARENTING_LOOP_MODE, CHECKPOINT_MUSIC_MODE, SCENE_AI_RELAY_MODE)
     view = PE32(out)
-    spans = sorted((view.offset(va, len(patch)), len(patch)) for va, patch in p5.site_patches(int(p5_info['code'], 16)))
+    # 08.12. night: plus the orphan guard jump in .handbk (orphan_relay_guard_adapter, 13 bytes, no letter)
+    import orphan_relay_guard_adapter as og
+    og_site = int(p5_info['orphan_guard']['site'], 16)
+    spans = sorted([(view.offset(va, len(patch)), len(patch)) for va, patch in p5.all_patches(int(p5_info['code'], 16))]
+                   + [(view.offset(og_site, og.PATCH_LEN), og.PATCH_LEN)])
     pos = 0x1000
     for off, n in spans + [(len(before_p5), 0)]:
-        if out[pos:off] != before_p5[pos:off]: raise ValueError('05.12. pair changed more than its seven places')
+        if out[pos:off] != before_p5[pos:off]: raise ValueError('05.12. pair changed more than its nine places')
         pos = off + n
     if p5.check(out) != 'wired' or jr.check(out) != 'wired' or hroom.layout(out)['lfanew'] != lfanew \
             or hroom.make_header_room(out)[0] != out:
@@ -778,11 +812,13 @@ def client(raw):
     info['PG'] = 'parenting child guard 814A47, mode %d (no letter, 1 = skip a child without pose, 0 = native)' % PARENTING_GUARD_MODE
     info['PL'] = 'parenting camera loop 8149AB, mode %d (no letter, 2 = skipped on the LAN host only, 1 = skipped in LAN, 0 = native)' % PARENTING_LOOP_MODE
     info['CM'] = 'checkpoint race music 5D7127, mode %d (no letter, 1 = a stage only moves up in a LAN client, 2 = observe, 0 = native)' % CHECKPOINT_MUSIC_MODE
+    info['A++'] = 'scene AI relay at slots 247E9C4/247E9D4 under A, mode 0x%X (0x3B = intro + mid scenes, ghost, host hero, destructor; 0 = native)' % SCENE_AI_RELAY_MODE
+    info['OG'] = 'orphan AI release %s waits while the relay owns a car (no letter; idle without A)' % p5_info['orphan_guard']['site']
     added = len(PE32(out).sections) - len(PE32(bytes(raw)).sections)
     return out, dict(sha256=sha(out), switch_code=hex(code), switch_data=hex(data), routine=hex(code + INIT_OFFSET),
                      flags=hex(data + fs.FLAGS), letters={k: bits[k] for k in bits}, wrappers=wrappers, modes=info,
                      e_replay=[hex(replay), hex(replay_b)], m_copies=[hex(code + MINIMAP_FIX_OFFSET), hex(code + MINIMAP_OFF_OFFSET)],
-                     cooptmr=dict(on=hex(tm_info['on']), off=hex(old_tm), stats=hex(tm_info['stats'])),
+                     cooptmr=dict(on=hex(tm_info['on']), off=hex(old_tm), stats=hex(tm_info['stats'])), tryagain=cpt_info,
                      battle=dict(on=hex(bp_code), off=hex(old_bp), stats=hex(bp_stats)),
                      tunnel_catchup=dict(t_info, own_codes=dict(fs.EXPERIMENT_CLIENT_OWN_BITS)),
                      garage_unlock=dict(g_info, own_codes=dict(fs.EXPERIMENT_CLIENT_GARAGE_BITS)),

@@ -34,6 +34,19 @@ Layout .gunlk: +000 switch wrapper (experiment_switches.wrapper form, own routin
 +300 readable routine (mask EE), +400 writable routine (mask CC), +500 own switch routine, +600 status publisher,
 +700 page open. Data .gunlkd 0x200.
 
+08.12.2026 (LAUFZEIT-PRUEFUNG-2026-12-08.md Nr. 4, offline, not live-tested): region cache of the two routines. Pass 1
+called VirtualQuery (+ FXSAVE/FXRSTOR) up to 3 times per car in ONE frame. +300 and +400 now each keep the last region
+that passed (RD_BASE/RD_END for mask EE, WR_BASE/WR_END for mask CC, spare .gunlkd bytes +64..+73 BEHIND the published
+0x48 counter bytes; data_init is unchanged, all zero). [p, p+n) inside the cached range -> ZF = 1 without a system call;
+else VirtualQuery as before and, only when the range passed, BASE = mbi.BaseAddress (the page of p), END = BaseAddress +
+RegionSize (the end of the run of pages with the same state/protection). A hit therefore lies in exactly the range the
+last successful VirtualQuery of the SAME mask described; the two caches are separate, a readable region never answers a
+writable question. p + n with a carry never hits (and fails in the query path as before). Both ENDs are set to 0 at
+every due 2-s check ('due') and again at the start of pass 1 ('new'), so a cached region is used only inside one stub
+call (one frame of the game thread, both links E60AF7/E6073A run in Client::update); nothing survives to the next check.
+garage_server_shm_adapter keeps the uncached query_code on purpose (query_code without cache = the old bytes): at most
+18 queries per getter/report call there, its pointers are other players' objects across calls, .garsrv stays unchanged.
+
 27.11.2026 spaet (REVIEW-2026-11-27-ABEND.md G1, PAKET-EXPERIMENT-2026-11-18.md section 17): status page for the launcher fallback,
 without any process access from outside. Every stub call (6 on) ends in the publisher: once per process it opens a
 named page (pattern of qte_shm_candidate: lock cmpxchg STATE 0 -> 1, GetEnvironmentVariableA('THERUN_COOP_GARAGE_SHM')
@@ -87,6 +100,8 @@ ENTRY_PUBLISH, ENTRY_OPEN = 0x600, 0x700
 COUNTER_BYTES = BAD_INDEX + 4                      # 0x48: what the page carries at P_COUNTERS
 # 27.11. spaet: status page (open state, like qte_shm_candidate)
 STATE, REASON, VIEW, HANDLE, OPEN_TRIES, LAST_ERROR, BUSY = range(0x48, 0x64, 4)
+# 08.12.: region caches of the routines +300 / +400 (not on the status page, not in COUNTERS; END 0 = empty)
+RD_BASE, RD_END, WR_BASE, WR_END = range(0x64, 0x74, 4)
 NAME_BUF, ENV_NAME_AT = 0x80, 0xC0
 ENV_SHM = b'THERUN_COOP_GARAGE_SHM\0'
 PREFIX = b'Local\\TheRunCoop'
@@ -99,6 +114,7 @@ ST_NEW, ST_OPENING, ST_OPEN, ST_FAILED = 0, 1, 2, 3
 R_NONE, R_NO_ENV, R_BAD_NAME, R_CREATE, R_EXISTED, R_MAP, R_BAD_VIEW, R_NOT_FRESH = range(8)
 DATA_SIZE = 0x200
 assert BAD_INDEX + 4 <= fs.FLAGS and fs.NAME + len(fs.ENV_NAME) <= DATA_SIZE
+assert BUSY + 4 <= RD_BASE and COUNTER_BYTES <= RD_BASE and WR_END + 4 <= NAME_BUF
 assert BUSY + 4 <= NAME_BUF and NAME_BUF + NAME_MAX <= ENV_NAME_AT and ENV_NAME_AT + len(ENV_SHM) <= fs.FLAGS
 assert P_COUNTERS + COUNTER_BYTES <= PAGE
 COUNTERS = (('calls', CALLS), ('passes', PASSES), ('unlocked', UNLOCKED), ('last_array', LAST_ARRAY),
@@ -121,10 +137,18 @@ def _a(c, op, value):
     c.emit(op); c.data += struct.pack('<I', value & 0xFFFFFFFF)
 
 
-def query_code(c, mask, p):
+def query_code(c, mask, p, cache=None):
     """scene_load_hold_adapter.readable_code with the protection mask as a parameter and label prefix p (mask EE gives
     exactly its bytes, test_garage_unlock_native_adapter). eax = first byte, ecx = count; ZF = 1 when the range lies
-    in one committed region whose protection has a bit of mask and is neither NOACCESS nor GUARD. Keeps all registers."""
+    in one committed region whose protection has a bit of mask and is neither NOACCESS nor GUARD. Keeps all registers.
+    cache = (VA of BASE, VA of END) (08.12., code 6 only): a range inside [BASE, END) returns ZF = 1 at once; a range
+    that passes VirtualQuery stores BASE = mbi.BaseAddress, END = BaseAddress + RegionSize. Without cache: the old bytes."""
+    if cache:
+        c.emit('52' '89c2' '01ca'); c.branch('0f82', p + 'slow')     # push edx; edx = p + n; carry -> query path (bad)
+        _a(c, '3b05', cache[0]); c.branch('0f82', p + 'slow')        # p < BASE
+        _a(c, '3b15', cache[1]); c.branch('0f87', p + 'slow')        # p + n > END (END 0 = empty: always)
+        c.emit('5a' '39c0' 'c3')                                     # pop edx; ZF = 1; ret
+        c.label(p + 'slow'); c.emit('5a')
     c.emit('50515257')
     c.emit('81ec300200008d7c241f83e7f00fae07')
     c.emit('83ec1c')
@@ -137,6 +161,8 @@ def query_code(c, mask, p):
     c.emit('8b04240344240c')
     c.emit('8b942458020000' '03942454020000'); c.branch('0f82', p + 'bad')
     c.emit('39d0'); c.branch('0f82', p + 'bad')
+    if cache:                                                        # passed: eax = region end, [esp] = BaseAddress
+        c.emit('8b1424'); _a(c, '8915', cache[0]); _a(c, 'a3', cache[1])
     c.emit('39c0'); c.branch('e9', p + 'done')
     c.label(p + 'bad'); c.emit('85e4')
     c.label(p + 'done')
@@ -162,6 +188,7 @@ def _unlock(c, code, data, previous):
     c.label('due')
     _a(c, 'a3', d(LAST_TICK)); _a(c, 'c705', d(ARMED)); c.data += struct.pack('<I', 1)
     _a(c, 'ff05', d(CHECKS))
+    _a(c, '8325', d(RD_END)); c.emit('00'); _a(c, '8325', d(WR_END)); c.emit('00')   # 08.12.: region caches empty
     # online: [2888F7C] != 0, byte +8 == 0, dword +A4 == 3
     _a(c, 'a1', ONLINE); c.emit('85c0'); c.branch('0f84', 'offline')
     c.emit('83c008'); _check(c, code, 0xA0, 'not_ready')            # [online+8, online+A8)
@@ -185,6 +212,7 @@ def _unlock(c, code, data, previous):
     _a(c, 'ff05', d(SAME)); c.branch('e9', 'done')
     # pass 1: read and check every car, write nothing
     c.label('new')
+    _a(c, '8325', d(RD_END)); c.emit('00'); _a(c, '8325', d(WR_END)); c.emit('00')   # 08.12.: caches empty per pass
     c.emit('31db' '83caff')                                          # ebx = i = 0; edx = last checked VT = -1
     c.label('p1')
     c.emit('39fb'); c.branch('0f83', 'p2_start')
@@ -305,8 +333,8 @@ def make_code(code, data, previous):
                    code + ENTRY_UNLOCK, previous)
     out = bytearray(w + b'\xcc' * (ENTRY_UNLOCK - len(w)))
     for entry, make in ((ENTRY_UNLOCK, lambda c: _unlock(c, code, data, previous)),
-                        (ENTRY_READABLE, lambda c: query_code(c, READABLE_MASK, 'rd_')),
-                        (ENTRY_WRITABLE, lambda c: query_code(c, WRITABLE_MASK, 'wr_'))):
+                        (ENTRY_READABLE, lambda c: query_code(c, READABLE_MASK, 'rd_', (data + RD_BASE, data + RD_END))),
+                        (ENTRY_WRITABLE, lambda c: query_code(c, WRITABLE_MASK, 'wr_', (data + WR_BASE, data + WR_END)))):
         if len(out) > entry: raise ValueError('entry %X overlaps' % entry)
         out += b'\xcc' * (entry - len(out))
         c = Code(code + entry); make(c); out += c.finish()

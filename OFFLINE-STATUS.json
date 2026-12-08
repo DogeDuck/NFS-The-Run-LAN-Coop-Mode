@@ -1,6 +1,6 @@
 {
-  "version": "0.7.17-TEST",
-  "client_sha256": "5507e4f99cd14338f3d22c93f2e3a1323cda4a610950ee92ca02a147068ab60a",
+  "version": "0.7.18-TEST",
+  "client_sha256": "eb6bbf64767adea4ef1ee14ba9a8d8f928b9813b67ef0df50c22cbb33d27d51c",
   "server_sha256": "57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75",
   "client": {
     "post_finish_stop": {
@@ -39,7 +39,7 @@
     "sequence_gate": false,
     "gameplay_verified": false,
     "experiment": {
-      "sha256": "72c7004d2b21a2ba972d8526b3f1b855a10a848765c9e1113d6a0dc68ed9633d",
+      "sha256": "6c424436d34da8f14240b42fb03fd117349fe85dd2afa9bdb84e38056fffaf62",
       "switch_code": "0x2ba8000",
       "switch_data": "0x2baa000",
       "routine": "0x2ba8800",
@@ -302,11 +302,19 @@
           "wrapper": "0x2ba8740",
           "fix": "0x2bc5000",
           "off": "0x2b8e000"
+        },
+        {
+          "letter": "2",
+          "kind": "call",
+          "site": "0x991237",
+          "wrapper": "0x2ba8780",
+          "fix": "0x2bc3080",
+          "off": "0x98d300"
         }
       ],
       "modes": {
         "A": "mode HYBRID",
-        "T": "mode ALL_CLIENTS",
+        "T": "mode ALL_CLIENTS, t_hero_151 (origin drop, latch hold)",
         "U": "mode 3 (takeover + camera)",
         "Q": "every challenge mode",
         "J": "mode ON",
@@ -318,10 +326,10 @@
         "Y": "mode ON",
         "M": "minimap follows requested_visible",
         "W": "24 rows without 1.51, mode 3",
-        "X": "mode INTRO (2.5, 6.1, 6.21)",
-        "2": "own record (.ac26tm)",
+        "X": "mode INTRO (2.5, 6.1, 6.21), release follow EF1AFF",
+        "2": "own record (.ac26tm) + try-again getter 991237 (.ac26tm+80)",
         "3": "current-rival filter (.btlrg)",
-        "7": "catch-up per player (own codes 7 off, 9 part 1 only)",
+        "7": "catch-up per player (own codes 7 off, 9 part 1 only); part 7: snapback check void in the pause menu",
         "6": "garage unlock in the client (own code 6 off -> Unlock-Coop-Garage.ps1 as before); menu link E6073A (also before the first stage)",
         "8": "QTE mirror over the named page THERUN_COOP_SHM (own code 8 off -> static block, qte_mirror_net.ps1 as before)",
         "Y+": "Jack mesh rebind 8D5DF9 under Y, mode 0 (0 = count only)",
@@ -330,7 +338,9 @@
         "QS": "Quit MP 887A60 / Select 8F79E0 in a LAN client, modes 1/1 (no letter, 0 = native)",
         "PG": "parenting child guard 814A47, mode 1 (no letter, 1 = skip a child without pose, 0 = native)",
         "PL": "parenting camera loop 8149AB, mode 2 (no letter, 2 = skipped on the LAN host only, 1 = skipped in LAN, 0 = native)",
-        "CM": "checkpoint race music 5D7127, mode 1 (no letter, 1 = a stage only moves up in a LAN client, 2 = observe, 0 = native)"
+        "CM": "checkpoint race music 5D7127, mode 1 (no letter, 1 = a stage only moves up in a LAN client, 2 = observe, 0 = native)",
+        "A++": "scene AI relay at slots 247E9C4/247E9D4 under A, mode 0x3B (0x3B = intro + mid scenes, ghost, host hero, destructor; 0 = native)",
+        "OG": "orphan AI release 0x2ba10de waits while the relay owns a car (no letter; idle without A)"
       },
       "e_replay": [
         "0x2ba9000",
@@ -344,6 +354,15 @@
         "on": "0x2bc3000",
         "off": "0x2b7a000",
         "stats": "0x2bc4000"
+      },
+      "tryagain": {
+        "getter": 45887616,
+        "stats": 45891600,
+        "off": 10015488,
+        "site": "0x991237",
+        "suggested_code": "2",
+        "placement": ".ac26tm+80 / .ac26td+10",
+        "gameplay_verified": false
       },
       "battle": {
         "on": "0x2bc5000",
@@ -392,6 +411,16 @@
             4000,
             12000
           ]
+        },
+        "pause_guard": {
+          "code": "0x2bc7000",
+          "data": "0x2bc9000",
+          "guard": "0x2bc857a",
+          "init": "0x2bc8f78",
+          "stale": "0x2bc9740",
+          "code_size": "0x1ffa",
+          "data_size": "0x780",
+          "switches": "code 7 / 9 off, Part 5 MODE OFF off (as Part 6)"
         },
         "own_codes": {
           "7": 1,
@@ -492,7 +521,7 @@
       },
       "client_pair_0512": {
         "code": "0x2bd1000",
-        "data": "0x2bd2000",
+        "data": "0x2bd3000",
         "sections": [
           ".p0512c",
           ".p0512d"
@@ -506,7 +535,7 @@
           "wrapper": "0x2bd1000",
           "stub": "0x2bd1060",
           "native": "0x2bd1040",
-          "counters": "0x2bd2000",
+          "counters": "0x2bd3000",
           "mode": 3
         },
         "quit_select": {
@@ -515,7 +544,7 @@
           "site_b": "0x8f79e0",
           "stub_a": "0x2bd1400",
           "stub_b": "0x2bd1480",
-          "stats": "0x2bd2100",
+          "stats": "0x2bd3100",
           "quit_mode": 1,
           "select_mode": 1
         },
@@ -526,14 +555,14 @@
           "previous": "0xee1fd0",
           "wrapper": "0x2bd1800",
           "stub": "0x2bd1840",
-          "stats": "0x2bd2200",
+          "stats": "0x2bd3200",
           "mode": 1
         },
         "parenting_guard": {
           "letter": null,
           "site": "0x814a47",
           "stub": "0x2bd1e00",
-          "stats": "0x2bd2300",
+          "stats": "0x2bd3300",
           "mode": 1,
           "loop_site": "0x8149ab",
           "loop_stub": "0x2bd1ec0",
@@ -543,8 +572,37 @@
           "letter": null,
           "site": "0x5d7127",
           "stub": "0x2bd1500",
-          "stats": "0x2bd2380",
+          "stats": "0x2bd3380",
           "mode": 1
+        },
+        "scene_ai_relay": {
+          "letter": "A",
+          "bit": "0x1",
+          "slots": [
+            "0x247e9c4",
+            "0x247e9d4"
+          ],
+          "previous": [
+            "0x8d3eb0",
+            "0x8ca8c0"
+          ],
+          "wrappers": [
+            "0x2bd2000",
+            "0x2bd2040"
+          ],
+          "stub": "0x2bd2080",
+          "dtor_stub": "0x2bd2500",
+          "stats": "0x2bd3400",
+          "mode": "0x3b",
+          "rows": 14
+        },
+        "orphan_guard": {
+          "letter": null,
+          "site": "0x2ba10de",
+          "block": "0x2ba11da",
+          "stub": "0x2bd2c00",
+          "owner": "0x2bd343c",
+          "counter": "0x2bd3920"
         },
         "wired": true,
         "installed": false,
@@ -1087,5 +1145,5 @@
   "never_publish": false,
   "same_images_as": "0.7.15-EXPERIMENT",
   "live_tested_as": null,
-  "release_notes": "RELEASE-NOTES-0.7.17-TEST-DE/EN.md"
+  "release_notes": "RELEASE-NOTES-0.7.18-TEST-DE/EN.md"
 }

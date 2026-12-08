@@ -1,3 +1,70 @@
+# v0.7.18-TEST: in-race scenes for everybody, 2.5 intro, TRY AGAIN in checkpoint races, 1.51 final jump
+
+**Both players need exactly this version.** Otherwise the launcher reports "incompatible".
+
+**Not live-tested yet.** It builds on the live session of 7 Dec with v0.7.17-TEST on two PCs. The changes in this
+version are checked offline only (package check, emulation on the real program files). Every new fix can be switched
+off on its own on the launcher page "Fixes (Test)".
+
+## New since v0.7.17-TEST
+
+### Launcher preset
+- **W and I are now off.** New preset `QEWHIO680F`.
+  - During an in-race scene everybody sees the scene again and the AI drives every car, as in the original game.
+  - Before, the AI takeover and the scene only happened for the player who triggered it. The others kept control and
+    could drive into the scene car.
+- **X stays on and now lets go** (code `X`):
+  - In the 2.5 intro X moved the scripted path onto the host car and never let go. Afterwards the host car jumped and
+    flipped for about 20 seconds.
+  - Now X lets go with the intro's own release. The host starts 2.5 rolling out of the intro, the guest from the grid.
+- **Saved choice:** on the first start the launcher applies the new preset once (W and I off). Your own changes stay:
+  whoever had unticked X keeps X off; whoever ticks W or I again afterwards keeps that.
+
+### New fixes (experimental, can be switched off)
+- **TRY AGAIN in checkpoint races** (code `2`):
+  - The verdict now uses your own finish time, even if it arrives up to 0.7 s after the "race over" event.
+  - Nobody should get "Try Again" with time left any more. It hit host and guest alike.
+- **Scenes during a race** (code `A`, e.g. 3.1, 11.4, 13.41):
+  - For scenes without an AI handover in the original, the AI drives the other players' cars until the scene ends.
+  - The old 6-second AI handback waits that long. The AI only takes cars that are still in the game.
+- **13.41 tunnel** (part of code `7`): whoever opens the pause menu right after the start is no longer placed behind the
+  wrong car at the tunnel entry.
+- **1.51 final jump** (code `T`, rebuilt):
+  - Whoever reaches the finish first does the final jump in their own car.
+  - Before, the car was put in a wrong place for a moment and then the AI Camaro jumped.
+  - The jump path now holds until the scene ends. It lets go after 30 seconds at most if the scene hangs.
+- **B and U stay on** (1.51 hilltop and jump): without them the player further away loses control and the race restarts
+  for both.
+
+### Background
+- **Garage** (code `6`): unlocking the cars needs far fewer system calls.
+- **Helper programs next to the game:**
+  - They check less often after the garage unlock.
+  - They no longer stop when writing their status file fails once.
+  - The QTE mirror keeps its target list and survives a write error.
+
+### Unchanged from v0.7.17-TEST
+Everything from v0.7.17-TEST stays; the list is in PATCH-NOTES-EN.md right below this entry.
+
+## Known issues
+- **Headlights:** the guest still sees the host's car without lights.
+- **Short freezes in fullscreen:** on 7 Dec there were short freezes, only in exclusive fullscreen, not in windowed mode.
+  Use the game's windowed mode.
+- **1.51, start of the intro:** for the first seconds only the host sees Jack, then both do.
+- **1.51, end of the intro:** after driving out, the guest briefly lands in the side street and is then put on their lane.
+- **1.51, crash:** instead of the checkpoint you go back to the start of the event, both players.
+- **1.51, hilltop:** the cutscene only plays for the player who passes first.
+- **1.51, final scene:** for the second player it does not always show their own car.
+- **Pause menu:** in co-op the game does not pause, the AI keeps driving.
+- **Trains** are simulated on each client separately and are not in the same place everywhere. That is how the original
+  works.
+
+## Corrections to older notes
+- **"A player in the pause menu can cause TRY AGAIN"** (v0.7.15 to v0.7.17): wrong. On 7 Dec the guest was driving when
+  they got "Try Again". The cause was the order of the messages, see code `2`.
+- **"Two separate PCs: not re-checked"** (v0.7.15 to v0.7.17): on 7 Dec a whole session ran on two PCs over Radmin,
+  without a black screen.
+
 # v0.7.17-TEST: 1.51 without black screens or crashes, Jack visible, Quit/Select, checkpoint music, setup with the LAN base
 
 **Both players need exactly this version.** Otherwise the launcher reports "incompatible".

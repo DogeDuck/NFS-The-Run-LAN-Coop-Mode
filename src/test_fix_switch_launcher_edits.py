@@ -155,12 +155,12 @@ class Catalog(unittest.TestCase):
     def test_default_is_the_first_test_recommendation(self):
         # 25.11. binding letter plan: H Q E O off; 27.11. abends (review G1/G2): 6 off too, the script stays the default;
         # 29.11.: 8 off too, qte_mirror_net.ps1 stays the default QTE mirror; 0 (3.52 traffic hold, server) off too
-        self.assertEqual(e.DEFAULT_OFF, 'HQEO680F')                               # 29.11. late: F (garage over the page) off, too
-        self.assertEqual(set(e.default_off()), {'H', 'Q', 'E', 'O', '6', '8', '0', 'F'})
+        self.assertEqual(e.DEFAULT_OFF, 'HQEOWI680F')                             # 29.11. late: F off; 08.12.: W and I off (X on)
+        self.assertEqual(set(e.default_off()), {'H', 'Q', 'E', 'O', 'W', 'I', '6', '8', '0', 'F'})
         self.assertTrue({'H', 'Q', 'E', 'O'} <= set(e.default_off()))             # the 25.11. letters stay off
         letters = ''.join(r[0] for r in e.catalog())
-        self.assertEqual(e.default_off(), ''.join(k for k in letters if k in 'HQEO680F'))   # catalog order
-        self.assertEqual(e.default_off(), 'QEHO680F')
+        self.assertEqual(e.default_off(), ''.join(k for k in letters if k in 'HQEOWI680F'))   # catalog order
+        self.assertEqual(e.default_off(), 'QEWHIO680F')
         for on in '79C12345D': self.assertNotIn(on, e.default_off())              # every other code stays on (02.12.: D too)
 
     def test_33_codes_fit_31_per_process(self):
@@ -173,7 +173,7 @@ class Catalog(unittest.TestCase):
         self.assertLessEqual(len(LETTERS), 63)
         self.assertEqual(set(LETTERS) | set(fs.BITS), set(fs.CODES))                      # every code is taken
         self.assertEqual(fs.RESERVED, {}); self.assertEqual(e.lan_kick_bits(), dict(x.LAN_KICK_BITS))
-        self.assertNotIn('D', e.default_off()); self.assertEqual(e.default_off(), 'QEHO680F')
+        self.assertNotIn('D', e.default_off()); self.assertEqual(e.default_off(), 'QEWHIO680F')
 
     def test_c_text_says_no_timeout_and_server_restart(self):
         """Review 26.11. Befund 4: C stays on by default, the text tells how to leave a hanging garage."""
@@ -193,7 +193,7 @@ class Catalog(unittest.TestCase):
         rows = {r[0]: r for r in e.catalog()}
         self.assertEqual({k: rows[k][1] for k in '12345'}, {'1': 'Server', '2': 'Client', '3': 'Client', '4': 'Server', '5': 'Server'})
         for k in '2345': self.assertEqual(rows[k][2:], e.DESCRIPTIONS[k])
-        self.assertEqual(e.default_off(), 'QEHO680F')                             # 27.11. abends: 6 off; 29.11.: 8 and 0 off; late: F
+        self.assertEqual(e.default_off(), 'QEWHIO680F')                             # 27.11. abends: 6 off; 29.11.: 8 and 0 off; late: F
         self.assertEqual(rows['0'][1:], ('Server',) + e.DESCRIPTIONS['0'])
         text = (e.TOOLS / 'Coop-FixSwitch.ps1').read_text(encoding='utf-8-sig')
         words = text[text.index('$script:CoopFixSwitchWords=@('):]
@@ -264,13 +264,17 @@ class G5PackageCheck(unittest.TestCase):
         r = e.check_dir(PKG)
         self.assertTrue(r['ok'], r); self.assertIn(r['g5_coupling'], (True, False)); self.assertIn(r['help_tooltips'], (True, False))
 
-    def fake(self, tmp, version, flags=None, kinds=None):
+    def fake(self, tmp, version, flags=None, kinds=None, save=None):
         pkg = Path(tmp) / ('pkg-%d' % time.perf_counter_ns()); pkg.mkdir()
         (pkg / 'package-manifest.json').write_text(json.dumps(dict({'version': version}, **(flags or {}))), encoding='utf-8')
         for name in e.FILES: (pkg / name).write_bytes(e.packaged_file(name))
         for name in e.EDITS: (pkg / name).write_bytes(b'x ' + e.MARKER[name] + b' y')
         for name, kind in (kinds or {}).items():
             (pkg / name).write_bytes(e.packaged_file(name, **{kind: True}) if kind else e.packaged_file(name) + b'# changed\r\n')
+        # 08.12. (FixPreset): the launcher's save line from the same build as Coop-FixSwitch.ps1, unless given ('new', 'old', '' = none)
+        if save is None: save = 'old' if (kinds or {}).get('Coop-FixSwitch.ps1') in PresetPackageCheck.OLDER else 'new'
+        line = {'new': e.SAVE_PRESET, 'old': e.SAVE_KNOWN, '': ''}[save]
+        (pkg / 'Connect-Coop.ps1').write_bytes(b'x ' + e.MARKER['Connect-Coop.ps1'] + b' ' + line.encode('utf-8') + b'\r\n')
         return pkg
 
     def test_check_dir_rules(self):
@@ -312,7 +316,8 @@ class HelpPackageCheck(unittest.TestCase):
         lines = lambda name, **kw: e.packaged_file(name, **kw)[3:].decode('utf-8').split('\r\n')
         for name in e.TIP_FILES:
             with self.subTest(name=name):
-                new, old = lines(name), lines(name, before_help=True)
+                # 08.12.: a BEFORE_HELP copy predates FixPreset, too; the tooltips are compared with the copy just before FixPreset
+                new, old = lines(name, before_preset=True), lines(name, before_help=True)
                 for mark in self.MARKS[name]: self.assertIn(mark, '\n'.join(new)); self.assertNotIn(mark, '\n'.join(old))
                 self.assertEqual(e.packaged_file(name, before_g5=True), e.packaged_file(name, before_g5=True, before_help=True))
                 if name == 'Coop-FixSwitch.ps1':                                         # only the catalog rows differ
@@ -369,6 +374,102 @@ class HelpPackageCheck(unittest.TestCase):
             written = e.apply_dir(pkg)
             self.assertTrue(all(written[n] for n in e.TIP_FILES), written)                            # a rebuild writes the new copies
             self.assertEqual(e.check_dir(pkg)['help_tooltips'], True)
+
+
+def connect_save_line():
+    """08.12.: the FixOff/FixKnown/FixPreset save line of Connect-Coop.ps1 as the Connect-Coop.ps1 pairs leave it (list order)."""
+    text = "    # Persoenlich: Grafik-Werte fuer die Definitive-Edition-INI.\n"
+    for old, new in e.EDITS['Connect-Coop.ps1']:
+        if text.count(old) == 1: text = text.replace(old, new)
+    lines = [line for line in text.split('\n') if "$s['FixOff']" in line]
+    assert len(lines) == 1, text
+    return lines[0]
+
+
+class PresetPackageCheck(unittest.TestCase):
+    """08.12. (VORAUSWAHL-UEBERNAHME-2026-12-08.md): Connect-Coop.ps1 saves FixPreset, Coop-FixSwitch.ps1 reads it. BEFORE_PRESET
+    gives Coop-FixSwitch.ps1 as built before; check_dir accepts it only together with the old save line and only in a
+    '*-EXPERIMENT' package (like BEFORE_G5). Pure Python, temp folders only."""
+    OLDER = ('before_preset', 'before_help', 'before_g5', 'name_only')     # every copy from before 08.12.
+    MARKS = ('VORAUSWAHL-UEBERNAHME', 'FixPreset', 'Redefault', '$script:CoopFixSwitchLegacyDefaultOff', '$Preset')
+    fake = G5PackageCheck.fake
+
+    def test_before_preset_copy(self):
+        self.assertEqual(set(e.BEFORE_PRESET), {'Coop-FixSwitch.ps1'})
+        lines = lambda **kw: e.packaged_file('Coop-FixSwitch.ps1', **kw)[3:].decode('utf-8').split('\r\n')
+        new, old = lines(), lines(before_preset=True)
+        for mark in self.MARKS: self.assertIn(mark, '\n'.join(new)); self.assertNotIn(mark, '\n'.join(old))
+        self.assertIn(e.OLD_SETTING.replace('\n', '\r\n'), '\r\n'.join(old))
+        self.assertIn(e.catalog_block().replace('\n', '\r\n'), '\r\n'.join(old))                     # same catalog
+        # the only lines FixPreset changed (as they read before 08.12.); everything else was only added
+        self.assertEqual(set(old) - set(new), {
+            '#   behalten ihre Buchstaben.',
+            'function Resolve-CoopFixSwitchSetting([AllowNull()]$Saved,[AllowNull()]$Known){',
+            "    if($null -eq $Saved){return [ordered]@{Off=$default;Source='default';NewLetters=''}}",
+            "    if($Saved -isnot [string] -or $Saved -notmatch '^[A-Za-z0-9]{0,63}$'){return [ordered]@{Off=$default;Source='invalid';NewLetters=''}}",
+            "    $upper=$Saved.ToUpperInvariant();$off='';$new=''",
+            '        if($knownLetters.IndexOf($letter) -ge 0){if($upper.IndexOf($letter) -ge 0){$off+=$letter}}',
+            '        else{$new+=$letter;if($default.IndexOf($letter) -ge 0){$off+=$letter}}',
+            "    return [ordered]@{Off=$off;Source='saved';NewLetters=$new}",
+            '    $saved=$null;$known=$null',
+            "    }catch{return [ordered]@{Off=(ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff);Source='unreadable';NewLetters=''}}",
+            '    return Resolve-CoopFixSwitchSetting $saved $known'})
+        self.assertLess(len(old), len(new))
+        for kind in self.OLDER[1:]:                                                     # the older copies lack it as well
+            with self.subTest(kind=kind):
+                data = e.packaged_file('Coop-FixSwitch.ps1', **{kind: True}).decode('utf-8-sig')
+                for mark in self.MARKS: self.assertNotIn(mark, data)
+        self.assertEqual(e.packaged_file('Coop-FixSwitch.ps1', before_help=True), e.packaged_file('Coop-FixSwitch.ps1', before_help=True, before_preset=True))
+        for name in ('Coop-FixSwitchDialog.ps1', 'Coop-FixSwitchExport.ps1'):           # only Coop-FixSwitch.ps1 changed
+            self.assertEqual(e.packaged_file(name, before_preset=True), e.packaged_file(name))
+        with self.assertRaises(ValueError): e.before_preset_text('Coop-FixSwitch.ps1', 'a source without FixPreset')   # drift is loud
+        self.assertIn("$script:CoopFixSwitchLegacyDefaultOff='QEHO680F'", '\n'.join(new))           # the preset of every save before 08.12.
+
+    def test_save_line_pair(self):
+        """The extra pair is the last Connect-Coop.ps1 pair and anchors on the line the FixKnown pair writes."""
+        self.assertEqual(e.EDITS['Connect-Coop.ps1'][-1][0], e.SAVE_KNOWN + '\n')
+        self.assertTrue(e.EDITS['Connect-Coop.ps1'][-1][1].startswith(e.SAVE_PRESET))
+        self.assertEqual(sum(e.SAVE_KNOWN in new for _old, new in e.EDITS['Connect-Coop.ps1'][:-1]), 1)
+        self.assertNotIn(e.SAVE_KNOWN, e.SAVE_PRESET)                                   # the two lines never match each other
+        line = connect_save_line()
+        self.assertEqual(line, "    if($script:CoopFixSwitchesEnabled){$s['FixOff']=[string]$script:CoopFixOff;" + e.SAVE_PRESET
+                         + '   # 08.12.: Vorauswahl beim Speichern (FixPreset)')
+        pkg = edited_package()['pkg']                                                   # the edited experiment copy
+        c = (pkg / 'Connect-Coop.ps1').read_bytes()
+        self.assertEqual((c.count(e.SAVE_PRESET.encode()), c.count(e.SAVE_KNOWN.encode())), (1, 0))
+        self.assertEqual(e.check_dir(pkg)['fix_preset'], True)
+
+    def test_check_dir_rules(self):
+        cases = ((('0.7.15-EXPERIMENT', None, {}, None), (True, True)),
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_preset'}, None), (True, False)),     # built before 08.12.
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_preset'}, 'new'), (False, None)),    # mixed: never from one build
+                 (('0.7.15-EXPERIMENT', None, {}, 'old'), (False, None)),        # reader without writer: own W/I choices would flip back
+                 (('0.7.15-EXPERIMENT', None, {}, ''), (False, None)),           # no save line at all
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_help', 'Coop-FixSwitchDialog.ps1': 'before_help'}, None), (True, False)),
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_g5', 'Coop-FixSwitchDialog.ps1': 'before_g5'}, None), (True, False)),
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'name_only'}, None), (True, False)),
+                 (('0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': None}, None), (False, None)),   # any other bytes
+                 (('0.7.17-TEST', {'fix_switches': True}, {}, None), (True, True)),
+                 (('0.7.17-TEST', {'fix_switches': True}, {'Coop-FixSwitch.ps1': 'before_preset'}, None), (False, None)),   # public: only the new copies
+                 (('0.7.17-TEST', {'fix_switches': True}, {}, 'old'), (False, None)))
+        with tempfile.TemporaryDirectory() as tmp:
+            for (version, flags, kinds, save), (ok, preset) in cases:
+                with self.subTest(version=version, kinds=kinds, save=save):
+                    r = e.check_dir(self.fake(tmp, version, flags, kinds, save))
+                    self.assertEqual((r['ok'], r['fix_preset']), (ok, preset), r)
+                    if kinds == {'Coop-FixSwitch.ps1': 'before_preset'} and ok:      # the copy before 08.12. has G/5 and the tooltips
+                        self.assertEqual((r['g5_coupling'], r['help_tooltips']), (True, True))
+            pkg = self.fake(tmp, '0.7.15-EXPERIMENT', None, {'Coop-FixSwitch.ps1': 'before_preset'})
+            self.assertEqual({n: e.file_kind(pkg, n) for n in e.TIP_FILES}, {'Coop-FixSwitch.ps1': 'before_preset', 'Coop-FixSwitchDialog.ps1': 'current'})
+
+    @unittest.skipUnless(PKG.is_dir(), 'experiment package not built')
+    def test_built_experiment_has_one_save_line(self):
+        """The experiment built 06.12. 16:42 carries the old save line; a rebuild the new one. check_dir: fix_preset False/True."""
+        c = (PKG / 'Connect-Coop.ps1').read_bytes()
+        self.assertEqual(c.count(e.SAVE_PRESET.encode()) + c.count(e.SAVE_KNOWN.encode()), 1)
+        if not any(e.catalog_block(help=h).replace('\n', '\r\n').encode('utf-8') in (PKG / 'Coop-FixSwitch.ps1').read_bytes() for h in (True, False)):
+            self.skipTest('catalog changed since the package was built (rebuild pending)')
+        self.assertEqual(e.check_dir(PKG)['fix_preset'], e.SAVE_PRESET.encode() in c)
 
 
 PURE = r"""
@@ -435,7 +536,7 @@ $o.Protect2=Protect-CoopFixSwitchText ('{"Nickname":"Yasin","HostNickname":"Stra
 # 03.12. (KOPPLUNG-G5-2026-12-03.md): G off in the host's game -> 5 off in the host's server; a guest only warns
 function G5Short($r){[ordered]@{Role=$r.Role;Source=$r.Source;Managed=$r.Managed;Client=$r.Client;Server=$r.Server;Coupled=$r.Coupled;HostServer=$r.HostServer;Warnings=(@($r.Warnings) -join ' | ')}}
 $g5file=Join-Path '%(dir)s' 'g5-launcher.json'
-[ordered]@{FixOff='G';FixKnown=$all}|ConvertTo-Json|Set-Content -LiteralPath $g5file -Encoding UTF8
+[ordered]@{FixOff='G';FixKnown=$all;FixPreset=$script:CoopFixSwitchDefaultOff}|ConvertTo-Json|Set-Content -LiteralPath $g5file -Encoding UTF8   # 08.12.: saved with this launcher
 $g5saved=Read-CoopFixSwitchSetting $g5file
 $g5peer=@{FixServer='HO0F'}
 $o.G5=[ordered]@{
@@ -475,6 +576,42 @@ $o.G5Raw30=G5Short (Get-CoopFixSwitchEnvironment -Role Host -Inherited $g5raw.Su
 # an older catalog without 5 (or G): nothing is coupled
 $g5catalog=$script:CoopFixSwitchCatalog;$script:CoopFixSwitchCatalog=@($g5catalog|Where-Object{$_.Letter -ne '5'})
 try{$o.G5NoCode=G5Short (Get-CoopFixSwitchEnvironment -Role Host -FixOff 'G')}finally{$script:CoopFixSwitchCatalog=$g5catalog}
+# 08.12. (VORAUSWAHL-UEBERNAHME-2026-12-08.md): FixPreset. A saved choice follows a changed preset only where it still followed
+# the preset it was saved under; without FixPreset that was QEHO680F.
+$pf=Join-Path '%(dir)s' 'preset-launcher.json'
+function PresetRead($Data){$Data|ConvertTo-Json|Set-Content -LiteralPath $pf -Encoding UTF8;return (Read-CoopFixSwitchSetting $pf)}
+$o.Preset=[ordered]@{Legacy=$script:CoopFixSwitchLegacyDefaultOff
+  Never=(PresetRead ([ordered]@{Nickname='X'}))
+  Untouched=(PresetRead ([ordered]@{FixOff='QEHO680F';FixKnown=$all}))            # the launcher.json of a player from before 08.12.
+  OwnWOff=(PresetRead ([ordered]@{FixOff='QEHO680FW';FixKnown=$all}))
+  OwnIOff=(PresetRead ([ordered]@{FixOff='QEHO680FI';FixKnown=$all}))
+  OwnXOff=(PresetRead ([ordered]@{FixOff='QEHO680FX';FixKnown=$all}))
+  OwnQOn=(PresetRead ([ordered]@{FixOff='EHO680F';FixKnown=$all}))
+  AllOn=(PresetRead ([ordered]@{FixOff='';FixKnown=$all}))
+  NoKnown=(PresetRead ([ordered]@{FixOff='QEHO680F'}))
+  KnownWithoutWI=(PresetRead ([ordered]@{FixOff='QEHO680F';FixKnown=($all -replace '[WI]','')}))
+  NewWIOn=(PresetRead ([ordered]@{FixOff='QEHO680F';FixKnown=$all;FixPreset=$script:CoopFixSwitchDefaultOff}))
+  NewAllOn=(PresetRead ([ordered]@{FixOff='';FixKnown=$all;FixPreset=$script:CoopFixSwitchDefaultOff}))
+  NewAnyCase=(PresetRead ([ordered]@{FixOff='qeho680f';FixKnown=$all;FixPreset='f086oihweq'}))
+  OldGiven=(PresetRead ([ordered]@{FixOff='QEHO680F';FixKnown=$all;FixPreset='QEHO680F'}))
+  Invalid=(PresetRead ([ordered]@{FixOff='QEHO680F';FixKnown=$all;FixPreset='Q;E'}))
+  Null=(PresetRead ([ordered]@{FixOff='QEHO680F';FixKnown=$all;FixPreset=$null}))
+  Number=(PresetRead ([ordered]@{FixOff='QEHO680F';FixKnown=$all;FixPreset=5}))
+  InvalidSaved=(PresetRead ([ordered]@{FixOff='A;calc';FixKnown=$all}))
+  Omitted=(Resolve-CoopFixSwitchSetting 'QEHO680F' $all)}
+# a later preset change works the same way (here: E on again, X off)
+$presetNow=$script:CoopFixSwitchDefaultOff
+try{$script:CoopFixSwitchDefaultOff='QWHIO680FX'
+  $o.Preset.Later=[ordered]@{Follow=(Resolve-CoopFixSwitchSetting 'QEWHIO680F' $all 'QEWHIO680F');OwnE=(Resolve-CoopFixSwitchSetting 'QWHIO680F' $all 'QEWHIO680F')
+    OwnX=(Resolve-CoopFixSwitchSetting 'QEWHIO680FX' $all 'QEWHIO680F');FromLegacy=(Resolve-CoopFixSwitchSetting 'QEHO680F' $all 'QEHO680F')}
+}finally{$script:CoopFixSwitchDefaultOff=$presetNow}
+# the exact save line of Connect-Coop.ps1 (fix_switch_launcher_edits pairs): saved once, the takeover is done; an own choice stays
+$script:CoopFixSwitchesEnabled=$true
+function PresetSave([string]$Off){$s=[ordered]@{};$script:CoopFixOff=$Off
+%(save)s
+  $s|ConvertTo-Json|Set-Content -LiteralPath $pf -Encoding UTF8
+  return [ordered]@{FixPreset=$s['FixPreset'];FixKnown=$s['FixKnown'];Back=(Read-CoopFixSwitchSetting $pf)}}
+$o.Preset.Save=[ordered]@{First=(PresetSave ([string]$o.Preset.Untouched.Off));Mine=(PresetSave 'QEHO680F')}
 $o|ConvertTo-Json -Depth 5
 """
 
@@ -489,7 +626,7 @@ class PureFunctions(unittest.TestCase):
         for name, exe in (('pwsh', PWSH), ('winps', WINPS)):
             if not exe: continue
             log = Path(cls.tmp) / ('log-' + name)
-            cls.results[name] = ps_json(exe, PURE % dict(dir=cls.tmp, log=log), cls.tmp)
+            cls.results[name] = ps_json(exe, PURE % dict(dir=cls.tmp, log=log, save=connect_save_line()), cls.tmp)
 
     @classmethod
     def tearDownClass(cls): shutil.rmtree(cls.tmp, ignore_errors=True)
@@ -520,6 +657,42 @@ class PureFunctions(unittest.TestCase):
             self.assertEqual((new['Off'], new['NewLetters']), (pick('A' + pick(DEFAULT, new_letters), LETTERS), new_letters))   # added later: recommendation
             self.assertEqual((number['Off'], number['Source']), (DEFAULT, 'invalid'))
             self.assertEqual((junk['Off'], junk['Source']), (DEFAULT, 'invalid'))
+            # 08.12.: a direct call without the third parameter takes nothing over (only Read-CoopFixSwitchSetting knows FixPreset)
+            self.assertEqual([x['Redefault'] for x in r['Resolve']], [''] * 6, runtime)
+
+    def test_preset_takeover(self):
+        """08.12. (VORAUSWAHL-UEBERNAHME-2026-12-08.md): the preset changed to QEWHIO680F (W and I off). A saved choice takes the
+        new state of a letter only where it still follows the preset it was saved under (FixPreset, missing = QEHO680F); an own
+        choice stays. Once saved again (FixPreset = the current preset) nothing is taken over any more."""
+        if 'W' not in CLIENT or 'I' not in SERVER: self.skipTest('W/I not in this catalog')
+        self.assertEqual(DEFAULT, 'QEWHIO680F')
+        for runtime, r in self.results.items():
+            with self.subTest(runtime=runtime):
+                p = r['Preset']
+                got = lambda key: (p[key]['Off'], p[key]['Source'], p[key]['NewLetters'], p[key]['Redefault'])
+                self.assertEqual(p['Legacy'], 'QEHO680F')
+                self.assertEqual(got('Never'), (DEFAULT, 'default', '', ''))                        # never saved: the preset
+                self.assertEqual(got('Untouched'), (DEFAULT, 'saved', '', 'WI'))                   # old preset untouched: W and I go off
+                self.assertEqual(got('OwnWOff'), (DEFAULT, 'saved', '', 'I'))                      # own W off stays, I follows
+                self.assertEqual(got('OwnIOff'), (DEFAULT, 'saved', '', 'W'))
+                self.assertEqual(got('OwnXOff'), (pick('QEWXHIO680F', LETTERS), 'saved', '', 'WI'))   # own X off stays, W and I follow
+                self.assertEqual(got('OwnQOn'), (pick('EWHIO680F', LETTERS), 'saved', '', 'WI'))      # own Q on stays
+                self.assertEqual(got('AllOn'), ('WI', 'saved', '', 'WI'))                           # per letter: W and I were never touched
+                self.assertEqual(got('NoKnown'), (DEFAULT, 'saved', '', 'WI'))
+                self.assertEqual(got('KnownWithoutWI'), (DEFAULT, 'saved', 'WI', ''))               # unknown letters: the preset as before
+                for key in ('NewWIOn', 'NewAnyCase', 'Invalid', 'Null', 'Number', 'Omitted'):     # saved with FixPreset / unusable value
+                    self.assertEqual(got(key), (pick('QEHO680F', LETTERS), 'saved', '', ''), key)
+                self.assertEqual(got('NewAllOn'), ('', 'saved', '', ''))                            # an "all on" saved since 08.12. stays
+                self.assertEqual(got('OldGiven'), (DEFAULT, 'saved', '', 'WI'))                    # FixPreset QEHO680F = missing
+                self.assertEqual(got('InvalidSaved'), (DEFAULT, 'invalid', '', ''))
+                later = p['Later']                                                                  # preset QWXHIO680F: E on, X off
+                self.assertEqual({k: (v['Off'], v['Redefault']) for k, v in later.items()},
+                                 {'Follow': ('QWXHIO680F', 'EX'), 'OwnE': ('QWXHIO680F', 'X'), 'OwnX': ('QWXHIO680F', 'E'),
+                                  'FromLegacy': ('QWXHIO680F', 'EWXI')})
+                first, mine = p['Save']['First'], p['Save']['Mine']
+                self.assertEqual((first['FixPreset'], first['FixKnown']), (DEFAULT, LETTERS))      # canonical preset, written by the launcher
+                self.assertEqual(first['Back'], {'Off': DEFAULT, 'Source': 'saved', 'NewLetters': '', 'Redefault': ''})   # once
+                self.assertEqual(mine['Back'], {'Off': pick('QEHO680F', LETTERS), 'Source': 'saved', 'NewLetters': '', 'Redefault': ''})   # W, I on again: stays
 
     def test_environment_for_host_and_guest(self):
         for runtime, r in self.results.items():
@@ -711,7 +884,7 @@ class PureFunctions(unittest.TestCase):
                 self.g5(r, ('LocalG', 'Guest'), Client='G', Server=None, HostServer='5', Coupled='', Warnings='')   # 5 off: no risk
                 self.g5(r, ('LocalAll', 'Host'), Client=CLIENT, Server=SERVER, Coupled='')
                 self.g5(r, ('LocalAll', 'Guest'), Client=CLIENT, HostServer=SERVER, Warnings='')
-                self.assertEqual(r['G5']['Saved'], {'Off': 'G', 'Source': 'saved', 'NewLetters': ''})
+                self.assertEqual(r['G5']['Saved'], {'Off': 'G', 'Source': 'saved', 'NewLetters': '', 'Redefault': ''})   # 08.12.: with FixPreset
                 self.g5(r, 'SavedHost', Source='saved', Client='G', Server='5', Coupled='5')
                 self.g5(r, ('SavedLocal', 'Host'), Source='saved', Client='G', Server='5', Coupled='5')
                 self.g5(r, ('SavedLocal', 'Guest'), Source='saved', Client='G', HostServer='5', Warnings='')
@@ -813,12 +986,12 @@ class GarageScriptGate(unittest.TestCase):
         fallback)."""
         for runtime, r in self.results.items():
             d = r['Default']
-            self.assertEqual((d['Off'], d['Source'], d['GuestSource']), ('QEHO680F', 'default', 'default'), runtime)
-            self.assertEqual((d['Client'], d['GuestClient']), ('QE68', 'QE68'), runtime)          # client codes of QEHO680
+            self.assertEqual((d['Off'], d['Source'], d['GuestSource']), ('QEWHIO680F', 'default', 'default'), runtime)   # 08.12.: W X I off
+            self.assertEqual((d['Client'], d['GuestClient']), ('QEW68', 'QEW68'), runtime)        # client codes of QEWHIO680F
             self.assertNotIn('6', d['Server']); self.assertNotIn('8', d['Server'])                 # 6 and 8 are client codes
-            self.assertEqual(d['Server'], 'HO0F', runtime)                                         # 29.11.: 0 is a server code; late: F, too
+            self.assertEqual(d['Server'], 'HIO0F', runtime)                                        # 29.11.: 0 is a server code; late: F; 08.12.: I
             self.assertIs(d['Script'], True, runtime)
-            self.assertEqual(d['Line'], 'garage-unlock game=42 mode=script (6 aus/off) THERUN_FIX_OFF=QE68')
+            self.assertEqual(d['Line'], 'garage-unlock game=42 mode=script (6 aus/off) THERUN_FIX_OFF=QEW68')
 
     @unittest.skipUnless(WINPS, 'Windows PowerShell 5.1 missing')
     def test_same_results_in_powershell_51(self):
@@ -908,8 +1081,8 @@ class QteShmGate(unittest.TestCase):
         """The preset QEHO68 has 8 off: no THERUN_COOP_SHM, the session tools start qte_mirror_net.ps1 as before."""
         for runtime, r in self.results.items():
             d = r['Default']
-            self.assertEqual((d['Client'], d['Shm'], d['Var']), ('QE68', '', False), runtime)
-            self.assertEqual(d['Line'], 'qte-mirror game=42 mode=net (8 aus/off, qte_mirror_net.ps1) THERUN_FIX_OFF=QE68')
+            self.assertEqual((d['Client'], d['Shm'], d['Var']), ('QEW68', '', False), runtime)    # 08.12.: W off too
+            self.assertEqual(d['Line'], 'qte-mirror game=42 mode=net (8 aus/off, qte_mirror_net.ps1) THERUN_FIX_OFF=QEW68')
 
     @unittest.skipUnless(WINPS, 'Windows PowerShell 5.1 missing')
     def test_same_results_in_powershell_51(self):
@@ -939,11 +1112,11 @@ $o.Dialogs=@(foreach($h in 1032,1600,824){
       Right=(@($d.States.Values|ForEach-Object{$_.Right})|Measure-Object -Maximum).Maximum
       EnvTop=$d.Environment.Top;OkBottom=$d.Ok.Bottom;CancelRight=$d.Cancel.Right;Off=(Get-CoopFixSwitchDialogOff $d)}
   }finally{$d.Form.Dispose()}})
-# 29.11. late (32 codes): 'all new fixes off' in the dialog, saved like Connect-Coop.ps1 (FixOff + FixKnown), read back
+# 29.11. late (32 codes): 'all new fixes off' in the dialog, saved like Connect-Coop.ps1 (FixOff + FixKnown, 08.12.: + FixPreset), read back
 $d=New-CoopFixSwitchDialog -Off '' -Role 'Host' -WorkingHeight 1032
 try{Set-CoopFixSwitchDialogAll $d $false;$allOff=Get-CoopFixSwitchDialogOff $d}finally{$d.Form.Dispose()}
 $file=Join-Path '%(dir)s' 'launcher.json'
-[ordered]@{FixOff=[string]$allOff;FixKnown=(Get-CoopFixSwitchLetters)}|ConvertTo-Json|Set-Content -LiteralPath $file -Encoding UTF8
+[ordered]@{FixOff=[string]$allOff;FixKnown=(Get-CoopFixSwitchLetters);FixPreset=(ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff)}|ConvertTo-Json|Set-Content -LiteralPath $file -Encoding UTF8
 $back=Read-CoopFixSwitchSetting $file
 $env2=Get-CoopFixSwitchEnvironment -Role Host -FixOff (ConvertTo-CoopFixOffArgument $back.Off) -Setting $back
 $again=New-CoopFixSwitchDialog -Off $back.Off -Role 'Host' -WorkingHeight 1032
@@ -1286,7 +1459,13 @@ class PackagedEdits(unittest.TestCase):
                     self.assertEqual(r['Dialogs'][role]['Tips'], [expected_tip(k, lang) for k in LETTERS])
 
     def test_saved_choice_per_user(self):
-        for saved, expected in (({'FixOff': 'aj', 'FixKnown': 'ATUQJKEGHV'}, (SAVED_AJ, 'saved')), ({'FixOff': ''}, ('', 'saved')),
+        # 08.12. (VORAUSWAHL-UEBERNAHME-2026-12-08.md): a choice without FixPreset was saved under QEHO680F; where it still follows
+        # that preset (W and I on), it takes the new preset. With FixPreset = the current preset it stays as saved.
+        for saved, expected in (({'FixOff': 'aj', 'FixKnown': 'ATUQJKEGHV'}, (SAVED_AJ, 'saved')), ({'FixOff': ''}, ('WI', 'saved')),
+                                ({'FixOff': '', 'FixPreset': DEFAULT}, ('', 'saved')),
+                                ({'FixOff': 'QEHO680F', 'FixKnown': LETTERS}, (DEFAULT, 'saved')),
+                                ({'FixOff': 'QEHO680FX', 'FixKnown': LETTERS}, (pick('QEWXHIO680F', LETTERS), 'saved')),
+                                ({'FixOff': 'QEHO680F', 'FixKnown': LETTERS, 'FixPreset': DEFAULT}, (pick('QEHO680F', LETTERS), 'saved')),
                                 ({'FixOff': 'A', 'FixKnown': 'ATUQJKEG'}, (pick('A' + pick(DEFAULT, without('ATUQJKEG', LETTERS)), LETTERS), 'saved')),
                                 ({'FixOff': 'A;calc'}, (DEFAULT, 'invalid')), ({'Nickname': 'X'}, (DEFAULT, 'default'))):
             with self.subTest(saved=saved), tempfile.TemporaryDirectory() as state:
@@ -1398,7 +1577,7 @@ class PackagedEdits(unittest.TestCase):
     def test_dialog_shows_the_w_i_coupling(self):
         if 'W' not in CLIENT or 'I' not in SERVER: self.skipTest('W/I not in this catalog')
         with tempfile.TemporaryDirectory() as state:
-            (Path(state) / 'launcher.json').write_text(json.dumps({'FixOff': 'I', 'FixKnown': LETTERS}), encoding='utf-8')
+            (Path(state) / 'launcher.json').write_text(json.dumps({'FixOff': 'I', 'FixKnown': LETTERS, 'FixPreset': DEFAULT}), encoding='utf-8')   # 08.12.: W on by choice
             r = self.validate(state)['FixSwitches']
         host, guest = r['Dialogs']['Host'], r['Dialogs']['Guest']
         self.assertEqual(host['States'][LETTERS.index('W')], 'aus (braucht I)')                    # ticked, but the start switches it off
@@ -1411,7 +1590,7 @@ class PackagedEdits(unittest.TestCase):
         """03.12. (KOPPLUNG-G5-2026-12-03.md): a saved choice with G off, as the launcher shows it (-ValidateForm)."""
         if 'G' not in CLIENT or '5' not in SERVER: self.skipTest('G/5 not in this catalog')
         with tempfile.TemporaryDirectory() as state:
-            (Path(state) / 'launcher.json').write_text(json.dumps({'FixOff': 'G', 'FixKnown': LETTERS}), encoding='utf-8')
+            (Path(state) / 'launcher.json').write_text(json.dumps({'FixOff': 'G', 'FixKnown': LETTERS, 'FixPreset': DEFAULT}), encoding='utf-8')   # 08.12.: W, I on by choice
             r = self.validate(state)['FixSwitches']
         host, guest = r['Dialogs']['Host'], r['Dialogs']['Guest']
         self.assertEqual((r['Off'], r['Source'], r['Argument']), ('G', 'saved', 'G'))                # the saved choice keeps 5 on

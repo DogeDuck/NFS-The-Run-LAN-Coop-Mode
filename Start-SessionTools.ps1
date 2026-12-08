@@ -24,6 +24,17 @@ function Test-CoopObservedExited{return [CoopSession.ObservedProcess]::WaitForSi
 function Get-CoopObservedExitCode{$code=0;if([CoopSession.ObservedProcess]::GetExitCodeProcess($observedHandle,[ref]$code)){return $code};return $null}
 if($observed.ProcessName -ne 'Need For Speed The Run' -or $observed.StartTime.ToUniversalTime().Ticks -ne [long]$record.Client.StartTicks){$observed.Dispose();[void][CoopSession.ObservedProcess]::CloseHandle($observedHandle);throw 'Session process changed / Sitzungsprozess hat gewechselt.'}
 $directory=[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($SessionFile));$statusFile=Join-Path $directory 'session-status.json'
+# 08.12.2026 (LAUFZEIT-PRUEFUNG-2026-12-08.md Nr. 1): session-status.json is read every 1-2 s by the lobby, the session
+# overview and the QTE mirror. While a reader or a virus scanner holds it (or the temp file) open, the atomic replace
+# fails. Three tries 75 ms apart, then this round is given up: the helper (peer listener, LAN search, QTE mirror)
+# keeps running and the next 5 s sample writes again. Failures are only counted in the status itself.
+function Write-CoopSessionStatus{
+ for($try=1;$try -le 3;$try++){
+  try{Write-CoopJsonObjectAtomic $statusFile $status;return $true}
+  catch{$status.StatusWriteErrors=1+[int]$status.StatusWriteErrors;$status.StatusWriteLastError=$_.Exception.GetBaseException().GetType().Name;if($try -lt 3){Start-Sleep -Milliseconds 75}}
+ }
+ return $false
+}
 $compat=Get-CoopCompatibility $PackageDirectory
 $peerState=New-CoopPeerState $compat $record.Nickname ([int]$record.MaxPlayers) ([int]$record.Difficulty)
 if($record.Role -eq 'Host' -and $record.FixSwitches){$peerState['FixServer']=[string]$record.FixSwitches.Server}   # 25.11.: Gaeste schalten W ab, wenn hier I aus ist
@@ -62,7 +73,7 @@ try{
    }else{
     $status.Players=@([ordered]@{Nickname=$record.Nickname;Role='Solo';Version=$compat.Version});$status.PeerStatus='solo'
    }
-   Write-CoopJsonObjectAtomic $statusFile $status
+   [void](Write-CoopSessionStatus)
    if($DiagnosticsEnabled){
     try{$observed.Refresh();Write-CoopDiagnosticEvent $diag @{At=$status.UpdatedAt;Type='sample';Role=$record.Role;Nickname=$record.Nickname;Version=$compat.Version;WorkingSetBytes=$observed.WorkingSet64;CpuSeconds=$observed.TotalProcessorTime.TotalSeconds;PeerStatus=$status.PeerStatus}}
     catch{$status.DiagnosticError=$_.Exception.Message}
@@ -76,7 +87,7 @@ try{
  if($listener){$listener.Stop()};$status.Active=$false;$status.UpdatedAt=[datetime]::UtcNow.ToString('o')
  $status.EndReason='helper-stopped';$status.ExitCode=$null
  try{if((Test-CoopObservedExited)){$status.EndReason='game-exited';$status.ExitCode=(Get-CoopObservedExitCode)}}catch{}
- Write-CoopJsonObjectAtomic $statusFile $status
+ [void](Write-CoopSessionStatus)
  if($DiagnosticsEnabled){try{Write-CoopDiagnosticEvent $diag @{At=$status.UpdatedAt;Type='session-ended';Role=$record.Role;Nickname=$record.Nickname;Version=$compat.Version;EndReason=$status.EndReason;ExitCode=$status.ExitCode}}catch{}}
  $observed.Dispose();[void][CoopSession.ObservedProcess]::CloseHandle($observedHandle)
 }

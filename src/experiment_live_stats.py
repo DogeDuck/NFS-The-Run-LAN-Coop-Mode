@@ -96,6 +96,13 @@ the EXE on disk, so it needs no hard-coded addresses:
               connected), stage (1..4 last played), resume (1 = a death state allows the same stage once), deaths,
               entities (new music SoundEntity = fresh state), last_entity/last_passed/last_dropped (hex; the last two
               are stage event ids). An older pair shows no row.
+              08.12.: 'scairelay' (SZENEN-KI-FUER-ALLE-2026-12-08.md, follows A, only in pairs built after 08.12.):
+              scene AI relay at the VI slots 247E9C4/247E9D4. mode (0x3B), calls, on_seen/off_seen (NIS on/off events),
+              ai_on/ai_off (own car handed to the AI / taken back), skip_hero (F1 host), skip_scene (own car is a scene
+              car), skip_ai (native AI already on), skip_ext, not_lan, no_row, no_car, kind_off, disabled, stale, repeat,
+              gone, dtor_rel/dtor_seen, observed, ghost_on, role (2 HOST, 1 other), last_row/last_slot, owner_e/
+              owner_ent/owner_chal/ghost_v/cur_ent (hex), sw_on/sw_off and dsw_on/dsw_off (passes of its two A
+              wrappers). An older pair shows no row.
 Prints one JSON line whenever a value changes. Usage (after a local 2-client start with the experiment installed):
   python -I experiment_live_stats.py --session <outputs/local-checkpoint-...> [--seconds 1800]
 """
@@ -159,7 +166,7 @@ def switch_row(raw, letters, bits):
 def client_row(read, at):
     sw = switch_row(read(at['.expswd'], x.DATA_SIZE), CLIENT_LETTERS, fs.EXPERIMENT_CLIENT_BITS)
     f = struct.unpack('<26I', read(at['.gridals'], 0x68))
-    t = struct.unpack('<11I', read(at['.gridtrs'], 0x2C))
+    t = struct.unpack('<37I', read(at['.gridtrs'], 0x94))     # 08.12.: t_hero_151 fields +58..+90 (0 on older builds)
     u = struct.unpack('<20I', read(at['.tkgates'], 0x50))
     j = struct.unpack('<14I', read(at['.jkpard'], 0x38))
     k = struct.unpack('<9I', read(at['.scamd'], 0x24))
@@ -167,7 +174,8 @@ def client_row(read, at):
     g = read(at['.rs151d'], 0x110); gd = lambda off: struct.unpack_from('<I', g, off)[0]
     return dict(switch=sw,
                 A=dict(hero=f[1], swap=f[2], keep=f[3], human=f[9], near_start=f[22], role=f[7], calls=f[6], stale=f[25]),
-                T=dict(matched=t[2], redirect=t[3], far=t[4], no_own=t[5], unlatch=t[10]),
+                T=dict(matched=t[2], redirect=t[3], far=t[4], no_own=t[5], unlatch=t[10], origin_drop=t[22], unlatch_gap=t[23],
+                       state=t[28], releases=t[33], timeout=t[34], swallowed=t[35], gap_held=t[36]),
                 U=dict(matched=u[2], passed=u[3], deferred=u[4], no_car=u[5], cam_matched=u[16], cam_passed=u[17], cam_deferred=u[18]),
                 J=dict(child_queries=j[4], pv_queries=j[5], pawn_found=j[7], redirected=j[9], declined=j[10]),
                 K=dict(begins=k[1], role=k[2], skipped=k[4], match_not_guest=k[6], handover=k[7]),
@@ -183,7 +191,7 @@ def client_row(read, at):
 def new_client_rows(read, at):
     """25.11. rebuild letters (offsets from the candidate modules)."""
     import hill151_gate_adapter as hill, scene_load_hold_adapter as slh, takeover_gate_table as tgt
-    import takeover_gate_table_adapter as tga, track_slots_adapter as ts
+    import takeover_gate_table_adapter as tga, track_slots_adapter as ts, track_slots_release_adapter as tsr
     b = struct.unpack('<10I', read(at['.hlgates'], 0x28))
     z = read(at['.slhldd'], slh.ROWS_OFF + slh.ROW_SIZE * slh.MAX_ROWS); zd = lambda off: struct.unpack_from('<I', z, off)[0]
     rows = [dict(reports=zd(o + slh.R_REPORTS), held=zd(o + slh.R_HELD), loaded=zd(o + slh.R_REL_LOADED),
@@ -195,7 +203,7 @@ def new_client_rows(read, at):
     n_w = len([r for r in tgt.ROWS if r[0] != '1.51'])
     w = read(at['.tkgtas'], tga.ROW_STATS + 12 * n_w); wd = lambda off: struct.unpack_from('<I', w, off)[0]
     per = [struct.unpack_from('<3I', w, tga.ROW_STATS + 12 * i) for i in range(n_w)]
-    xs = read(at['.trksls'], ts.STATS_SIZE); xd = lambda off: struct.unpack_from('<I', xs, off)[0]
+    xs = read(at['.trksls'], tsr.STATS_SIZE); xd = lambda off: struct.unpack_from('<I', xs, off)[0]   # 08.12.: + release follow
     return dict(B=dict(mode=b[0], calls=b[1], matched=b[2], passed=b[3], deferred=b[4], no_car=b[5],
                        pb_matched=b[6], pb_passed=b[7], pb_deferred=b[8], pb_fallback=b[9]),
                 Z=dict(mode=zd(slh.MODE), frames=zd(slh.FRAMES), wrong_chal=zd(slh.WRONG_CHAL), rows=rows),
@@ -205,7 +213,9 @@ def new_client_rows(read, at):
                 W=dict(mode=wd(tga.MODE), calls=wd(tga.CALLS), no_car=wd(tga.NO_CAR), wrong_chal=wd(tga.WRONG_CHAL),
                        matched=sum(r[0] for r in per), passed=sum(r[1] for r in per), deferred=sum(r[2] for r in per)),
                 X=dict(mode=xd(ts.MODE), calls=xd(ts.CALLS), matched=xd(ts.MATCHED), redirect=xd(ts.REDIRECT),
-                       swallowed=xd(ts.SWALLOWED), not_host=xd(ts.NOT_HOST), releases=xd(ts.RELEASES), rearms=xd(ts.REARMS)),
+                       swallowed=xd(ts.SWALLOWED), not_host=xd(ts.NOT_HOST), releases=xd(ts.RELEASES), rearms=xd(ts.REARMS),
+                       rel_matched=xd(tsr.REL_MATCHED), rel_followed=xd(tsr.REL_FOLLOWED), rel_already=xd(tsr.REL_ALREADY),
+                       rel_skipped=xd(tsr.REL_SKIPPED), rel_would=xd(tsr.REL_WOULD)),
                 **digit_client_rows(read, at))
 
 
@@ -214,8 +224,11 @@ def digit_client_rows(read, at):
     import altcode26_cooptmr_own_record as ac26, altcode26b_battle_rival_guard as rg
     t = read(at['.ac26td'], ac26.STATS_SIZE); b = read(at['.btlrgd'], rg.STATS_SIZE)
     td = lambda off: struct.unpack_from('<I', t, off)[0]; bd = lambda off: struct.unpack_from('<I', b, off)[0]
-    return {'2': dict(own_skips=td(ac26.OWN_SKIPS), no_own=td(ac26.NO_OWN)),
-            '3': dict(dropped=bd(rg.DROPPED), passed=bd(rg.PASSED), calls=bd(rg.CALLS)), **tunnel_row(read, at), **ols_row(read, at), **block_row(read, at),
+    import checkpoint_tryagain_fix as cpt   # 08.12. night: try-again getter counters at .ac26td+10
+    c = read(at['.ac26td'] + cpt.HOST_STATS_OFFSET, cpt.STATS_SIZE); cd = lambda off: struct.unpack_from('<I', c, off)[0]
+    return {'2': dict(own_skips=td(ac26.OWN_SKIPS), no_own=td(ac26.NO_OWN),
+                      try_presumed=cd(cpt.PRESUMED), try_had_data=cd(cpt.HAD_DATA), try_native=cd(cpt.NATIVE)),
+            '3': dict(dropped=bd(rg.DROPPED), passed=bd(rg.PASSED), calls=bd(rg.CALLS)), **tunnel_row(read, at), **ols_row(read, at), **pause41_row(read, at), **block_row(read, at),
             **garage_unlock_row(read, at), **qte_shm_row(read, at), **intro_row(read, at), **jack_rebind_row(read, at),
             **pair0512_rows(read, at)}
 
@@ -225,7 +238,9 @@ def pair0512_rows(read, at):
     the passes of its Y wrapper), 'qsel' (Quit MP / Select, no letter: mode_quit/mode_select are the switch) and 'scswap'
     (1.51 scene swap #7<->#2, follows A: sw_on/sw_off of its A wrapper), 05.12. night 'pcguard' (parenting child guard,
     no letter; missing in a pair without it, i.e. mode 0 and no counts), 06.12. 'cpmusic' (checkpoint music filter, no
-    letter; missing the same way in 3998cb1e and older). Pointers and event ids as hex (only equal / different / zero)."""
+    letter; missing the same way in 3998cb1e and older), 08.12. 'scairelay' (scene AI relay, follows A: sw_on/sw_off and
+    dsw_on/dsw_off of its two A wrappers; missing the same way in older pairs). Pointers and event ids as hex (only
+    equal / different / zero)."""
     if '.p0512d' not in at: return {}
     import client_pair_0512 as p5
     d = p5.decode(read(at['.p0512d'], p5.DATA_SIZE))
@@ -239,6 +254,11 @@ def pair0512_rows(read, at):
     if cm is not None and not any(cm.values()): del d['cpmusic']        # 3998cb1e and older: no music filter in the pair
     elif cm is not None:
         for key in ('last_entity', 'last_passed', 'last_dropped'): cm[key] = hex(cm[key])
+    sa = d.get('scairelay')
+    if sa is not None and not any(sa.values()): del d['scairelay']      # pairs before 08.12.: no relay in the pair
+    elif sa is not None:
+        for key in ('owner_e', 'owner_ent', 'owner_chal', 'ghost_v', 'cur_ent'): sa[key] = hex(sa[key])
+        sa['mode'] = hex(sa['mode'])
     return d
 
 
@@ -297,6 +317,16 @@ def block_row(read, at):
     d = tc.decode_block(raw)
     if d['best'] is not None: d['best'] = round(d['best'], 1)
     return {'7blk': dict(layout_ok=1, **d)}
+
+
+def pause41_row(read, at):
+    """08.12. night (PAUSE-NACHHOLEN-1341-2026-12-08.md): code 7 part 7, .t41cud+740 stale = intro_catchup snapback checks
+    voided because the pause menu was open while they were armed. Clients without part 7 (no 'T41G' at +77C): {}."""
+    if '.t41cud' not in at: return {}
+    import pause1341_guard_adapter as p41
+    try: raw = read(at['.t41cud'], p41.DATA_SIZE)
+    except Exception: return {}
+    return {'7pg': p41.decode(raw)} if p41.layout_ok(raw) else {}
 
 
 def tunnel_row(read, at):
