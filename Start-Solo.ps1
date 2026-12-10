@@ -6,7 +6,7 @@
 # siehe Coop-SoloExe.ps1). In der Helper-INI wird nur EnableLANOnlineTweaks auf 0 gesetzt (kein LAN/Koop),
 # EnableDebugModeMenus bleibt 1. Nach Spielende wird die INI byte-genau zurueckgestellt, sofern sie in der
 # Zwischenzeit niemand anders veraendert hat. Spielstand wird nicht angefasst.
-param([Parameter(Mandatory=$true)][string]$GameDirectory,[switch]$CheckOnly,[ValidateSet('auto','de','en')][string]$Language='auto',[switch]$ShowErrorDialog,[switch]$DiagnosticsEnabled,[string]$Nickname='SoloPlayer',
+param([Parameter(Mandatory=$true)][string]$GameDirectory,[switch]$CheckOnly,[ValidateSet('auto','de','en')][string]$Language='auto',[switch]$ShowErrorDialog,[switch]$Borderless,[switch]$DiagnosticsEnabled,[string]$Nickname='SoloPlayer',
       [string]$DeltaPath=(Join-Path $PSScriptRoot 'patches\client.json'))
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-Language.ps1')
@@ -71,6 +71,7 @@ try{
         $base=$null
     }
     $p=Start-Process -FilePath $exe -WorkingDirectory $game -PassThru
+    if($Borderless){try{. (Join-Path $PSScriptRoot 'Coop-Borderless.ps1');[void](Start-CoopBorderlessWatch $p.Id)}catch{}}   # 10.12.2026 (v0.7.20, launcher_settings_edits): randloses Fenster, blockiert nie den Start
     # Optional launcher metadata must never prevent waiting for the game or
     # interfere with the verified solo/co-op EXE recovery path.
     if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'package-manifest.json')){try{

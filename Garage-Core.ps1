@@ -18,7 +18,7 @@ Add-Type -Namespace CoopGarage -Name Native -MemberDefinition @'
 }
 
 function Get-GarageCatalog([string]$Path=(Join-Path $PSScriptRoot 'Garage-Cars.json')){
-    if((Get-Item -LiteralPath $Path).Length -gt 2MB){throw 'Garage-Katalog ist zu gross.'}
+    if((Get-Item -LiteralPath $Path -Force).Length -gt 2MB){throw 'Garage-Katalog ist zu gross.'}
     $cars=Get-Content -LiteralPath $Path -Raw -Encoding utf8 | ConvertFrom-Json -ErrorAction Stop
     $keys=@{}
     foreach($car in $cars){

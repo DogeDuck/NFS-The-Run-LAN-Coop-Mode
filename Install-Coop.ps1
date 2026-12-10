@@ -10,7 +10,7 @@ $deltas=@(foreach($entry in $deltas){
     if(!$FreshBase -and (Test-Path -LiteralPath $current)){
         $hash=Get-CoopFileHash $current
         $stem=if($entry.FileName -eq 'NFSTR_Server.exe'){'server'}else{'client'}
-        foreach($suffix in @('-upgrade','-research-upgrade','-v0_3-upgrade','-v0_4-upgrade','-v0_5-upgrade','-v0_6-upgrade','-v0_7_1-upgrade','-v0_7_2-upgrade','-v0_7_3-upgrade','-v0_7_3-marcus-upgrade','-v0_7_7-upgrade','-r2-upgrade','-native-r3-upgrade','-night-upgrade','-meme-upgrade','-handback-upgrade','-v0_7_17-upgrade','-v0_7_16-upgrade','-v0_7_15-upgrade','-exp0715-upgrade')){
+        foreach($suffix in @('-upgrade','-research-upgrade','-v0_3-upgrade','-v0_4-upgrade','-v0_5-upgrade','-v0_6-upgrade','-v0_7_1-upgrade','-v0_7_2-upgrade','-v0_7_3-upgrade','-v0_7_3-marcus-upgrade','-v0_7_7-upgrade','-r2-upgrade','-native-r3-upgrade','-night-upgrade','-meme-upgrade','-handback-upgrade','-v0_7_18-upgrade','-v0_7_17-upgrade','-v0_7_16-upgrade','-v0_7_15-upgrade','-exp0715-upgrade')){
             $candidate=Join-Path $PSScriptRoot ("patches\"+$stem+$suffix+'.json')
             if(Test-Path -LiteralPath $candidate){
                 $upgrade=Get-Content -LiteralPath $candidate -Raw|ConvertFrom-Json
@@ -28,7 +28,7 @@ if(!$LanPackageDirectory -and !$CheckOnly){
         if(!(Test-Path -LiteralPath $path) -or (Get-CoopFileHash $path) -notin @($delta.OriginalSha256,$delta.PatchedSha256)){$missingBase=$true}
     }
     foreach($file in $support){$path=Join-Path $game $file.RelativePath;if(!(Test-Path -LiteralPath $path) -or (Get-CoopFileHash $path) -ne $file.Sha256){$missingBase=$true}}
-    if($missingBase -and $NonInteractive){throw 'LAN_BASE_REQUIRED: run Install.cmd without arguments / Install.cmd ohne Parameter fuer die LAN-Einrichtung starten.'}
+    if($missingBase -and $NonInteractive){throw 'LAN_BASE_REQUIRED: run the setup (Setup.exe) for the LAN base / Setup.exe fuer die LAN-Einrichtung starten.'}
     if($missingBase){$LanPackageDirectory=Read-Host 'Ordner des entpackten eigenen LAN-Grundpakets v1 vom 29.05.2024'}
 }
 $addonRoot=Join-Path $PSScriptRoot 'addons'
@@ -140,7 +140,19 @@ function Invoke-CoopStarterMigrationAfterSuccess {
         foreach($row in $report.Links){Write-Output ('Verknuepfung auf den neuen Starter umgestellt / shortcut updated: '+$row.Link)}
     }catch{Write-Warning ('Starter migration skipped / Starter-Umstellung uebersprungen: '+$_.Exception.Message)}
 }
-if(!$changes.Count){Invoke-CoopInstallMusic;Save-CoopSettings $game;Set-CoopStarterStub;Invoke-CoopRetiredCleanupAfterSuccess;Invoke-CoopStarterMigrationAfterSuccess;Write-Output 'Koop-Dateien sind bereits bereit.';return}
+# 08.12.2026 (v0.7.19, docs/superpowers/specs/2026-12-08-paketordner-launcher-design.md): after the starter migration,
+# TheRunCoop-Starter.exe from the payload, shortcuts to it, package root hidden except the shortcut and the guides.
+function Invoke-CoopPackageFolderAfterSuccess {
+    if([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($PSScriptRoot)) -ine [IO.Path]::GetFullPath($game).TrimEnd('\')){return}
+    $folderSetup=Join-Path $PSScriptRoot 'Coop-PackageFolder.ps1'
+    if(!(Test-Path -LiteralPath $folderSetup -PathType Leaf)){return}
+    try{
+        . $folderSetup
+        $report=Invoke-CoopPackageFolderSetup -GameDirectory $game -PackageDirectory $PSScriptRoot
+        $report|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $script:CoopStateRoot 'package-folder-last.json') -Encoding utf8
+    }catch{Write-Warning ('Package folder setup skipped / Paketordner-Einrichtung uebersprungen: '+$_.Exception.Message)}
+}
+if(!$changes.Count){Invoke-CoopInstallMusic;Save-CoopSettings $game;Set-CoopStarterStub;Invoke-CoopRetiredCleanupAfterSuccess;Invoke-CoopStarterMigrationAfterSuccess;Invoke-CoopPackageFolderAfterSuccess;Write-Output 'Koop-Dateien sind bereits bereit.';return}
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)
 $backup=Join-Path $script:CoopStateRoot "InstallBackups\$stamp"
 New-Item -Path $backup -ItemType Directory -Force|Out-Null
@@ -156,7 +168,7 @@ foreach($entry in $changes){
         if((Get-CoopFileHash $copy) -ne $entry.BeforeSha256){throw 'Originalsicherung konnte nicht verifiziert werden.'}
     }
 }
-$manifest=[ordered]@{Version='0.7.18-TEST';GameDirectory=$game;BackupDirectory=$backup;Timestamp=(Get-Date).ToString('o');Status='backed-up';Files=$changes}
+$manifest=[ordered]@{Version='0.7.20-TEST';GameDirectory=$game;BackupDirectory=$backup;Timestamp=(Get-Date).ToString('o');Status='backed-up';Files=$changes}
 $manifestPath=Join-Path $backup 'install-manifest.json'
 $manifest|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $manifestPath -Encoding utf8
 $applied=@()
@@ -195,5 +207,6 @@ $manifestPath|Set-Content -LiteralPath (Join-Path $script:CoopStateRoot 'last-in
 Set-CoopStarterStub
 Invoke-CoopRetiredCleanupAfterSuccess
 Invoke-CoopStarterMigrationAfterSuccess
-Write-Output 'Koop-Patch installiert. Zum Hosten Start-Host.cmd, zum Beitreten Start-Guest.cmd verwenden.'
+Invoke-CoopPackageFolderAfterSuccess
+Write-Output 'Koop-Patch installiert. Gestartet wird ueber "The Run Co-op" (Desktop, Startmenue oder Spielordner).'
 Write-Output "Originaldateien: $backup"

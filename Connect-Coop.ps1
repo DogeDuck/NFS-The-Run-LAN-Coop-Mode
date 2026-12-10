@@ -8,6 +8,7 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-MusicMix.ps1')
 . (Join-Path $PSScriptRoot 'Coop-HudAlpha.ps1')
 . (Join-Path $PSScriptRoot 'Coop-Graphics.ps1')
+. (Join-Path $PSScriptRoot 'Coop-LauncherSettings.ps1')   # 10.12.2026 (v0.7.20, launcher_settings_edits)
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')
 . (Join-Path $PSScriptRoot 'Coop-LaunchPreflight.ps1')
 . (Join-Path $PSScriptRoot 'Coop-RepairDialog.ps1')
@@ -49,6 +50,7 @@ $script:PartnerKeyChoices=@('F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','
 function Read-LauncherState{
     $s=[ordered]@{Role='Host';Nickname='CoopHost';HostIp='';GameDirectory='';MaxPlayers=2;Difficulty=1;MemeNames=$true;AutoUpdate=$true;ShowServerWindow=$false;MusicMix=$true;MusicMixApplied='';HudAlpha='Original';HudAlphaApplied='';DiagnosticsEnabled=$false;PartnerKey='F6'}
     foreach($key in $script:CoopGraphicsKeys){$s[$key]=$script:CoopGraphicsDefaults[$key]}
+    $more=ConvertTo-CoopLauncherSettingsState $null;foreach($key in $more.Keys){$s[$key]=$more[$key]}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
     try{
         if(Test-Path -LiteralPath $launcherFile){
             $j=Get-Content -LiteralPath $launcherFile -Raw -Encoding utf8|ConvertFrom-Json
@@ -72,6 +74,7 @@ function Read-LauncherState{
             if([string]$j.PartnerKey -cin $script:PartnerKeyChoices){$s.PartnerKey=[string]$j.PartnerKey}
             $graphics=ConvertTo-CoopGraphicsSettings $j
             foreach($key in $script:CoopGraphicsKeys){$s[$key]=$graphics[$key]}
+            $more=ConvertTo-CoopLauncherSettingsState $j;foreach($key in $more.Keys){$s[$key]=$more[$key]};Merge-CoopPersonalIniDefaults $s $j   # 10.12.2026 (v0.7.20, launcher_settings_edits)
         }
         if(!$s.GameDirectory){$old=Join-Path $stateRoot 'settings.json';if(Test-Path -LiteralPath $old){$s.GameDirectory=(Get-Content -LiteralPath $old -Raw|ConvertFrom-Json).GameDirectory}}
     }catch{}
@@ -97,6 +100,7 @@ function Save-LauncherState($s){
     if($script:CoopFixSwitchesEnabled){$s['FixOff']=[string]$script:CoopFixOff;$s['FixKnown']=Get-CoopFixSwitchLetters;$s['FixPreset']=ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff}   # 08.12.: Vorauswahl beim Speichern (FixPreset)
     # Persoenlich: Grafik-Werte fuer die Definitive-Edition-INI.
     if($null -ne $script:Graphics){foreach($key in $script:CoopGraphicsKeys){$s[$key]=[int]$script:Graphics[$key]}}
+    foreach($pair in @(@($assistsBox,'DisablePlayerAssists'),@($photoBox,'AlwaysShowPhotoMode'),@($borderlessBox,'Borderless'))){if($null -ne $pair[0]){$s[$pair[1]]=[bool]$pair[0].Checked}};if($null -ne $script:HostFavorites){$s['HostFavorites']=@($script:HostFavorites)}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
     if(!(Test-Path -LiteralPath $stateRoot)){[void](New-Item -ItemType Directory -Path $stateRoot)}
     Merge-CoopJsonObject $launcherFile $s
 }
@@ -334,7 +338,7 @@ $findHost.Add_Click({
         $hosts=@(Find-CoopHosts -PackageDirectory $PSScriptRoot)
         $ok=@($hosts|Where-Object {$_.Compatible})
         $list={param($items)($items|ForEach-Object{$_.Nickname+' ('+$_.Address+', '+$_.Players+'/'+$_.MaxPlayers+', '+$_.Version+')'}) -join ' | '}
-        if($ok.Count -ge 1){$ip.Text=$ok[0].Address;[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostFound -Values @(& $list $ok)),(Get-CoopText FindHost))}
+        if($ok.Count -ge 1){$ip.Text=$ok[0].Address;$script:LastFoundHostName=[string]$ok[0].Nickname;[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostFound -Values @(& $list $ok)),(Get-CoopText FindHost))}
         elseif($hosts.Count -ge 1){[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostMismatch -Values @(& $list $hosts)),(Get-CoopText FindHost))}
         else{[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostNone),(Get-CoopText FindHost))}
     }catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText FindHost))}finally{$form.Cursor='Default'}
@@ -453,6 +457,14 @@ function Invoke-LauncherGraphics([string]$Game){
     try{[void](Set-CoopGraphicsIni $Game $script:Graphics)}
     catch{[void][Windows.Forms.MessageBox]::Show((Get-CoopText GraphicsFailed -Values @($_.Exception.Message)),(Get-CoopText Title))}
 }
+# 10.12.2026 (v0.7.20, launcher_settings_edits): nach der Grafik die persoenlichen DE-Werte (Fahrhilfen, Fotomodus).
+$script:LauncherSettingsGraphicsBase=${function:Invoke-LauncherGraphics}
+function Invoke-LauncherGraphics([string]$Game){& $script:LauncherSettingsGraphicsBase $Game;Invoke-LauncherPersonalDe $Game}
+function Invoke-LauncherPersonalDe([string]$Game){
+    if(!(Test-Path -LiteralPath (Get-CoopDeIniPath $Game) -PathType Leaf)){return}
+    $r=Set-CoopDeIniValues $Game (Get-CoopPersonalDeValues ([ordered]@{DisablePlayerAssists=[bool]$assistsBox.Checked;AlwaysShowPhotoMode=[bool]$photoBox.Checked}))
+    if(!$r.Ok -or $r.Skipped.Count){[void][Windows.Forms.MessageBox]::Show((Get-CoopText GraphicsFailed -Values @($(if($r.Error){$r.Error}else{'duplicate keys / doppelte Eintraege: '+($r.Skipped -join ', ')}))),(Get-CoopText Title))}
+}
 $form.Add_FormClosing({
     if($ValidateForm -or $CarChoiceOnly){return}
     try{
@@ -480,6 +492,7 @@ $start.Add_Click({
             $info.FileName=Join-Path $PSHOME 'pwsh.exe';$info.UseShellExecute=$false;$info.CreateNoWindow=$true
             foreach($argument in @('-NoProfile','-File',$solo,'-GameDirectory',$game,'-Language',$script:CoopLanguage,'-ShowErrorDialog')){[void]$info.ArgumentList.Add($argument)}   # policy of the start is inherited (PowerShell7.cmd)
             if($diagnosticsBox.Checked){$info.ArgumentList.Add('-DiagnosticsEnabled')}
+            if($borderlessBox.Checked){$info.ArgumentList.Add('-Borderless')}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
             if($nickname.Text -match '^[A-Za-z0-9_-]{1,16}$'){$info.ArgumentList.Add('-Nickname');$info.ArgumentList.Add($nickname.Text)}
             [void][Diagnostics.Process]::Start($info)
             $form.Close();return
@@ -500,6 +513,7 @@ $start.Add_Click({
         if($script:IsHost -and $memeNames.Checked){$command+=' -MemeNames'}
         if($script:IsHost -and $showServer.Checked){$command+=' -ShowServerWindow'}
         if($diagnosticsBox.Checked){$command+=' -DiagnosticsEnabled'}
+        if($borderlessBox.Checked){$command+=' -Borderless'}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
         if($script:CoopFixSwitchesEnabled){$command+=' -FixOff '+(Quote-CoopLiteral (ConvertTo-CoopFixOffArgument $script:CoopFixOff))}   # 25.11.: THERUN_FIX_OFF
         if($script:PartnerKey -cin $script:PartnerKeyChoices){$command+=' -PartnerKey '+$script:PartnerKey}
         # 26.11.2026: -File plus single arguments (ConvertTo-CoopLaunchArguments); Start-CoopFromLauncher.ps1 runs Start-Coop.ps1
@@ -533,6 +547,9 @@ $repairButton.Add_Click({
 # behalten ihre Variablen und werden nur in neue Container umgehaengt. Das Hintergrundbild ist das Kopfbild der Seite Spielen.
 # Nur Darstellung: dunkle Titelleiste und Auswahlfelder, Esc schliesst, Tooltips. Die Lobby (L3) fehlt hier bewusst.
 . (Join-Path $PSScriptRoot 'Coop-UiTheme.ps1')
+# 08.12.2026 (v0.7.19, launcher_extras_edits): Logo aus der eigenen Spiel-EXE, Werkzeuge auf der Hilfe-Seite.
+. (Join-Path $PSScriptRoot 'Coop-LauncherExtras.ps1');Add-CoopLauncherExtraTexts
+Add-CoopLauncherSettingTexts   # 10.12.2026 (v0.7.20, launcher_settings_edits)
 function Get-LauncherOptionalControl([string]$Name){$value=Get-Variable -Name $Name -Scope Script -ValueOnly -ErrorAction SilentlyContinue;if($value -is [Windows.Forms.Control]){return $value};return $null}
 $script:LauncherTheme=@{Dark=(Set-CoopDarkTitleBar $form);ToolTip=[Windows.Forms.ToolTip]::new();Headers=[ordered]@{};Pages=[ordered]@{};Active='play';BannerImage=$null;IconFont=$null
     Size=@{Width=900;Side=160;Header=44;Status=60;MinHeight=560};HintHostTop=366}
@@ -598,6 +615,9 @@ $form.AcceptButton=$start   # Umhaengen loescht AcceptButton in WinForms; Enter 
 # Seite Spielen: Kopfbild (Hintergrundbild oder Verlauf) mit Ueberschrift, Modus, Name, IP, Host-Einstellungen, Hinweis.
 $banner=New-LauncherPanel $card 'banner' $UiTone.Page
 $banner.Add_Paint({param($s,$e)Invoke-LauncherBannerPaint $s $e})
+# 08.12.2026 (v0.7.19): Logo aus dem eingetragenen Spielordner (nur im Speicher), neu bei geaendertem Ordner.
+[void](Set-CoopLauncherLogo -Form $form -HeaderBar $headerBar -HeaderTitle $headerTitle -Banner $banner -GameDirectory $directory.Text)
+$directory.Add_TextChanged({[void](Set-CoopLauncherLogo -Form $form -HeaderBar $headerBar -HeaderTitle $headerTitle -Banner $banner -GameDirectory $directory.Text)})
 $storyLabel=$script:Labels.Story;$titleLabel=@($card.Controls|Where-Object{$_ -is [Windows.Forms.Label] -and $_.Text -eq 'Need for Speed: The Run'})|Select-Object -First 1
 foreach($label in @($storyLabel,$titleLabel)){if($label){$banner.Controls.Add($label)}}
 $copyIp=New-FlatButton '' 0 0 84 28;$copyIp.Tag=@{CoopUiText='CopyIp'};$copyIp.Text=Get-CoopUiText CopyIp
@@ -638,7 +658,54 @@ foreach($control in @($sessionButton,$repairButton,(Get-LauncherOptionalControl 
 $form.Controls.Remove($updatePanel)
 $sessionInfo=New-LauncherText $helpPage 'sessionInfo' 'TipSession';$repairInfo=New-LauncherText $helpPage 'repairInfo' 'TipRepair';$diagnosticsInfo=New-LauncherText $helpPage 'diagnosticsInfo' 'TipDiagnostics'
 $exportInfo=if(Get-LauncherOptionalControl 'CoopFixExportButton'){New-LauncherText $helpPage 'exportInfo' 'TipExport'}else{$null}
+# 08.12.2026 (v0.7.19): Werkzeuge statt ausgeblendeter Dateien: Firewall fuer Partner (Host), Koop beenden, Mod entfernen.
+$toolFirewallButton=New-FlatButton '' 0 0 220 32;$toolStopButton=New-FlatButton '' 0 0 220 32;$toolRemoveButton=New-FlatButton '' 0 0 220 32
+foreach($tool in @(@($toolFirewallButton,'toolFirewallButton','ToolFirewall'),@($toolStopButton,'toolStopButton','ToolStop'),@($toolRemoveButton,'toolRemoveButton','ToolRemove'))){$tool[0].Name=$tool[1];$tool[0].Tag=@{CoopUiText=$tool[2]};$tool[0].Text=Get-CoopUiText $tool[2];$tool[0].FlatAppearance.BorderColor=$C.Edge;$helpPage.Controls.Add($tool[0])}
+$toolFirewallButton.Add_Click({[void](Invoke-CoopFirewallTool -PackageDirectory $PSScriptRoot -GameDirectory $directory.Text -SuggestedIp (Get-CoopPartnerIpSuggestion $ip.Text))})
+$toolStopButton.Add_Click({[void](Invoke-CoopStopTool -PackageDirectory $PSScriptRoot)})
+$toolRemoveButton.Add_Click({[void](Invoke-CoopRemoveTool -PackageDirectory $PSScriptRoot -Form $form)})
 foreach($label in @($sessionInfo,$repairInfo,$diagnosticsInfo,$exportInfo,$updateStatus)){if($label){$label.TextAlign='MiddleLeft'}}
+# 10.12.2026 (v0.7.20, launcher_settings_edits): persoenliche Kaestchen auf der Einstellungsseite.
+$assistsBox=New-Object Windows.Forms.CheckBox;$photoBox=New-Object Windows.Forms.CheckBox;$borderlessBox=New-Object Windows.Forms.CheckBox
+foreach($box in @(@($assistsBox,'assistsBox','SetAssists','DisablePlayerAssists'),@($photoBox,'photoBox','SetPhoto','AlwaysShowPhotoMode'),@($borderlessBox,'borderlessBox','SetBorderless','Borderless'))){$box[0].Name=$box[1];$box[0].Tag=@{CoopUiText=$box[2]};$box[0].Text=Get-CoopUiText $box[2];$box[0].ForeColor=$C.Text;$box[0].BackColor=[Drawing.Color]::Transparent;$box[0].Checked=[bool]$state[$box[3]];$settingsPage.Controls.Add($box[0])}
+# 10.12.2026 (v0.7.20, launcher_settings_edits): Host-Favoriten und Verbindungstest (nur beim Beitreten sichtbar).
+$favoriteBox=New-Object Windows.Forms.ComboBox;$favoriteBox.Name='favoriteBox';$favoriteBox.DropDownStyle='DropDownList';$favoriteBox.FlatStyle='Flat';$favoriteBox.BackColor=$C.Field;$favoriteBox.ForeColor=$C.Text
+$favoriteSave=New-FlatButton '' 0 0 90 28;$favoriteRemove=New-FlatButton '' 0 0 94 28;$connectionTest=New-FlatButton '' 0 0 160 28
+foreach($pair in @(@($favoriteSave,'favoriteSave','FavSave'),@($favoriteRemove,'favoriteRemove','FavRemove'),@($connectionTest,'connectionTest','ConnTest'))){$pair[0].Name=$pair[1];$pair[0].Tag=@{CoopUiText=$pair[2]};$pair[0].Text=Get-CoopUiText $pair[2];$pair[0].FlatAppearance.BorderColor=$C.Edge}
+$connectionResult=New-Object Windows.Forms.Label;$connectionResult.Name='connectionResult';$connectionResult.BackColor=[Drawing.Color]::Transparent;$connectionResult.ForeColor=$C.Muted;$connectionResult.TextAlign='MiddleLeft';$connectionResult.AutoEllipsis=$true
+$script:LauncherGuestTools=@($favoriteBox,$favoriteSave,$favoriteRemove,$connectionTest,$connectionResult)
+foreach($control in $script:LauncherGuestTools){$card.Controls.Add($control)}
+$script:HostFavorites=@(ConvertTo-CoopHostFavorites $state.HostFavorites);$script:LastFoundHostName=''
+function Update-LauncherFavoriteList([string]$Select=''){
+    $favoriteBox.Items.Clear();foreach($f in $script:HostFavorites){[void]$favoriteBox.Items.Add($f.Name+' ('+$f.Ip+')')}
+    for($i=0;$i -lt $script:HostFavorites.Count;$i++){if($script:HostFavorites[$i].Ip -eq $Select){$favoriteBox.SelectedIndex=$i}}
+}
+Update-LauncherFavoriteList
+$favoriteBox.Add_SelectedIndexChanged({if($favoriteBox.SelectedIndex -ge 0){$ip.Text=$script:HostFavorites[$favoriteBox.SelectedIndex].Ip}})
+$favoriteSave.Add_Click({
+    $address=$ip.Text.Trim()
+    if(!(Test-CoopFavoriteIp $address)){[void][Windows.Forms.MessageBox]::Show((Get-CoopUiText ConnBadIp),(Get-CoopUiText FavSave));return}
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    $suggest=if($script:LastFoundHostName){$script:LastFoundHostName}else{$address}
+    $name=[Microsoft.VisualBasic.Interaction]::InputBox((Get-CoopUiText FavNamePrompt),(Get-CoopUiText FavSave),$suggest)
+    if(!$name -or !$name.Trim()){return}
+    $script:HostFavorites=@(Add-CoopHostFavorite $script:HostFavorites $name $address);Update-LauncherFavoriteList $address
+})
+$favoriteRemove.Add_Click({if($favoriteBox.SelectedIndex -ge 0){$script:HostFavorites=@(Remove-CoopHostFavorite $script:HostFavorites $script:HostFavorites[$favoriteBox.SelectedIndex].Ip);Update-LauncherFavoriteList}})
+$connectionTest.Add_Click({
+    $form.Cursor='WaitCursor'
+    try{$r=Test-CoopHostConnection $PSScriptRoot $ip.Text.Trim() $nickname.Text}finally{$form.Cursor='Default'}
+    switch($r.State){
+        'ok'{$connectionResult.ForeColor=[Drawing.Color]::FromArgb(120,220,120);$connectionResult.Text=(Get-CoopUiText ConnOk) -f $r.Players,$r.MaxPlayers}
+        'version'{$connectionResult.ForeColor=[Drawing.Color]::FromArgb(240,200,80);$connectionResult.Text=(Get-CoopUiText ConnVersion) -f $r.HostVersion}
+        'badip'{$connectionResult.ForeColor=[Drawing.Color]::FromArgb(240,110,100);$connectionResult.Text=Get-CoopUiText ConnBadIp}
+        default{$connectionResult.ForeColor=[Drawing.Color]::FromArgb(240,110,100);$connectionResult.Text=Get-CoopUiText ConnUnreachable;[void][Windows.Forms.MessageBox]::Show((Get-CoopUiText ConnHelp),(Get-CoopUiText ConnTest))}
+    }
+})
+# 10.12.2026 (v0.7.20, launcher_settings_edits): Sitzungsstatistik auf der Hilfe-Seite.
+$statsButton=New-FlatButton '' 0 0 280 32;$statsButton.Name='statsButton';$statsButton.Tag=@{CoopUiText='StatsButton'};$statsButton.Text=Get-CoopUiText 'StatsButton';$statsButton.FlatAppearance.BorderColor=$C.Edge;$helpPage.Controls.Add($statsButton)
+$statsInfo=New-LauncherText $helpPage 'statsInfo' 'StatsInfo' $C.Muted 9;$statsInfo.TextAlign='MiddleLeft'
+$statsButton.Add_Click({try{Show-CoopSessionStats $form (Get-CoopSessionStats $stateRoot)}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopUiText 'StatsTitle'))}})
 $updateStatus.Font=New-Object Drawing.Font('Segoe UI',9);$updateStatus.ForeColor=$C.Muted;$updateStatus.Text=''
 $updateButton.FlatAppearance.BorderColor=$C.Edge
 foreach($button in @($sessionButton,$repairButton,$graphicsButton,$bgButton,$browse,$findHost,$copyIp)){$button.FlatAppearance.BorderColor=$C.Edge}
@@ -685,6 +752,17 @@ function Update-Role{
     $copyIp.Enabled=$findHost.Enabled -and [bool]$ip.Text.Trim()
     $hint.Top=if($script:IsHost){$script:LauncherTheme.HintHostTop}else{$lblOptions.Top}
 }
+# 10.12.2026 (v0.7.20, launcher_settings_edits): Favoriten und Verbindungstest nur beim Beitreten, Hinweis darunter.
+function Set-LauncherGuestToolBounds{
+    if(!$script:LauncherGuestTools){return}
+    $favoriteBox.SetBounds(352,256,168,28);$favoriteSave.SetBounds(526,256,90,28);$favoriteRemove.SetBounds(622,256,94,28)
+    $connectionTest.SetBounds(352,292,160,28);$connectionResult.SetBounds(518,292,198,28)
+    $guest=($script:Mode -eq 'Guest')
+    foreach($control in $script:LauncherGuestTools){if($control.Tag -isnot [hashtable]){$control.Tag=@{}};$control.Tag.Shown=$guest;$control.Visible=$guest}   # Shown: -ValidateForm
+    if($guest){$hint.Top=330}
+}
+$script:LauncherSettingsRoleBase=${function:Update-Role}
+function Update-Role{& $script:LauncherSettingsRoleBase;Set-LauncherGuestToolBounds}
 function Invoke-LauncherNavPaint($Button,$Event){
     # Seitenleiste: aktiver Punkt dunkelorange mit orangem Text und Akzentbalken, Symbol aus Segoe MDL2 Assets (sonst nur Text).
     $t=$Button.Tag;$g=$Event.Graphics;$w=$Button.Width;$h=$Button.Height
@@ -727,6 +805,7 @@ function Update-LauncherLayout{
     $lblMax.SetBounds(24,296,140,22);$maxPlayers.SetBounds(168,293,64,26);$difficulty.SetBounds(352,296,120,22);$difficultyBox.SetBounds(476,292,240,28)
     $showServer.SetBounds(24,330,304,26);$meme=Get-LauncherOptionalControl 'memeNames';if($meme){$meme.SetBounds(352,330,364,26)}
     $script:LauncherTheme.HintHostTop=368;$hint.SetBounds(24,$(if($script:IsHost){368}else{266}),$inner,52)
+    Set-LauncherGuestToolBounds   # 10.12.2026 (v0.7.20, launcher_settings_edits)
     $need=$hint.Top+52
     # Einstellungen: zwei Spalten
     $partnerButton=Get-LauncherOptionalControl 'partnerWindowButton';$partnerLabel=Get-LauncherOptionalControl 'partnerKeyLabel';$partnerBox=Get-LauncherOptionalControl 'partnerKeyBox'
@@ -740,14 +819,19 @@ function Update-LauncherLayout{
         @{Height=30;Items=@(@{Control=$partnerLabel;Y=4;W=140;H=24},@{Control=$partnerBox;X=140;W=188;H=28})},
         @{Height=62;Items=@(@{Control=$hudLabel;W=205;H=22},@{Control=$hudBox;Y=28;W=205;H=28},@{Control=$hudPreview;X=213;W=115;H=62})},
         @{Height=32;Items=@(@{Control=$graphicsButton})},
-        @{Height=26;Items=@(@{Control=$musicMix})})}) 388 328 66))
+        @{Height=26;Items=@(@{Control=$musicMix})},
+        @{Height=26;Items=@(@{Control=$assistsBox})},
+        @{Height=26;Items=@(@{Control=$photoBox})},
+        @{Height=26;Items=@(@{Control=$borderlessBox})})}) 388 328 66))
     # Hilfe und Reparatur: Knopf links, Erklaerung rechts
     $export=Get-LauncherOptionalControl 'CoopFixExportButton'
     $rows=[Collections.Generic.List[object]]::new()
     $rows.Add(@{Height=36;Items=@(@{Control=$sessionButton;Y=2;W=280;H=32},@{Control=$sessionInfo;X=296;W=$inner-296})})
+    $rows.Add(@{Height=36;Items=@(@{Control=$statsButton;Y=2;W=280;H=32},@{Control=$statsInfo;X=296;W=$inner-296})})   # 10.12.2026 (v0.7.20, launcher_settings_edits)
     $rows.Add(@{Height=36;Items=@(@{Control=$repairButton;Y=2;W=280;H=32},@{Control=$repairInfo;X=296;W=$inner-296})})
     if($export){$rows.Add(@{Height=36;Items=@(@{Control=$export;Y=2;W=280;H=32},@{Control=$exportInfo;X=296;W=$inner-296})})}
     $rows.Add(@{Height=36;Items=@(@{Control=$diagnosticsBox;Y=5;W=280;H=26},@{Control=$diagnosticsInfo;X=296;W=$inner-296})})
+    $rows.Add(@{Height=36;Items=@(@{Control=$toolFirewallButton;Y=2;W=220;H=32},@{Control=$toolStopButton;X=236;Y=2;W=220;H=32},@{Control=$toolRemoveButton;X=472;Y=2;W=220;H=32})})   # 08.12.2026 (v0.7.19)
     $need=[Math]::Max($need,(Invoke-LauncherStack @(@{Header=$h.GroupMaintenance;Rows=$rows.ToArray()},
         @{Header=$h.GroupUpdates;Rows=@(@{Height=36;Items=@(@{Control=$updateButton;Y=2;W=280;H=32},@{Control=$updateStatus;X=296;W=$inner-296})})}) 24 $inner 66))
     # Fixes (Test) und Garage
@@ -768,6 +852,9 @@ function Update-LauncherLayout{
     if($form.BackgroundImage -and (!$script:LauncherTheme.BannerImage -or $script:LauncherTheme.BannerImage.Width -ne $banner.Width)){Update-LauncherBannerImage}
     Show-LauncherPage $script:LauncherTheme.Active
 }
+# 08.12.2026 (v0.7.19): nach dem Layout Logo-Platz in Kopfleiste und Kopfbild (Update-LauncherLayout wird erweitert).
+$script:LauncherExtrasLayoutBase=${function:Update-LauncherLayout}
+function Update-LauncherLayout{& $script:LauncherExtrasLayoutBase;Update-CoopLauncherLogoLayout -HeaderTitle $headerTitle -Banner $banner}
 function Update-LauncherStatusText{
     # Nur echte Angaben: Stand der Updatepruefung (sonst ob Updates automatisch kommen) und, mit Fix-Schaltern, die abgeschalteten Fixes.
     $updates=([string]$updateStatus.Text).Trim()
@@ -782,6 +869,8 @@ $script:LauncherTheme.Tips=@{}
 foreach($pair in @(@($nickname,'TipNickname'),@($ip,'TipHostIp'),@($findHost,'TipFindHost'),@($copyIp,'TipCopyIp'),@($directory,'TipGameDirectory'),@($browse,'TipGameDirectory'),@($maxPlayers,'TipMaxPlayers'),
                    @($showServer,'TipShowServer'),@($difficultyBox,'TipDifficulty'),@($diagnosticsBox,'TipDiagnostics'),@($musicMix,'TipMusicMix'),@($hudBox,'TipHud'),
                    @($sessionButton,'TipSession'),@($repairButton,'TipRepair'),@($start,'TipEscape'))){$script:LauncherTheme.Tips[$pair[0]]=$pair[1]}
+foreach($pair in @(@($toolFirewallButton,'TipToolFirewall'),@($toolStopButton,'TipToolStop'),@($toolRemoveButton,'TipToolRemove'))){$script:LauncherTheme.Tips[$pair[0]]=$pair[1]}
+foreach($pair in @(@($assistsBox,'TipAssists'),@($photoBox,'TipPhoto'),@($borderlessBox,'TipBorderless'),@($favoriteBox,'TipFavorites'),@($favoriteSave,'TipFavSave'),@($favoriteRemove,'TipFavRemove'),@($connectionTest,'TipConnTest'),@($statsButton,'TipStats'))){$script:LauncherTheme.Tips[$pair[0]]=$pair[1]}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
 function Update-LauncherTheme{
     Update-CoopUiTexts $form $script:LauncherTheme.ToolTip $script:LauncherTheme.Tips
     $headerTitle.Text=(Get-CoopUiText HeaderBrand)+'  ·  v'+$packageVersion
@@ -875,7 +964,7 @@ try{
             $roleStates[$role]=[ordered]@{StartText=$start.Text;IpEnabled=$ip.Enabled;NicknameEnabled=$nickname.Enabled;HostOptionsAvailable=$script:IsHost;Hint=$hint.Text;Difficulty=$difficulty.Text}
         }
         $script:Mode=$originalMode;Update-Role
-        [ordered]@{Status='form-constructed';Language=$script:CoopLanguage;SelectedLanguage=$languageBox.Text;LanguageStates=$languageStates;Controls=$card.Controls.Count;HostSelected=$script:IsHost;Background=[bool]$form.BackgroundImage;Roles=$roleStates;DifficultyIndex=$difficultyBox.SelectedIndex;DifficultyOptions=@($difficultyBox.Items);AutoUpdate=$autoUpdates.Checked;MusicMix=$musicMix.Checked;PartnerKey=$script:PartnerKey;PartnerKeyOptions=@($partnerKeyBox.Items);PartnerKeyLabel=$partnerKeyLabel.Text;PartnerWindow=$partnerWindowButton.Text;FixSwitches=(Get-CoopFixSwitchFormState);Graphics=$script:Graphics;GraphicsDialog=$(try{$probe=New-GraphicsDialog 144;[ordered]@{Boxes=$probe.Boxes.Count;Selected=[ordered]@{FPSLimit=$probe.Boxes.FPSLimit.Text;ForceFov=$probe.Boxes.ForceFov.Text};Hint=$probe.Hint.Text;VsyncHint=$probe.VsyncHint.Text}}finally{if($probe){$probe.Form.Dispose()}});UpdateWorkerStarted=($null -ne $script:UpdateProcess);LauncherTheme=(Get-LauncherThemeState);StartsGame=$false}|ConvertTo-Json -Depth 5
+        [ordered]@{Status='form-constructed';Language=$script:CoopLanguage;SelectedLanguage=$languageBox.Text;LanguageStates=$languageStates;Controls=$card.Controls.Count;HostSelected=$script:IsHost;Background=[bool]$form.BackgroundImage;Roles=$roleStates;DifficultyIndex=$difficultyBox.SelectedIndex;DifficultyOptions=@($difficultyBox.Items);AutoUpdate=$autoUpdates.Checked;MusicMix=$musicMix.Checked;PartnerKey=$script:PartnerKey;PartnerKeyOptions=@($partnerKeyBox.Items);PartnerKeyLabel=$partnerKeyLabel.Text;PartnerWindow=$partnerWindowButton.Text;FixSwitches=(Get-CoopFixSwitchFormState);Graphics=$script:Graphics;GraphicsDialog=$(try{$probe=New-GraphicsDialog 144;[ordered]@{Boxes=$probe.Boxes.Count;Selected=[ordered]@{FPSLimit=$probe.Boxes.FPSLimit.Text;ForceFov=$probe.Boxes.ForceFov.Text};Hint=$probe.Hint.Text;VsyncHint=$probe.VsyncHint.Text}}finally{if($probe){$probe.Form.Dispose()}});UpdateWorkerStarted=($null -ne $script:UpdateProcess);LauncherExtras=(Get-CoopLauncherExtrasState $headerTitle @($toolFirewallButton,$toolStopButton,$toolRemoveButton) $script:LauncherTheme.Tips);LauncherSettings=(Get-CoopLauncherSettingsUiState @($assistsBox,$photoBox,$borderlessBox) $script:LauncherTheme.Tips $favoriteBox);LauncherTheme=(Get-LauncherThemeState);StartsGame=$false}|ConvertTo-Json -Depth 5
         if($Screenshot){
             # 03.12.2026: off-screen and without activating the window (no focus theft), PrintWindow incl. title bar.
             # ValidateForm suppresses all workers.

@@ -1,5 +1,5 @@
 {
-  "version": "0.7.18-TEST",
+  "version": "0.7.20-TEST",
   "client_sha256": "eb6bbf64767adea4ef1ee14ba9a8d8f928b9813b67ef0df50c22cbb33d27d51c",
   "server_sha256": "57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75",
   "client": {
@@ -1143,7 +1143,7 @@
   "fix_switches": true,
   "private": false,
   "never_publish": false,
-  "same_images_as": "0.7.15-EXPERIMENT",
+  "same_images_as": "0.7.18-TEST",
   "live_tested_as": null,
-  "release_notes": "RELEASE-NOTES-0.7.18-TEST-DE/EN.md"
+  "release_notes": "RELEASE-NOTES-0.7.20-TEST-DE/EN.md"
 }

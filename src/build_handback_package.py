@@ -85,9 +85,24 @@ PUBLIC_SWITCH_RELEASES = {
     # 08.12.: the night build 07./08.12. (ABSCHLUSS-2026-12-08.md): preset QEWHIO680F (W and I off, X on) with the one-time
     # FixPreset takeover, X lets go with the 2.5 intro release, 2 TRY AGAIN, A relay for in-race scenes, 7 13.41 part 7,
     # T t_hero_151, 6 region cache, helper hardening (RELEASE-NOTES-0.7.18-TEST-DE/EN.md). Same images as the experiment
-    # eb6bbf64/57479c86; nothing of it live-tested.
-    '0.7.18-TEST': dict(published=None, images=None, experiment=None,
+    # eb6bbf64/57479c86; nothing of it live-tested. Published 08.12. evening (setup 8367d802, zip 56bb3161, mirror commit
+    # f2e6719), installed the same evening through the launcher updater of 0.7.17-TEST. The build used PREVIOUS_EXPERIMENT
+    # cf59dba1/79b74f3e as its '-exp0715-upgrade' source.
+    '0.7.18-TEST': dict(published='2026-12-08',
+                        images={'client': 'eb6bbf64767adea4ef1ee14ba9a8d8f928b9813b67ef0df50c22cbb33d27d51c',
+                                'server': '57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75'},
+                        experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
+                                    'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'},
                         same_images_as='0.7.15-EXPERIMENT', live_tested_as=None),
+    # 08.12. (docs/superpowers/specs/2026-12-08-paketordner-launcher-design.md): tidy package folder, TheRunCoop-Starter.exe
+    # without a console, game logo, three launcher tools (RELEASE-NOTES-0.7.19-TEST-DE/EN.md). Game images as 0.7.18-TEST.
+    # Pin images/experiment when it is published.
+    '0.7.19-TEST': dict(published=None, images=None, experiment=None, same_images_as='0.7.18-TEST', live_tested_as=None),
+    # 10.12. (docs/superpowers/specs/2026-12-10-launcher-einstellungen-design.md, stage A): everything of the never published
+    # 0.7.19-TEST plus the launcher settings (assists, photo mode, borderless, host favorites, connection test, statistics)
+    # and the honest "Undo last installation" button (RELEASE-NOTES-0.7.20-TEST-DE/EN.md). Game images as 0.7.18-TEST.
+    # Pin images/experiment when it is published.
+    '0.7.20-TEST': dict(published=None, images=None, experiment=None, same_images_as='0.7.18-TEST', live_tested_as=None),
 }
 # 06.12.: the releases published before the setup brought the LAN base (05.12.); a rebuild of them stays as published.
 # 0.7.17-TEST and every later release are published WITH it, so the published flag alone must not drop the bundle.
@@ -927,7 +942,87 @@ PUBLIC_DOC_TEXTS = {
                    'nicht live getestet. Offen sind unter anderem die Scheinwerfer des Hosts beim Gast, kurze Hänger im Vollbild und\n'
                    'das Intro von 1.51 beim Gast. Details stehen in den Release-Notes.\n\n'
                    'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.19-TEST': dict(   # 08.12., like RELEASE-NOTES-0.7.19-TEST-DE/EN.md
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Aufgeräumter Paketordner: Sichtbar bleiben nur „The Run Co-op“ und die zwei Anleitungen, alles andere ist\n'
+                   'ausgeblendet. Der Launcher startet ohne Konsolenfenster und zeigt das Logo aus der eigenen Spielinstallation. Neu\n'
+                   'auf der Hilfe-Seite: Firewall für Partner freigeben, Koop beenden und Mod entfernen. Am Spiel ändert sich nichts\n'
+                   'gegenüber v0.7.18-TEST. Noch nicht live getestet. Alle Änderungen und die bekannten Probleme stehen in\n'
+                   '**PATCH-NOTES-DE.md** und in den Release-Notes auf GitHub.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'Tidy package folder: only “The Run Co-op” and the two guides stay visible, everything else is hidden. The launcher\n'
+                   'starts without a console window and shows the logo from your own game installation. New on the Help page: allow\n'
+                   'partner through firewall, stop co-op and remove mod. The game part is unchanged from v0.7.18-TEST. Not live-tested\n'
+                   'yet. All changes and the known issues are in **PATCH-NOTES-EN.md** and in the release notes on GitHub.\n\n')},
+        blurb=('> **v{v}.** Tidy package folder (only “The Run Co-op” and the guides stay visible), launcher without a console\n'
+               '> window, game logo from your own installation, three new tools on the Help page. Game part unchanged from\n'
+               '> v0.7.18-TEST. Not live-tested yet.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.\n'
+                   'Die veröffentlichten Downloads sind Testversionen. v{v} baut auf v0.7.18-TEST auf und ändert nur Paket und\n'
+                   'Launcher: Im Paketordner bleiben nur „The Run Co-op“ und die Anleitungen sichtbar, der Launcher startet ohne\n'
+                   'Konsolenfenster, zeigt das Logo aus der eigenen Spielinstallation und hat drei neue Knöpfe auf der Hilfe-Seite. Am\n'
+                   'Spiel gilt der Stand von v0.7.18-TEST. Offen sind unter anderem die Scheinwerfer des Hosts beim Gast, kurze Hänger\n'
+                   'im Vollbild und das Intro von 1.51 beim Gast. Details stehen in den Release-Notes.\n\n'
+                   'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.20-TEST': dict(   # 10.12., like RELEASE-NOTES-0.7.20-TEST-DE/EN.md
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Neue Einstellungen im Launcher: Fahrhilfen aus, Fotomodus immer, randloses Fenster, Host-Favoriten, Verbindung\n'
+                   'prüfen und eine Sitzungsstatistik. Dazu alles aus der nicht einzeln erschienenen v0.7.19-TEST: aufgeräumter Paketordner,\n'
+                   'Start ohne Konsolenfenster, Logo aus der eigenen Spielinstallation und Werkzeuge auf der Hilfe-Seite. Am Spiel\n'
+                   'ändert sich nichts gegenüber v0.7.18-TEST. Noch nicht live getestet. Alle Änderungen und die bekannten Probleme\n'
+                   'stehen in **PATCH-NOTES-DE.md** und in den Release-Notes auf GitHub.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'New launcher settings: driving assists off, photo mode always, borderless window, host favorites, test connection\n'
+                   'and session statistics. Plus everything planned for v0.7.19-TEST (not released on its own): tidy package folder, start without a\n'
+                   'console window, logo from your own game installation and tools on the Help page. The game part is unchanged from\n'
+                   'v0.7.18-TEST. Not live-tested yet. All changes and the known issues are in **PATCH-NOTES-EN.md** and in the release\n'
+                   'notes on GitHub.\n\n')},
+        blurb=('> **v{v}.** New launcher settings (assists off, photo mode, borderless window, host favorites, connection test,\n'
+               '> statistics), tidy package folder, launcher without a console window, game logo from your own installation.\n'
+               '> Game part unchanged from v0.7.18-TEST. Not live-tested yet.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.\n'
+                   'Die veröffentlichten Downloads sind Testversionen. v{v} baut auf v0.7.18-TEST auf und ändert nur Paket und\n'
+                   'Launcher: neue Einstellungen (Fahrhilfen aus, Fotomodus, randloses Fenster, Host-Favoriten, Verbindung prüfen,\n'
+                   'Statistik), im Paketordner bleiben nur „The Run Co-op“ und die Anleitungen sichtbar, der Launcher startet ohne\n'
+                   'Konsolenfenster und zeigt das Logo aus der eigenen Spielinstallation. Am Spiel gilt der Stand von v0.7.18-TEST.\n'
+                   'Offen sind unter anderem die Scheinwerfer des Hosts beim Gast, kurze Hänger im Vollbild und das Intro von 1.51 beim\n'
+                   'Gast. Details stehen in den Release-Notes.\n\n'
+                   'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
 }
+
+
+def package_folder_step(dest):
+    """08.12. (v0.7.19, docs/superpowers/specs/2026-12-08-paketordner-launcher-design.md): starter payload, shortcuts,
+    hidden package root and player texts (package_folder_edits) for every switch build after the releases published
+    without them. Returns the manifest's 'generated' rows, or None."""
+    import package_folder_edits
+    if not (SWITCHES and package_folder_edits.applies(VERSION)): return None
+    if not package_folder_edits.apply_dir(dest)['ok']: raise ValueError('package folder edits not applied to package')
+    return package_folder_edits.generated(dest)
+
+
+def launcher_extras_step(dest):
+    """08.12. (v0.7.19, spec 7.4/7.6): game logo and the three launcher tools (launcher_extras_edits), same gate as
+    package_folder_step. Runs after the other launcher edits (av_hardening also edits Connect-Coop.ps1). True = applied."""
+    import launcher_extras_edits, package_folder_edits
+    if not (SWITCHES and package_folder_edits.applies(VERSION)): return False
+    if not launcher_extras_edits.apply_dir(dest)['ok']: raise ValueError('launcher extras not applied to package')
+    return True
+
+
+def launcher_settings_step(dest):
+    """10.12. (v0.7.20, docs/superpowers/specs/2026-12-10-launcher-einstellungen-design.md): launcher settings
+    (launcher_settings_edits; 0.7.20-TEST and later, older versions: skipped). Runs after launcher_extras_step.
+    True = applied."""
+    import launcher_settings_edits
+    if not SWITCHES: return False
+    result = launcher_settings_edits.apply_dir(dest)
+    if not result['ok']: raise ValueError('launcher settings not applied to package')
+    return not result.get('skipped', False)
 
 
 def public_docs():
@@ -1247,6 +1342,9 @@ def main():
         import lan_base_bundle                         # client from an existing installation; SETUP-LAN-MOD-INTEGRIERT-2026-12-05.md).
         if not lan_base_bundle.apply_dir(DEST)['ok']:  # Releases published before it stay rebuildable as published.
             raise ValueError('LAN base bundle not applied to package')
+    launcher_extras_step(DEST)                         # 08.12. (v0.7.19): logo + launcher tools, after the other launcher edits
+    launcher_settings_step(DEST)                       # 10.12. (v0.7.20): launcher settings, after the launcher extras
+    generated = package_folder_step(DEST)              # 08.12. (v0.7.19): after every other edit module
     privacy.assert_tree_clean(DEST, 'package ' + VERSION)   # 26.11.: inherited src, docs, scripts too; addons/ is third-party
     files = []
     for path in sorted(DEST.rglob('*')):
@@ -1273,6 +1371,8 @@ def main():
             import client_pair_0512 as p5, experiment_switches as xsw
             if s1.built_target_slot(server) != xsw.S1_TARGET_SLOT or p5.check(client) != 'wired':
                 raise ValueError('experiment without S1-neu (13D6446) or the 05.12. client pair (.p0512c)')
+    if generated is not None:                    # 08.12. (v0.7.19): what Install-Coop.ps1 creates in the package folder
+        manifest.update(generated=generated)     # (cleanup of old versions and the updater's package check accept it)
     write(DEST / 'package-manifest.json', manifest); verify_manifest(DEST, manifest)
     archive = Path(str(DEST) + '.zip')
     with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED) as z:

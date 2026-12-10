@@ -47,7 +47,7 @@ $browse.Add_Click({$dialog=[Windows.Forms.FolderBrowserDialog]::new();try{if($di
 $archive.Add_Click({$dialog=[Windows.Forms.OpenFileDialog]::new();$dialog.Filter='LAN archive|*.7z;*.zip';try{if($dialog.ShowDialog($form) -eq 'OK'){$script:LanSource=$dialog.FileName;Refresh-SetupLanguage}}finally{$dialog.Dispose()}})
 $folder.Add_Click({$dialog=[Windows.Forms.FolderBrowserDialog]::new();try{if($dialog.ShowDialog($form) -eq 'OK'){$script:LanSource=$dialog.SelectedPath;Refresh-SetupLanguage}}finally{$dialog.Dispose()}})
 $close.Add_Click({$form.Close()})
-$launch.Add_Click({if($script:InstalledPackage){$info=[Diagnostics.ProcessStartInfo]::new((Join-Path $script:InstalledPackage 'Launch-Coop.cmd'));$info.WorkingDirectory=$script:InstalledPackage;$info.UseShellExecute=$true;$info.WindowStyle='Minimized';[void][Diagnostics.Process]::Start($info);$form.Close()}})
+$launch.Add_Click({if($script:InstalledPackage){$starter=Join-Path $script:InstalledPackage 'TheRunCoop-Starter.exe';if(Test-Path -LiteralPath $starter -PathType Leaf){$info=[Diagnostics.ProcessStartInfo]::new($starter);$info.WorkingDirectory=$script:InstalledPackage;$info.UseShellExecute=$true}else{$info=[Diagnostics.ProcessStartInfo]::new((Join-Path $script:InstalledPackage 'Launch-Coop.cmd'));$info.WorkingDirectory=$script:InstalledPackage;$info.UseShellExecute=$true;$info.WindowStyle='Minimized'};[void][Diagnostics.Process]::Start($info);$form.Close()}})
 $install.Add_Click({
  try{
   $path=$game.Text.Trim().Trim('"')

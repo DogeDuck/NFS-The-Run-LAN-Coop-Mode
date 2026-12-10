@@ -54,6 +54,12 @@ def main():
   if not av_hardening_edits.check_dir(b.DEST)['ok']:raise SystemExit('virus-scanner hardening missing')
   import experiment_setup_edits   # 26.11. late: Setup.exe accepts *-EXPERIMENT, no GitHub download link in the docs
   if not experiment_setup_edits.check_dir(b.DEST)['ok']:raise SystemExit('experiment setup edits missing')
+ package_folder_checks(b.DEST,m,b.VERSION,b.SWITCHES)   # 08.12. (v0.7.19): starter, hidden package root, 'generated' rows
+ if b.SWITCHES:   # 08.12. (v0.7.19): game logo and launcher tools (launcher_extras_edits; older versions: skipped)
+  import launcher_extras_edits
+  if not launcher_extras_edits.check_dir(b.DEST)['ok']:raise SystemExit('launcher extras missing')
+  import launcher_settings_edits   # 10.12. (v0.7.20): launcher settings (older versions: skipped)
+  if not launcher_settings_edits.check_dir(b.DEST)['ok']:raise SystemExit('launcher settings missing')
  parser=b.DEST.parent/'parse-handback.ps1'
  parser.write_text("param($root)\n$errorsFound=@();$count=0;Get-ChildItem -LiteralPath $root -Recurse -File -Filter '*.ps1'|ForEach-Object {$tokens=$null;$errors=$null;[void][Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors);$count++;foreach($e in $errors){$errorsFound+=($_.FullName+': '+$e.Message)}};@{Files=$count;Errors=$errorsFound}|ConvertTo-Json -Depth 4;if($errorsFound.Count){exit 1}",encoding='utf-8-sig')
  p=subprocess.run([str(PWSH),'-NoProfile','-File',str(parser),str(b.DEST)],capture_output=True,text=True,check=True)
@@ -89,6 +95,15 @@ def main():
  result=dict(status='verified',version=b.VERSION,fix_switches=m.get('fix_switches') is True,deltas=count,manifest_files=len(m['files']),powershell=parsed,installer_checkonly=True,update_package_accepted_by=updaters,protected_files_unchanged=True,setup=str(exe),setup_sha256=sha(exe.read_bytes()),setup_extract_only=True,privacy='clean',installed=False,published=False,game_launched=False)
  if b.PUBLIC and b.SWITCHES:result.update(release_notes=load(b.DEST/'OFFLINE-STATUS.json').get('release_notes'))   # 03.12.: 'draft: …' / 'placeholder: …' visible
  write(b.DEST.parent/'verification.json',privacy.mask_home(result));print(json.dumps(result,indent=2))
+
+def package_folder_checks(dest,manifest,version,switches):
+ """08.12. (v0.7.19, docs/superpowers/specs/2026-12-08-paketordner-launcher-design.md): every switch build after the
+ releases published without the starter carries package_folder_edits, and its manifest lists exactly what Install-Coop.ps1
+ creates in the package folder (starter EXE with the payload's hash, the package shortcut). Older versions: nothing."""
+ import package_folder_edits
+ if not (switches and package_folder_edits.applies(version)):return
+ if not package_folder_edits.check_dir(dest)['ok']:raise SystemExit('package folder edits missing')
+ if manifest.get('generated')!=package_folder_edits.generated(dest):raise SystemExit("manifest 'generated' rows missing or wrong")
 
 def update_checks(b):
  """06.12. (v0.7.17-TEST: the bundled dinput8.dll made every launcher update fail): the launcher update must always

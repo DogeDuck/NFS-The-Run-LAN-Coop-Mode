@@ -6,24 +6,24 @@ and a cleaner HUD.
 
 ![The Run Story Co-op mod collection](docs/showcase/collection.svg)
 
-[Download Setup.exe — recommended / empfohlen](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.18-TEST/TheRun-Coop-v0.7.18-TEST-Setup.exe)
-· [Portable ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.18-TEST/TheRun-Coop-v0.7.18-TEST.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.18-TEST)
+[Download Setup.exe — recommended / empfohlen](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.20-TEST/TheRun-Coop-v0.7.20-TEST-Setup.exe)
+· [Portable ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.20-TEST/TheRun-Coop-v0.7.20-TEST.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.20-TEST)
 · [English setup](README-EN.md) · [Deutsche Anleitung](README-DE.md)
 · [All mods / Alle Mods](MODS.md)
 
-> **v0.7.18-TEST.** In-race scenes for everybody again (new preset), 2.5 intro fix, TRY AGAIN fix for checkpoint races,
-> AI for the other cars in mid-race scenes, 13.41 tunnel and 1.51 final jump fixes, on top of v0.7.17-TEST.
-> Not live-tested yet; see the release notes for the known issues.
+> **v0.7.20-TEST.** New launcher settings (assists off, photo mode, borderless window, host favorites, connection test,
+> statistics), tidy package folder, launcher without a console window, game logo from your own installation.
+> Game part unchanged from v0.7.18-TEST. Not live-tested yet.
 
 ## Our mods and tools
 
 | Project | What it adds | Status |
 |---|---|---|
 | **Story Co-op** | LAN story races, restored NPC competition, team results, Battle/Eliminator fixes and improved human starting positions | Included in test builds; individual story scenes still have known issues |
-| **Launcher + Solo with mods** | Host / Join / Solo, saved host IP, host difficulty, personal graphics and music settings, GitHub updates, German / English | Included in v0.7.18-TEST; newest combination requires gameplay testing |
+| **Launcher + Solo with mods** | Host / Join / Solo, saved host IP, host difficulty, personal graphics and music settings, GitHub updates, German / English | Included in v0.7.20-TEST; newest combination requires gameplay testing |
 | **Garage car changer** | Choose your own car, style pack and paint; host relays guest choices; keep the selected car for later events | Included; avoid the native gas-station car selector |
 | **Film Experience slider mix** | Adjust the race music/car balance with the game's slider; checked reversible patching | Only slider mix included; no global +25 dB boost |
-| **Speedometer background mod** | Original, 15% opacity or removed backgrounds; preview in the launcher | Included in v0.7.18-TEST; asset patch locally applied |
+| **Speedometer background mod** | Original, 15% opacity or removed backgrounds; preview in the launcher | Included in v0.7.20-TEST; asset patch locally applied |
 | **QTE / cutscene work** | Local actor selection and host-owned story milestones; work on scene control and shared QTEs | Host QTE input passed local10.4; new remote transport and cutscene protection are experimental |
 
 ### Garage and launcher
@@ -36,7 +36,7 @@ the newest garage/launcher combination has been tested offline.*
 ![Launcher development preview](docs/showcase/launcher.png)
 
 *German and English interfaces. Opt-in diagnostics, session overview and repair
-are included in v0.7.18-TEST. These controls do not imply that every native gameplay fix is complete.*
+are included in v0.7.20-TEST. These controls do not imply that every native gameplay fix is complete.*
 
 ### HUD background choices
 
@@ -61,26 +61,27 @@ No commercial music or game audio is redistributed here.
 
 ![Guided setup / Geführte Installation](docs/showcase/setup.png)
 
-Download [**TheRun-Coop-v0.7.18-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.18-TEST/TheRun-Coop-v0.7.18-TEST-Setup.exe) and run it.
+Download [**TheRun-Coop-v0.7.20-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.20-TEST/TheRun-Coop-v0.7.20-TEST-Setup.exe) and run it.
 It includes the mod package and prepares the verified LAN base and PowerShell7.
-For portable ZIP users, run **Install.cmd**.
+Updates come through the launcher (“Check for updates”) or a new Setup.exe.
 
 ## Start playing
 
 1. Install your own supported PC game (The Run1.1.0.0).
 2. Run the linked Setup.exe and select the game folder. The setup obtains/verifies the LAN base and freshly rebuilds the managed mod files. **Use the release installer, not Code → Download ZIP.**
-3. Open `Launch-Coop.cmd` (a minimized console window shows up briefly); choose Host, Join or Solo.
+3. Start **The Run Co-op** (desktop, Start menu, package folder or game folder); choose Host, Join or Solo. Other files in the package folder are hidden (Explorer: View → Show → Hidden items).
 4. For remote LAN play, follow [Radmin English](RADMIN-EN.md) / [Radmin Deutsch](RADMIN-DE.md).
 5. Keep the garage open to retain your car choice. Back up your save before testing.
 
 ## Aktueller Stand auf Deutsch
 
 Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.
-Die veröffentlichten Downloads sind Testversionen. v0.7.18-TEST baut auf v0.7.17-TEST auf: Szenen im Rennen laufen wieder für
-alle mit KI-Fahrt, das 2.5-Intro ohne Überschläge, TRY AGAIN in Checkpoint-Rennen nur bei echter Niederlage, KI für
-die anderen Autos in Szenen mitten im Rennen, der 13.41-Tunnel nach der Pause und der 1.51-Schlusssprung. Das ist noch
-nicht live getestet. Offen sind unter anderem die Scheinwerfer des Hosts beim Gast, kurze Hänger im Vollbild und
-das Intro von 1.51 beim Gast. Details stehen in den Release-Notes.
+Die veröffentlichten Downloads sind Testversionen. v0.7.20-TEST baut auf v0.7.18-TEST auf und ändert nur Paket und
+Launcher: neue Einstellungen (Fahrhilfen aus, Fotomodus, randloses Fenster, Host-Favoriten, Verbindung prüfen,
+Statistik), im Paketordner bleiben nur „The Run Co-op“ und die Anleitungen sichtbar, der Launcher startet ohne
+Konsolenfenster und zeigt das Logo aus der eigenen Spielinstallation. Am Spiel gilt der Stand von v0.7.18-TEST.
+Offen sind unter anderem die Scheinwerfer des Hosts beim Gast, kurze Hänger im Vollbild und das Intro von 1.51 beim
+Gast. Details stehen in den Release-Notes.
 
 Autosound-Fixes stammen aus der Definitive Edition.
 

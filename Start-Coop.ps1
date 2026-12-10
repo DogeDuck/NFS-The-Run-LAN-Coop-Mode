@@ -1,5 +1,5 @@
 ﻿#requires -Version 7.0
-param([ValidateSet('Host','Guest')][string]$Role='Host',[string]$GameDirectory,[string]$HostAddress,[string]$Nickname,[string]$StartCarId,[ValidateRange(1,4)][int]$MaxPlayers=2,[ValidateRange(0,3)][int]$Difficulty=1,[switch]$MemeNames,[switch]$ShowServerWindow,[switch]$DiagnosticsEnabled,[switch]$CheckOnly,[ValidateSet('auto','de','en')][string]$Language='auto',[ValidateSet('','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','OFF')][string]$PartnerKey='',[ValidatePattern('^(-|[A-Za-z0-9]{1,63})?$')][string]$FixOff='')
+param([ValidateSet('Host','Guest')][string]$Role='Host',[string]$GameDirectory,[string]$HostAddress,[string]$Nickname,[string]$StartCarId,[ValidateRange(1,4)][int]$MaxPlayers=2,[ValidateRange(0,3)][int]$Difficulty=1,[switch]$MemeNames,[switch]$ShowServerWindow,[switch]$DiagnosticsEnabled,[switch]$CheckOnly,[switch]$Borderless,[ValidateSet('auto','de','en')][string]$Language='auto',[ValidateSet('','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','OFF')][string]$PartnerKey='',[ValidatePattern('^(-|[A-Za-z0-9]{1,63})?$')][string]$FixOff='')
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-Language.ps1')
 $script:CoopLanguage=Get-CoopLanguage $Language
@@ -94,6 +94,7 @@ try {
     $qteShm=Set-CoopQteShmStartInfo $info $PSScriptRoot;if($qteShm){$record['QteShm']=$qteShm}   # 29.11. (Code 8): eigene QTE-Seite je Spielprozess, nur mit 8 an (sonst keine Variable)
     $info.EnvironmentVariables['THERUN_STORY_HOST_NAME']=$(if($Role -eq 'Host'){$Nickname}else{[string]$hostSession.HostNickname})
     $client=[Diagnostics.Process]::Start($info)
+    if($Borderless){try{. (Join-Path $PSScriptRoot 'Coop-Borderless.ps1');[void](Start-CoopBorderlessWatch $client.Id)}catch{}}   # 10.12.2026 (v0.7.20, launcher_settings_edits): randloses Fenster, blockiert nie den Start
     Write-CoopFixSwitchLog $session ('client-started pid='+$client.Id+' THERUN_FIX_OFF='+(Format-CoopFixSwitchValue $(if($info.EnvironmentVariables.ContainsKey('THERUN_FIX_OFF')){$info.EnvironmentVariables['THERUN_FIX_OFF']}else{''})))
     try{
         $previousCoopServerGarage=Enter-CoopServerGarageWindowEnvironment $serverGarageShm $session   # 29.11. spaet (Code F): Seitenname + Sitzungsordner nur fuer dieses Fenster

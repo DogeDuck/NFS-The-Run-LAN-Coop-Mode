@@ -42,7 +42,9 @@ _RAW = []
 
 
 def raw():
-    if not _RAW: _RAW.append(INSTALLED.read_bytes())
+    if not _RAW:                                   # 08.12.: v0.7.18-TEST is installed now; these tests keep the 0.7.17-TEST client 5507e4f9 (frozen_builds)
+        import frozen_builds
+        _RAW.append(frozen_builds.image('5507e4f9'))
     return _RAW[0]
 
 

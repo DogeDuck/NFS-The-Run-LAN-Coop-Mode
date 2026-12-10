@@ -1,22 +1,22 @@
 # Guided setup
 
-[**TheRun-Coop-v0.7.18-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.18-TEST/TheRun-Coop-v0.7.18-TEST-Setup.exe) · ZIP: **Install.cmd**
+[**TheRun-Coop-v0.7.20-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.20-TEST/TheRun-Coop-v0.7.20-TEST-Setup.exe) · Updates: in the launcher (“Check for updates”)
 
-# New in v0.7.18-TEST
+# New in v0.7.20-TEST
 
-In-race scenes for everybody again with the AI driving (new preset, W and I off), the 2.5 intro without the host car
-flipping (X), TRY AGAIN in checkpoint races only for a real loss (2), the AI drives the other cars in mid-race scenes
-(A), the 13.41 tunnel after a pause (7), the 1.51 final jump in your own car (T) and sturdier helper programs. These
-changes are not live-tested yet. All changes and the known issues are in **PATCH-NOTES-EN.md** and in the release
+New launcher settings: driving assists off, photo mode always, borderless window, host favorites, test connection
+and session statistics. Plus everything planned for v0.7.19-TEST (not released on its own): tidy package folder, start without a
+console window, logo from your own game installation and tools on the Help page. The game part is unchanged from
+v0.7.18-TEST. Not live-tested yet. All changes and the known issues are in **PATCH-NOTES-EN.md** and in the release
 notes on GitHub.
 
-# Installation — v0.7.18-TEST
+# Installation — v0.7.20-TEST
 
 1. Close the game/server. Install your legally owned supported PC game and the required LAN base mod on each PC.
-2. Download and fully extract TheRun-Coop-v0.7.18-TEST.zip. Keep the whole folder, not just the installer.
-3. Run Install.cmd and select your game folder. It checks supported hashes, backs up changed installation files and preserves personal INIs. PowerShell7 is provided when needed. Saves are never restored.
-4. Run Launch-Coop.cmd (a briefly minimized console window is normal). Choose Host / Join / Solo; guests enter the host VPN IPv4. Use matching packages on every PC and follow [Radmin setup](RADMIN-EN.md).
-5. Only the host starts Story. Keep every garage open to retain car choices. The host QTE helper starts automatically. If required, allow friend-only TCP25211/25212 and UDP25200/25214 using Enable-HostFirewall.ps1 on the relevant PCs.
+2. Run TheRun-Coop-v0.7.20-TEST-Setup.exe and select your game folder. It checks supported hashes, backs up changed installation files and preserves personal INIs. PowerShell7 is provided when needed. Saves are never restored.
+3. Start “The Run Co-op” (desktop, Start menu, package folder or game folder). Choose Host / Join / Solo; guests enter the host VPN IPv4. Use matching packages on every PC and follow [Radmin setup](RADMIN-EN.md).
+4. Only the host starts Story. Keep every garage open to retain car choices. The host QTE helper starts automatically. If required, allow friend-only TCP25211/25212 and UDP25200/25214 on the relevant PCs: launcher Help page → “Allow partner through firewall”.
+5. Updates come through the launcher (“Check for updates”) or a new Setup.exe. Other files in the package folder are hidden (Explorer: View → Show → Hidden items).
 
 [Features / showcase](README.md) · [Session, garage and diagnostics](SESSION-EN.md) · [Changes and known issues](CHANGELOG.md)
 

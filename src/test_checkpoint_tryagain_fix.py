@@ -45,8 +45,11 @@ def clients():
             _CLIENTS.update(images())
         except Exception:  # noqa: BLE001 - Bauweg fehlt: dann nur der installierte Client
             pass
-        if CLIENT_INSTALLED.is_file():
-            _CLIENTS['inst'] = CLIENT_INSTALLED.read_bytes()
+        try:                                       # 08.12.: v0.7.18-TEST is installed now; these tests keep the 0.7.17-TEST client 5507e4f9 (frozen_builds)
+            import frozen_builds
+            _CLIENTS['inst'] = frozen_builds.image('5507e4f9')
+        except unittest.SkipTest:
+            pass
         if not _CLIENTS:
             raise unittest.SkipTest('kein Client-Image')
     return _CLIENTS

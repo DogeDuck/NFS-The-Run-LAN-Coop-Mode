@@ -1,3 +1,71 @@
+# v0.7.20-TEST: neue Einstellungen im Launcher, aufgeräumter Paketordner, Start ohne Konsolenfenster
+
+**Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.
+
+**Noch nicht live getestet.** Am Spiel ändert sich nichts: Spiel- und Server-Patch sind dieselben wie in v0.7.18-TEST.
+Neu sind Paketordner, Starter und Launcher. Geprüft ist das offline (Paketprüfung, ganze Testsuite, Annahme durch den
+Updater von v0.7.18-TEST). Eine öffentliche v0.7.19-TEST gibt es nicht; alle ihre Änderungen stecken in dieser Version.
+
+## Neu gegenüber v0.7.18-TEST
+
+### Neue Einstellungen (Seite „Einstellungen“, alle standardmäßig aus)
+- **Fahrhilfen aus (nur eigenes Auto):** schaltet die Lenk- und Spurhilfen des Spiels für dein eigenes Auto ab. Die KI
+  fährt wie immer. Das kommt aus der mitgelieferten Definitive Edition.
+- **Fotomodus immer verfügbar:** Der Fotomodus steht im Pausenmenü immer bereit. Fotos im Spiel zu speichern braucht
+  laut Definitive Edition weiterhin eine Autolog-Anmeldung.
+- **Randloses Fenster:** nimmt dem Spielfenster Rahmen und Titelleiste und zieht es auf Bildschirmgröße. Dafür im Spiel
+  den Fenstermodus wählen. Das könnte auch gegen die kurzen Hänger im exklusiven Vollbild helfen (noch nicht live
+  geprüft).
+
+### Beitreten (Seite „Spielen“)
+- **Host-Favoriten:** die eingetragene IP unter einem Namen merken, später aus der Liste wählen oder löschen. „Host
+  finden“ schlägt den Namen des gefundenen Hosts vor.
+- **Verbindung prüfen:** fragt beim Launcher des Hosts nach und zeigt „Erreichbar (1/2)“, „Andere Version …“ oder
+  „Nicht erreichbar“ mit einer kurzen Erklärung. Der Host muss sein Spiel dafür schon gestartet haben. Den Spiel-Port
+  selbst kann man erst nach dem Start prüfen.
+
+### Hilfe-Seite
+- **Statistik:** wie oft und wie lange du mit wem gespielt hast, aus den Sitzungsordnern dieses PCs. Wird nie
+  hochgeladen.
+- **Neue Knöpfe** statt der ausgeblendeten Dateien:
+  - **Firewall für Partner freigeben** (für den Host): fragt die VPN-IP des Partners ab und öffnet die Firewall nach
+    der Windows-Abfrage für Adminrechte.
+  - **Koop beenden:** Notfall-Knopf, beendet nach einer Rückfrage Spiel und Server der laufenden Koop-Sitzung.
+  - **Letzte Installation rückgängig:** holt die Dateien zurück, die vor der letzten Installation oder dem letzten
+    Update im Spielordner lagen. Nach einem Update ist das die vorige Mod-Version, **nicht** das Originalspiel.
+    Spielstände bleiben, das Spiel muss geschlossen sein. Deine persönlichen Einstellungen der Definitive Edition
+    bleiben dabei, wie sie sind.
+
+### Paketordner und Start
+- Der Paketordner zeigt nur noch **„The Run Co-op“**, **README-DE.md** und **README-EN.md**. Alle anderen Dateien sind
+  ausgeblendet. Installiert und aktualisiert wird über die Setup.exe oder im Launcher („Nach Updates suchen“).
+- Der Launcher startet über die kleine `TheRunCoop-Starter.exe`, ohne PowerShell- oder Terminal-Fenster. „The Run
+  Co-op“ gibt es auf dem Desktop (Häkchen im Setup), im Startmenü, im Paketordner und im Spielordner.
+- Der Launcher zeigt das Logo aus der eigenen Spiel-EXE (Kopfleiste, Seite „Spielen“, Fenster und Taskleiste). Es wird
+  nur beim Start gelesen und nie als Datei gespeichert.
+
+### Robuster
+- Fehlen in einer älteren Definitive-Edition-INI einzelne Einträge, ergänzt der Launcher sie, statt die
+  Grafik-Einstellungen gar nicht zu schreiben.
+
+### Update von v0.7.18-TEST
+- Im Launcher auf „Nach Updates suchen“ klicken oder die Setup.exe starten.
+- Die vorhandene Desktop-Verknüpfung wird auf den neuen Starter umgestellt.
+
+### Unverändert aus v0.7.18-TEST
+Alle Fixes und bekannten Probleme aus v0.7.18-TEST gelten weiter; die Liste steht in PATCH-NOTES-DE.md direkt unter
+diesem Eintrag.
+
+## Bekannte Grenzen
+- **Virenscanner:** `TheRunCoop-Starter.exe` ist neu und nicht signiert. Ein Virenscanner kann sie anfangs melden oder in
+  Quarantäne verschieben. Dann startet der Launcher nicht über „The Run Co-op“; die Setup.exe stellt den Starter wieder
+  her.
+- **Randloses Fenster** wirkt nur, wenn das Spiel im Fenstermodus läuft. Im exklusiven Vollbild bleibt alles, wie es ist.
+- **Statistik** zählt Launcher-Sitzungen, keine einzelnen Rennen. Rennergebnisse kommen später.
+- **Ausgeblendete Elemente:** Wer im Explorer ausgeblendete Elemente anzeigt, sieht die übrigen Dateien blass.
+- **Ältere Launcher:** Läuft nach dem Update noch ein Launcher von v0.7.18-TEST, kann er v0.7.20-TEST nicht ein zweites
+  Mal installieren. Er bricht vor jeder Änderung ab; einfach über „The Run Co-op“ neu starten.
+
 # v0.7.18-TEST: Szenen im Rennen für alle, 2.5-Intro, TRY AGAIN in Checkpoint-Rennen, 1.51-Schlusssprung
 
 **Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.

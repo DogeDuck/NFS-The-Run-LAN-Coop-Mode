@@ -1,3 +1,66 @@
+# v0.7.20-TEST: new launcher settings, tidy package folder, start without a console window
+
+**Both players need exactly this version.** Otherwise the launcher reports "incompatible".
+
+**Not live-tested yet.** The game part is unchanged: game and server patch are the same as in v0.7.18-TEST. New are the
+package folder, the starter and the launcher. They are checked offline (package check, full test suite, accepted by the
+v0.7.18-TEST updater). There is no public v0.7.19-TEST; all of its changes are part of this version.
+
+## New since v0.7.18-TEST
+
+### New settings ("Settings" page, all off by default)
+- **Driving assists off (own car only):** turns off the game's steering and lane assists for your own car. The AI drives
+  as always. This comes from the bundled Definitive Edition.
+- **Photo mode always available:** photo mode is always there in the pause menu. Saving photos in the game still needs
+  an Autolog sign-in, according to the Definitive Edition.
+- **Borderless window:** removes the game window's frame and title bar and fits it to the screen. Choose windowed mode in
+  the game for this. It may also help against the short freezes in exclusive fullscreen (not live-tested yet).
+
+### Joining ("Play" page)
+- **Host favorites:** save the entered IP under a name, pick it from the list later or remove it. "Find host" suggests
+  the name of the host it found.
+- **Test connection:** asks the host's launcher and shows "Reachable (1/2)", "Other version …" or "Not reachable" with a
+  short explanation. The host must have started the game already. The game port itself can only be checked after the
+  start.
+
+### Help page
+- **Statistics:** how often and how long you played with whom, from this PC's session folders. Never uploaded.
+- **New buttons** instead of the hidden files:
+  - **Allow partner through firewall** (for the host): asks for the partner's VPN IP and opens the firewall after the
+    Windows administrator prompt.
+  - **Stop co-op:** emergency button, ends game and server of the running co-op session after a confirmation.
+  - **Undo last installation:** brings back the files that were in the game folder before the last installation or
+    update. After an update that is the previous mod version, **not** the original game. Saves stay, the game must be
+    closed. Your personal Definitive Edition settings stay as they are.
+
+### Package folder and start
+- The package folder only shows **"The Run Co-op"**, **README-DE.md** and **README-EN.md**. All other files are hidden.
+  Install and update through the Setup.exe or in the launcher ("Check for updates").
+- The launcher starts through the small `TheRunCoop-Starter.exe`, without a PowerShell or terminal window. "The Run
+  Co-op" is on the desktop (checkbox in the setup), in the Start menu, in the package folder and in the game folder.
+- The launcher shows the logo from your own game EXE (header bar, "Play" page, window and taskbar). It is only read at
+  start and never saved as a file.
+
+### Sturdier
+- If an older Definitive Edition INI misses single entries, the launcher adds them instead of not writing the graphics
+  settings at all.
+
+### Update from v0.7.18-TEST
+- Click "Check for updates" in the launcher or run the Setup.exe.
+- The existing desktop shortcut is switched to the new starter.
+
+### Unchanged from v0.7.18-TEST
+All fixes and known issues of v0.7.18-TEST still apply; the list is in PATCH-NOTES-EN.md right below this entry.
+
+## Known limits
+- **Virus scanners:** `TheRunCoop-Starter.exe` is new and not signed. A virus scanner may report it or move it to
+  quarantine at first. Then the launcher does not start through "The Run Co-op"; the Setup.exe restores the starter.
+- **Borderless window** only works when the game runs in windowed mode. In exclusive fullscreen nothing changes.
+- **Statistics** count launcher sessions, not single races. Race results come later.
+- **Hidden items:** if Explorer shows hidden items, the other files appear faded.
+- **Older launchers:** if a v0.7.18-TEST launcher is still running after the update, it cannot install v0.7.20-TEST a
+  second time. It stops before any change; just start again through "The Run Co-op".
+
 # v0.7.18-TEST: in-race scenes for everybody, 2.5 intro, TRY AGAIN in checkpoint races, 1.51 final jump
 
 **Both players need exactly this version.** Otherwise the launcher reports "incompatible".

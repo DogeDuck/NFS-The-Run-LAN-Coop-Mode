@@ -299,7 +299,8 @@ class InstalledClient(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from pe_image_readonly import PE32
-        with open(EXE, 'rb') as f: raw = f.read()
+        import frozen_builds                       # 08.12.: v0.7.18-TEST is installed now; these tests keep the 0.7.17-TEST client 5507e4f9 (frozen_builds)
+        raw = frozen_builds.image('5507e4f9')
         cls.pe = PE32(raw)
         cls.installed = dict(INSTALLED, xcode=cls.pe.read(INSTALLED['code'], 0x510),
                              xstats=cls.pe.read(INSTALLED['stats'], ts.STATS_SIZE), ef1ac0=cls.pe.read(r.EF1AC0, 0x48))

@@ -4,7 +4,7 @@
 
 1. Auf beiden PCs [Radmin VPN](https://www.radmin-vpn.com/) installieren und öffnen. Der Host erstellt ein privates Netzwerk; Gäste treten mit demselben Namen und Passwort bei. Ein bestehendes gemeinsames Netzwerk kann weiterverwendet werden. [Offizielle Hilfe](https://www.radmin-vpn.com/help/).
 2. Prüfen, dass ihr euch in Radmin gegenseitig online seht. Der Host teilt seine **in Radmin angezeigte IPv4** mit den Gästen. Nicht die eigene Gast-IP oder die normale WLAN-IP verwenden. Persönliche Netzwerkpasswörter gehören nicht ins Mod-Paket.
-3. Auf allen PCs dasselbe Mod-Testpaket installieren. `Launch-Coop.cmd` öffnen. Der Host wählt **Hosten**, Gäste wählen **Beitreten** und tragen die Host-IP ohne `:25200` ein.
+3. Auf allen PCs dasselbe Mod-Testpaket installieren. „The Run Co-op“ starten. Der Host wählt **Hosten**, Gäste wählen **Beitreten** und tragen die Host-IP ohne `:25200` ein.
 4. Host und Gäste starten ihr Spiel über den Launcher. Der Host drückt in seiner Startkonsole erst Enter, wenn alle Gast-Spielfenster offen sind. Dann startet der Server. Nur der Host wählt Story/Fortsetzen.
 5. Launcher- und Garage-Fenster während der Sitzung offen lassen. Jeder wählt sein eigenes Auto in der Garage, am besten zwischen Missionen. Tankstellen meiden.
 

@@ -21,6 +21,7 @@ foreach($entry in $manifest.Files){
     $hash=if($exists){Get-CoopFileHash $target}else{$null}
     $already=($exists -eq $entry.BeforeExists) -and (!$exists -or $hash -eq $entry.BeforeSha256)
     if($already){continue}
+    if($entry.RelativePath -eq 'Scripts\NFSTR_DefinitiveEdition.ini' -and $exists -and $hash -ne $entry.AfterSha256){continue}   # 10.12.2026 (v0.7.20, launcher_settings_edits): persoenliche DE-INI bleibt
     if($exists -ne $entry.AfterExists -or ($exists -and $hash -ne $entry.AfterSha256)){throw ('Datei wurde seit Installation geaendert: '+$entry.RelativePath)}
     if($entry.BeforeExists -and (Get-CoopFileHash (Join-Path $backup $entry.RelativePath)) -ne $entry.BeforeSha256){throw 'Originalsicherung stimmt nicht.'}
     $restore+=$entry
@@ -34,6 +35,27 @@ foreach($entry in $restore){
 }
 $stub=Join-Path $game 'The Run starten (Koop + Solo).cmd'
 if((Test-Path -LiteralPath $stub) -and ((Get-Content -LiteralPath $stub -Raw) -match 'TheRunStoryCoop-Starter')){Remove-Item -LiteralPath $stub}
+# 08.12.2026 (v0.7.19): the shortcuts of Coop-PackageFolder.ps1 go with the stub (game folder: only with the starter mark;
+# both: only when they open a co-op package folder of this game folder). Foreign shortcuts stay.
+function Remove-CoopLauncherShortcuts([string]$GameDirectory,[string]$StartMenuDirectory){
+    $root=[IO.Path]::GetFullPath($GameDirectory).TrimEnd('\')
+    $shell=New-Object -ComObject WScript.Shell
+    $links=[ordered]@{(Join-Path $root 'The Run starten (Koop + Solo).lnk')='TheRunStoryCoop-Starter'}
+    if($StartMenuDirectory){$links[(Join-Path $StartMenuDirectory 'The Run Co-op.lnk')]=$null}
+    foreach($path in $links.Keys){
+        try{
+            if(!(Test-Path -LiteralPath $path -PathType Leaf)){continue}
+            $link=$shell.CreateShortcut($path)
+            if($links[$path] -and [string]$link.Description -cne $links[$path]){continue}
+            $target=[string]$link.TargetPath
+            if(!$target){continue}
+            $folder=[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($target))
+            if([IO.Path]::GetDirectoryName($folder) -ine $root -or [IO.Path]::GetFileName($folder) -notmatch '^TheRun-Coop-v[A-Za-z0-9][A-Za-z0-9._-]*$'){continue}
+            Remove-Item -LiteralPath $path -Force
+        }catch{Write-Warning ('Shortcut kept / Verknuepfung bleibt: '+$path+': '+$_.Exception.Message)}
+    }
+}
+Remove-CoopLauncherShortcuts -GameDirectory $game -StartMenuDirectory ([Environment]::GetFolderPath('Programs'))
 $manifest.Status='restored'
 $manifest|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $manifestPath -Encoding utf8
 Write-Output 'Der Zustand vor dieser Paketinstallation wurde wiederhergestellt. Spielstaende wurden nicht veraendert.'

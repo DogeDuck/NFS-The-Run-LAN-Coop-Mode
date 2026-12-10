@@ -59,6 +59,20 @@ function Set-CoopGraphicsIni([string]$GameDirectory,$Settings){
     if(-not [Linq.Enumerable]::SequenceEqual([byte[]][IO.File]::ReadAllBytes($ini),[byte[]]$output)){throw 'Definitive-Edition-INI konnte nicht verifiziert werden.'}
     return 'updated'
 }
+# 10.12.2026 (v0.7.20, launcher_settings_edits): tolerant ueber Coop-DeIni.ps1 - fehlende Schluessel werden ergaenzt,
+# doppelte bleiben stehen und werden gemeldet; ein Fehler blockiert den Start nicht (Invoke-LauncherGraphics zeigt ihn).
+. (Join-Path $PSScriptRoot 'Coop-DeIni.ps1')
+function Set-CoopGraphicsIni([string]$GameDirectory,$Settings){
+    if(!(Test-Path -LiteralPath (Get-CoopDeIniPath $GameDirectory) -PathType Leaf)){return 'missing'}
+    $values=ConvertTo-CoopGraphicsSettings $Settings
+    $lines=[ordered]@{}
+    foreach($key in $script:CoopGraphicsKeys){$lines[$key]=[int]$values[$key]}
+    $lines['EnableRenderTweaks']=[int]($values.ForceFov -gt 0)
+    $r=Set-CoopDeIniValues $GameDirectory $lines
+    if(!$r.Ok){throw ('Definitive-Edition-INI: '+$r.Error)}
+    if($r.Skipped.Count){throw ('Definitive-Edition-INI: doppelte Eintraege / duplicate keys: '+($r.Skipped -join ', '))}
+    return $(if($r.Changed){'updated'}else{'unchanged'})
+}
 
 # Hoechste aktuelle Bildwiederholrate (Hz) als Hinweis im Grafik-Fenster; 0 wenn unbekannt.
 function Get-CoopMonitorRefreshRate{

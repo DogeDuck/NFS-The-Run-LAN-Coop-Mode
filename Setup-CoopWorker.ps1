@@ -90,7 +90,10 @@ try{
   $shell=New-Object -ComObject WScript.Shell
   $link=$shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'The Run Co-op.lnk'))
   # 26.11.: the shortcut starts Launch-Coop.cmd minimized (no wscript/.vbs), icon of the game
-  $link.TargetPath=Join-Path $package 'Launch-Coop.cmd';$link.Arguments='';$link.WorkingDirectory=$package;$link.WindowStyle=7;$link.Description='The Run Co-op'
+  # 08.12. (v0.7.19): TheRunCoop-Starter.exe of Install-Coop.ps1 (no console window); without it as before
+  $starter=Join-Path $package 'TheRunCoop-Starter.exe'
+  if(Test-Path -LiteralPath $starter -PathType Leaf){$link.TargetPath=$starter;$link.WindowStyle=1}else{$link.TargetPath=Join-Path $package 'Launch-Coop.cmd';$link.WindowStyle=7}
+  $link.Arguments='';$link.WorkingDirectory=$package;$link.Description='The Run Co-op'
   $icon=Join-Path $game 'Need For Speed The Run.exe';if(Test-Path -LiteralPath $icon -PathType Leaf){$link.IconLocation=$icon+',0'}
   $link.Save()
  }

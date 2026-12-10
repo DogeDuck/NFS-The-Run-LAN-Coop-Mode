@@ -38,11 +38,20 @@ function Assert-UpdatePackage([string]$Directory,[string]$Version){
         $relative=([string]$item.path).Replace('/','\')
         if(!$seen.Add($relative)){throw 'Duplicate package entry.'}
         $path=Resolve-UpdateChild $Directory $relative
-        if(!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -ne [long]$item.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne [string]$item.sha256){throw ('Package checksum mismatch: '+$relative)}
+        if(!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path -Force).Length -ne [long]$item.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne [string]$item.sha256){throw ('Package checksum mismatch: '+$relative)}
     }
-    foreach($path in Get-ChildItem -LiteralPath $Directory -Recurse -File){
+    # 08.12.2026 (v0.7.19): an installed package folder is hidden except three entries (-Force) and holds what
+    # Install-Coop.ps1 created there (manifest 'generated': the starter EXE with its SHA-256, the package shortcut).
+    $generated=@{}
+    foreach($entry in @($manifest.generated)){if($null -ne $entry -and [string]$entry.path -and [IO.Path]::GetFileName([string]$entry.path) -ceq [string]$entry.path){$generated[[string]$entry.path]=$entry}}
+    foreach($path in Get-ChildItem -LiteralPath $Directory -Recurse -File -Force){
         $relative=[IO.Path]::GetRelativePath($Directory,$path.FullName)
-        if(!$seen.Contains($relative)){throw ('Unlisted package file: '+$relative)}
+        if(!$seen.Contains($relative)){
+            $extra=$generated[$relative]
+            if($extra -and (([string]$extra.kind -ceq 'file' -and [string]$extra.sha256 -match '^[0-9a-fA-F]{64}$' -and (Get-FileHash -LiteralPath $path.FullName -Algorithm SHA256).Hash -ieq [string]$extra.sha256) -or
+                ([string]$extra.kind -ceq 'shortcut' -and $path.Extension -ieq '.lnk' -and $path.Name -ceq [string]$extra.path))){continue}
+            throw ('Unlisted package file: '+$relative)
+        }
         if($path.Extension -in @('.exe','.dll','.ebx','.sb','.toc','.dmp')){throw 'Package contains a full game/runtime binary.'}
     }
     foreach($name in 'Install-Coop.ps1','Connect-Coop.ps1','Coop-Core.ps1'){

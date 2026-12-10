@@ -20,7 +20,7 @@ function Assert-CoopRepairPackage {
  foreach($row in $manifest.files){
   if(!$seen.Add([string]$row.path)){throw 'Duplicate package path / Doppelter Paketpfad.'}
   $path=Resolve-CoopRepairChild $PackageDirectory $row.path
-  if(!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -ne [long]$row.bytes -or (Get-CoopFileHash $path) -ine $row.sha256){throw ('Package damaged; download it again / Paket beschaedigt; erneut herunterladen: '+$row.path)}
+  if(!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path -Force).Length -ne [long]$row.bytes -or (Get-CoopFileHash $path) -ine $row.sha256){throw ('Package damaged; download it again / Paket beschaedigt; erneut herunterladen: '+$row.path)}
  }
  return $manifest
 }
