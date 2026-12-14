@@ -29,8 +29,8 @@ getrennt anzuheben ist ohne Neuabmischung der Audiodateien nicht möglich.
 ## Anwenden und Wiederherstellen
 
 ```powershell
-pwsh -NoProfile -ExecutionPolicy Bypass -File ".\NFS-Audio-Patch.ps1" -GamePath "D:\Spiele\The Run" -Mode Apply
-pwsh -NoProfile -ExecutionPolicy Bypass -File ".\NFS-Audio-Patch.ps1" -GamePath "D:\Spiele\The Run" -Mode Restore
+pwsh -NoProfile -ExecutionPolicy RemoteSigned -File ".\NFS-Audio-Patch.ps1" -GamePath "D:\Spiele\The Run" -Mode Apply
+pwsh -NoProfile -ExecutionPolicy RemoteSigned -File ".\NFS-Audio-Patch.ps1" -GamePath "D:\Spiele\The Run" -Mode Restore
 ```
 
 Das Skript erkennt Originaldateien sowie die früheren Musik-Patches mit +3, +10 und +25 dB und setzt absolute

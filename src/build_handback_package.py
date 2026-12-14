@@ -101,8 +101,23 @@ PUBLIC_SWITCH_RELEASES = {
     # 10.12. (docs/superpowers/specs/2026-12-10-launcher-einstellungen-design.md, stage A): everything of the never published
     # 0.7.19-TEST plus the launcher settings (assists, photo mode, borderless, host favorites, connection test, statistics)
     # and the honest "Undo last installation" button (RELEASE-NOTES-0.7.20-TEST-DE/EN.md). Game images as 0.7.18-TEST.
-    # Pin images/experiment when it is published.
-    '0.7.20-TEST': dict(published=None, images=None, experiment=None, same_images_as='0.7.18-TEST', live_tested_as=None),
+    # Published 10.12. at night (setup 0090eeda, zip afff776f, mirror commit 13a6ad0), installed through the launcher updater;
+    # NOT live-tested. The build used PREVIOUS_EXPERIMENT cf59dba1/79b74f3e as its '-exp0715-upgrade' source.
+    '0.7.20-TEST': dict(published='2026-12-10',
+                        images={'client': 'eb6bbf64767adea4ef1ee14ba9a8d8f928b9813b67ef0df50c22cbb33d27d51c',
+                                'server': '57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75'},
+                        experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
+                                    'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'},
+                        same_images_as='0.7.18-TEST', live_tested_as=None),
+    # 12.12. (docs/superpowers/specs/2026-12-12-paket-aufraeumen-design.md): tidy package (folders app, docs, licenses,
+    # diagnostics; no .cmd files, no build/test code, no internal notes), every function stays
+    # (RELEASE-NOTES-0.7.21-TEST-DE/EN.md). Game images as 0.7.18-TEST. Pin images/experiment when it is published.
+    # 14.12.: live-tested before the release on one PC: real update 0.7.20 -> 0.7.21 through the installed 0.7.20 updater,
+    # launcher/garage/diagnostics menu, host start with lobby, server and driving. Not tested: two players, a fresh
+    # install through the new setup, "Undo last installation".
+    '0.7.21-TEST': dict(published=None, images=None, experiment=None, same_images_as='0.7.18-TEST',
+                        live_tested_as='0.7.21-TEST, 2026-12-14, update from 0.7.20-TEST with its updater, then host alone '
+                                       'on one PC (lobby, server, driving); no two-player session'),
 }
 # 06.12.: the releases published before the setup brought the LAN base (05.12.); a rebuild of them stays as published.
 # 0.7.17-TEST and every later release are published WITH it, so the published flag alone must not drop the bundle.
@@ -120,6 +135,9 @@ if OUTDIR:
         raise ValueError('THERUN_PKG_OUTDIR must not be a project outputs/release-* or outputs/experiment-* folder')
 DEST = (Path(OUTDIR).resolve() if OUTDIR else
         ROOT / ('outputs/release-' + NUMBER if PUBLIC else 'outputs/experiment-' + NUMBER if EXPERIMENT else 'outputs/handback-' + NUMBER)) / ('TheRun-Coop-v' + VERSION)
+# 12.12. (v0.7.21, package_tidy_step): the flat tree right before the tidy step, kept as the check copy for verify. One folder
+# deeper than a package, so it is neither in the zip nor found by a `<folder>/TheRun-Coop-v*` search. Older versions: unused.
+CLASSIC = DEST.parent / 'classic' / DEST.name
 R2_CLIENT = 'dbf5aa0bff66153ddc9d9bd568f9bf8df666c49a457a21707cf3f204a11080d3'
 STOP_OFFSET, STOP_DATA = 0x400, 0x40
 INTRO_OFFSET, INTRO_DATA = 0x800, 0x200          # live-confirmed 16./17.11.: E6072E -> intro -> orphan -> night
@@ -992,6 +1010,34 @@ PUBLIC_DOC_TEXTS = {
                    'Offen sind unter anderem die Scheinwerfer des Hosts beim Gast, kurze Hänger im Vollbild und das Intro von 1.51 beim\n'
                    'Gast. Details stehen in den Release-Notes.\n\n'
                    'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.21-TEST': dict(   # 12.12., like RELEASE-NOTES-0.7.21-TEST-DE/EN.md (14.12.: what was tested live)
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Aufgeräumtes Paket: Die Programmteile liegen jetzt in den Ordnern `app`, `docs`, `licenses` und `diagnostics`,\n'
+                   'Bau- und Testdateien sind nicht mehr dabei, und es gibt keine .cmd-Dateien mehr. Die Diagnose startet über Knöpfe\n'
+                   'im Launcher. Verknüpfungen für Launcher, Garage, Partner-Fenster und Autowahl stellt das Update auf den Starter\n'
+                   'um. Alle Funktionen bleiben. Am Spiel ändert sich nichts gegenüber v0.7.18-TEST. Getestet am 14.12.2026 auf einem PC\n'
+                   '(Update von v0.7.20-TEST, Start als Host), noch nicht mit zwei Spielern. Alle Änderungen und die bekannten\n'
+                   'Probleme stehen in **PATCH-NOTES-DE.md** und in den Release-Notes auf GitHub.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'Tidy package: the program parts now live in the folders `app`, `docs`, `licenses` and `diagnostics`, build and\n'
+                   'test files are no longer included, and there are no more .cmd files. Diagnostics start from buttons in the\n'
+                   'launcher. The update switches shortcuts for the launcher, garage, partner window and car choice over to the\n'
+                   'starter. Every function stays. The game part is unchanged from v0.7.18-TEST. Tested on 2026-12-14 on one PC\n'
+                   '(update from v0.7.20-TEST, start as host), not yet with two players. All changes and the known issues are in\n'
+                   '**PATCH-NOTES-EN.md** and in the release notes on GitHub.\n\n')},
+        blurb=('> **v{v}.** Tidy package (folders `app`, `docs`, `licenses`, `diagnostics`; no build or test files, no more\n'
+               '> .cmd files), diagnostics as launcher buttons, launcher shortcuts switched over by the update. Game part\n'
+               '> unchanged from v0.7.18-TEST. Tested on 2026-12-14 on one PC (update from v0.7.20-TEST, start as host), not\n'
+               '> yet with two players.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.\n'
+                   'Die veröffentlichten Downloads sind Testversionen. v{v} baut auf v0.7.20-TEST auf und räumt nur das Paket auf:\n'
+                   'Die Programmteile liegen in den Ordnern `app`, `docs`, `licenses` und `diagnostics`, Bau- und Testdateien sind\n'
+                   'nicht mehr dabei, es gibt keine .cmd-Dateien mehr, und die Diagnose startet über Knöpfe im Launcher. Alle\n'
+                   'Funktionen bleiben. Am Spiel gilt der Stand von v0.7.18-TEST. Offen sind unter anderem die Scheinwerfer des Hosts\n'
+                   'beim Gast, kurze Hänger im Vollbild und das Intro von 1.51 beim Gast. Details stehen in den Release-Notes.\n\n'
+                   'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
 }
 
 
@@ -1023,6 +1069,45 @@ def launcher_settings_step(dest):
     result = launcher_settings_edits.apply_dir(dest)
     if not result['ok']: raise ValueError('launcher settings not applied to package')
     return not result.get('skipped', False)
+
+
+def package_tidy_step(dest):
+    """12.12. (v0.7.21, docs/superpowers/specs/2026-12-12-paket-aufraeumen-design.md): the tidy package layout
+    (package_tidy_edits: folders app, docs, licenses, diagnostics, four forwarders in the package root, no .cmd, no build
+    or test code; 0.7.21-TEST and later, older versions: skipped). The last edit step, after package_folder_step: the flat
+    tree is copied to CLASSIC first (verify runs the check_dir of the older edit modules on it and derives the tidy
+    package from it again). True = applied."""
+    import package_tidy_edits
+    if not (SWITCHES and package_tidy_edits.applies(VERSION)): return False
+    result = package_tidy_edits.apply_dir(dest, classic=CLASSIC)
+    if not result['ok']: raise ValueError('package tidy edits not applied to package')
+    return not result.get('skipped', False)
+
+
+def assert_free():
+    """Never silently overwrite a candidate: DEST and, for a version with the tidy step, its check copy CLASSIC must be
+    missing or empty. 26.11.: an EMPTY leftover folder (e.g. locked as a tool's working directory after moving its content
+    to outputs/superseded) is reused; anything inside still aborts."""
+    if DEST.exists() and (not DEST.is_dir() or any(DEST.iterdir())): raise ValueError('Never silently overwrite a candidate')
+    if not SWITCHES: return
+    import package_tidy_edits
+    if package_tidy_edits.applies(VERSION) and CLASSIC.exists() and (not CLASSIC.is_dir() or any(CLASSIC.iterdir())):
+        raise ValueError('Never silently overwrite a candidate: the classic check copy %s is not empty' % CLASSIC.name)
+
+
+def updater_contract_step(dest, archive=None):
+    """12.12. (v0.7.21, docs/superpowers/specs/2026-12-12-paket-aufraeumen-design.md 'Absicherung'): a public switch
+    release that a published updater (0.7.15 to 0.7.20) would refuse is not built. Without `archive`: the finished package
+    folder (entry files in the package root, no .exe/.dll/..., folder name; updater_contract.static_problems). With
+    `archive`: the release zip (name, size, entries, root folder; updater_contract.zip_problems), a refused zip is deleted.
+    Every other flavour: nothing. verify_handback_package.update_checks then asks the published updaters themselves."""
+    if not (PUBLIC and SWITCHES): return
+    import updater_contract
+    if archive is None: problems = updater_contract.static_problems(dest, VERSION)
+    else:
+        problems = updater_contract.zip_problems(archive, VERSION)
+        if problems and Path(archive).is_file(): Path(archive).unlink()
+    if problems: raise ValueError('published updaters would refuse the package: ' + '; '.join(problems))
 
 
 def public_docs():
@@ -1242,9 +1327,7 @@ def previous_experiment(kind):
 
 def main():
     manifest = load(SOURCE / 'package-manifest.json'); verify_manifest(SOURCE, manifest)
-    # 26.11.: an EMPTY leftover folder (e.g. locked as a tool's working directory after moving its content to
-    # outputs/superseded) is reused; anything inside still aborts
-    if DEST.exists() and (not DEST.is_dir() or any(DEST.iterdir())): raise ValueError('Never silently overwrite a candidate')
+    assert_free()                                # DEST and (v0.7.21) the classic check copy: missing or empty
     if RELEASE is not None:                      # 03.12.: docs of a public switch release complete before the long image build
         public_doc_texts(); [history_notes(language) for language in NOTES]
     import build_cutscene_night_candidate as cand
@@ -1345,6 +1428,7 @@ def main():
     launcher_extras_step(DEST)                         # 08.12. (v0.7.19): logo + launcher tools, after the other launcher edits
     launcher_settings_step(DEST)                       # 10.12. (v0.7.20): launcher settings, after the launcher extras
     generated = package_folder_step(DEST)              # 08.12. (v0.7.19): after every other edit module
+    package_tidy_step(DEST)                            # 12.12. (v0.7.21): tidy layout, the flat tree stays in CLASSIC for verify
     privacy.assert_tree_clean(DEST, 'package ' + VERSION)   # 26.11.: inherited src, docs, scripts too; addons/ is third-party
     files = []
     for path in sorted(DEST.rglob('*')):
@@ -1374,10 +1458,12 @@ def main():
     if generated is not None:                    # 08.12. (v0.7.19): what Install-Coop.ps1 creates in the package folder
         manifest.update(generated=generated)     # (cleanup of old versions and the updater's package check accept it)
     write(DEST / 'package-manifest.json', manifest); verify_manifest(DEST, manifest)
+    updater_contract_step(DEST)                  # 12.12. (v0.7.21): no zip of a package that a published updater refuses
     archive = Path(str(DEST) + '.zip')
     with zipfile.ZipFile(archive, 'x', zipfile.ZIP_DEFLATED) as z:
         for path in sorted(DEST.rglob('*')):
             if path.is_file(): z.write(path, DEST.name + '/' + path.relative_to(DEST).as_posix())
+    updater_contract_step(DEST, archive)         # 12.12. (v0.7.21): name, size, entries, root folder; a refused zip is deleted
     # 26.11. early (Review 26.11. Befund 1, item 4): the receipt next to the zip names the zip relative to the project
     # (no account path); any other string with the home path is written as %USERPROFILE%
     # 03.12.: a probe build in THERUN_PKG_OUTDIR outside the project names the full path (mask_home hides the account)

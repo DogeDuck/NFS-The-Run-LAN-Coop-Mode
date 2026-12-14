@@ -14,8 +14,8 @@ This is a **test build**: expect bugs, and back up your save before you play.
 
 1. Download the **Setup.exe** from the
    [GitHub releases](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases).
-   *Or use the ZIP from nfsmods: extract the whole ZIP, run `Install.cmd`, then start the launcher with
-   `Launch-Coop.cmd`.*
+   *Or use the ZIP from nfsmods or Nexus: extract the whole ZIP and run the **Setup.exe** inside.
+   (ZIPs of v0.7.20-TEST and older have no Setup.exe: run `Install.cmd` there instead.)*
 2. Run it and select your **game folder** (the folder with `Need For Speed The Run.exe`).
 3. Wait until it says it is finished. The setup checks your game files, backs up everything it changes and
    installs the LAN base and the mod. Your save is backed up and never overwritten.
