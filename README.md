@@ -1,95 +1,88 @@
-# The Run Story Co-op
+<div align="center">
 
-**Turn the road trip into a shared run.** An experimental LAN co-op project for
-Need for Speed: The Run, with a bilingual launcher, a personal garage, music mods
-and a cleaner HUD.
+![The Run Story Co-op — cover artwork](docs/showcase/cover-coop.png)
 
-![The Run Story Co-op mod collection](docs/showcase/collection.svg)
+# The Run · Story Co-op
 
-[Download Setup.exe — recommended / empfohlen](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.21-TEST/TheRun-Coop-v0.7.21-TEST-Setup.exe)
-· [ZIP with Setup.exe](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.21-TEST/TheRun-Coop-v0.7.21-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.21-TEST)
-· [English setup](README-EN.md) · [Deutsche Anleitung](README-DE.md)
-· [All mods / Alle Mods](docs/MODS.md)
+**One road trip. Your friends. Your own cars.**
 
-> **v0.7.21-TEST.** Tidy package (folders `app`, `docs`, `licenses`, `diagnostics`; no build or test files, no more
-> .cmd files), diagnostics as launcher buttons, launcher shortcuts switched over by the update. Game part
-> unchanged from v0.7.18-TEST. Tested on 2026-12-14 on one PC (update from v0.7.20-TEST, start as host), not
-> yet with two players.
+Play Need for Speed: The Run's story together over LAN or VPN, with a shared launcher, personal garage and optional visual and audio extras.
 
-## Our mods and tools
+**[Download Setup.exe · v0.7.21-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.21-TEST/TheRun-Coop-v0.7.21-TEST-Setup.exe)**
 
-| Project | What it adds | Status |
+[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.21-TEST/TheRun-Coop-v0.7.21-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.21-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
+
+</div>
+
+> **This is a test version.** Story scenes and QTEs still have known issues. Two-player sessions have been tested; real three- and four-player sessions remain unverified. Every PC needs its own supported copy of the game and the same mod version.
+
+## Start your run
+
+1. Run **Setup.exe** and choose your game folder. You need the PC game **v1.1.0.0**. Setup prepares the verified LAN base and PowerShell 7 when needed, backs up files it changes and preserves your save.
+2. Open **The Run Co-op**. Choose **Host**, **Join** or **Solo**. For internet play, connect everyone to the same [Radmin VPN network](docs/RADMIN-EN.md).
+3. The host chooses the **actual number of players joining**: select **2 for two people**. All selected players are required. Guests enter the host's IPv4 address or use **Find host**.
+4. Once everyone is ready, the host starts the session in the **lobby window**. Only the host selects **THE RUN → Continue** in the game.
+5. Choose your own car in the **garage** and keep that window open. Avoid the game's gas-station car selector.
+
+**Install from the release download above, not Code → Download ZIP.** Updates are available through the launcher.
+
+## Your launcher, your garage
+
+![The v0.7.21 launcher in English](docs/showcase/launcher-current.png)
+
+Host / Join / Solo, remembered connection settings, host difficulty, player count, German / English, updates, repair and optional diagnostics in one place.
+
+![The v0.7.21 garage in English](docs/showcase/garage-current.png)
+
+Pick your own car, style pack and paint. Save favorites and vehicle presets for later races. These are actual v0.7.21 interface captures without a connected game; the cover above is artwork.
+
+## What's included
+
+| Feature | What you get |
+|---|---|
+| **Story co-op** | LAN story races, NPC opponents, team results, Battle / Eliminator fixes and improved starting positions. Some missions still need work. |
+| **Garage** | Personal car selection, style packs, paint choices, favorites and presets. [Garage guide](docs/GARAGE-EN.md) |
+| **Solo with extras** | Launch single player with the mod's supported extras from the same launcher. |
+| **Film Experience mix** | Music / car balance through the in-game slider. The old fixed +25 dB patch is retired. |
+| **HUD choices** | Original, dim or removed speedometer backgrounds. QTE prompts remain visible. |
+| **Session tools** | Partner window, session information, optional local diagnostics and file repair. [Session guide](docs/SESSION-EN.md) |
+
+### Choose your HUD
+
+| Original | Dim | Removed |
 |---|---|---|
-| **Story Co-op** | LAN story races, restored NPC competition, team results, Battle/Eliminator fixes and improved human starting positions | Included in test builds; individual story scenes still have known issues |
-| **Launcher + Solo with mods** | Host / Join / Solo, saved host IP, host difficulty, personal graphics and music settings, GitHub updates, German / English | Included in v0.7.21-TEST; newest combination requires gameplay testing |
-| **Garage car changer** | Choose your own car, style pack and paint; host relays guest choices; keep the selected car for later events | Included; avoid the native gas-station car selector |
-| **Film Experience slider mix** | Adjust the race music/car balance with the game's slider; checked reversible patching | Only slider mix included; no global +25 dB boost |
-| **Speedometer background mod** | Original, 15% opacity or removed backgrounds; preview in the launcher | Included in v0.7.21-TEST; asset patch locally applied |
-| **QTE / cutscene work** | Local actor selection and host-owned story milestones; work on scene control and shared QTEs | Host QTE input passed local10.4; new remote transport and cutscene protection are experimental |
+| ![Original speedometer background](docs/showcase/hud-original.png) | ![Dim speedometer background](docs/showcase/hud-dim.png) | ![Removed speedometer background](docs/showcase/hud-clear.png) |
 
-### Garage and launcher
+[All mods and extras](docs/MODS.md) · [Add-ons](docs/ADDONS.md) · [Updates and difficulty](docs/UPDATES-DIFFICULTY.md)
 
-![Garage development preview](docs/showcase/garage.png)
+## What's new in 0.7.21?
 
-*Preview before a game is connected. Favorites and named presets are included;
-the newest garage/launcher combination has been tested offline.*
+**A cleaner package, with gameplay unchanged from 0.7.18.** App files now live in `app/`, guides in `docs/`, licenses in `licenses/` and diagnostic tools in `diagnostics/`. Build and test files are left out of the player download, old `.cmd` starters are gone, and the launcher provides the diagnostic buttons. Updates switch your shortcuts to the new starter.
 
-![Launcher development preview](docs/showcase/launcher.png)
+The update from 0.7.20 and a host start were tested on one PC on **14 December 2026**. A two-player session on 0.7.21, a fresh installation with its new Setup.exe and undoing that installation have **not** yet been verified.
 
-*German and English interfaces. Opt-in diagnostics, session overview and repair
-are included in v0.7.21-TEST. These controls do not imply that every native gameplay fix is complete.*
+### Known issues
 
-### HUD background choices
+- Story scenes and QTE synchronization remain experimental; the guest intro in **1.51** still needs work.
+- The host's headlights can appear off to guests.
+- Fullscreen can cause short freezes; try windowed mode.
+- Completing the entire campaign and playing on three or four PCs are not yet verified.
 
-| Original | Dim / 15% | Clear |
-|---|---|---|
-| ![Original](docs/showcase/hud-original.png) | ![Dim](docs/showcase/hud-dim.png) | ![Clear](docs/showcase/hud-clear.png) |
+[Detailed patch notes](docs/PATCH-NOTES-EN.md) · [Report a bug](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/issues)
 
-The HUD mod changes the speedometer backgrounds. QTE button prompts remain visible.
-It is a visual preference, not a guarantee against OLED image retention.
+## Auf Deutsch
 
-### Music
+Gemeinsam durch die Story: mit Launcher, eigener Garage, Musik-Reglermix und wählbarem Tacho-Hintergrund. **0.7.21 räumt das Paket auf; der Gameplay-Stand bleibt 0.7.18.** Cutscenes und QTEs sind weiterhin nicht durchgehend zuverlässig.
 
-![Music mod overview](docs/showcase/music.svg)
+**Setup.exe herunterladen**, Spielordner wählen und über **The Run Co-op** starten. Bei zwei Personen **2 erwartete Spieler** auswählen. Der Host startet über das Lobby-Fenster und bedient anschließend das Story-Menü; Gäste warten. Die Garage bleibt während des Spiels offen.
 
-Only the **Film Experience slider mix** is included. Global
-music gain stays unchanged. The slider changes the race music/car balance; the
-film side uses race music +6 dB and cars −4 dB. Premixed scenes use +8 dB and also
-contain dialogue/effects. The old fixed +25 dB version has been retired.
-No commercial music or game audio is redistributed here.
+[Deutsche Anleitung](README-DE.md) · [Garage](docs/GARAGE-DE.md) · [Radmin / Verbindung](docs/RADMIN-DE.md) · [Patchnotes](docs/PATCH-NOTES-DE.md)
 
-## Guided installation
+## Credits and source
 
-![Guided setup / Geführte Installation](docs/showcase/setup.png)
+- **DogeDuck** — project and testing, with development assistance from Claude and Codex / ChatGPT.
+- **[Definitive Edition by BadassBaboon](https://github.com/BadassBaboon/NFS-TheRun-DE)** — including its car-sound fixes. This is a separate author's work; its license, source and pinned build are included with the package.
+- **[mRally2's The Run Tools & Research](https://github.com/mRally2/The-Run-Tools-Research)** and the original LAN authors, credited in the package.
+- Source is available in this repository's `src/`, `mods/` and `installer/` folders. The player package stays smaller and separate from the development files.
 
-Download [**TheRun-Coop-v0.7.21-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.21-TEST/TheRun-Coop-v0.7.21-TEST-Setup.exe) and run it.
-It includes the mod package and prepares the verified LAN base and PowerShell7.
-Updates come through the launcher (“Check for updates”) or a new Setup.exe.
-
-## Start playing
-
-1. Install your own supported PC game (The Run1.1.0.0).
-2. Run the linked Setup.exe and select the game folder. The setup obtains/verifies the LAN base and freshly rebuilds the managed mod files. **Use the release installer, not Code → Download ZIP.**
-3. Start **The Run Co-op** (desktop, Start menu, package folder or game folder); choose Host, Join or Solo. Other files in the package folder are hidden (Explorer: View → Show → Hidden items).
-4. For remote LAN play, follow [Radmin English](docs/RADMIN-EN.md) / [Radmin Deutsch](docs/RADMIN-DE.md).
-5. Keep the garage open to retain your car choice. Back up your save before testing.
-
-## Aktueller Stand auf Deutsch
-
-Unser Projekt verbindet Koop-Rennfixes mit Launcher, Garage, Musik-Mix und optional reduziertem Tacho-Hintergrund.
-Die veröffentlichten Downloads sind Testversionen. v0.7.21-TEST baut auf v0.7.20-TEST auf und räumt nur das Paket auf:
-Die Programmteile liegen in den Ordnern `app`, `docs`, `licenses` und `diagnostics`, Bau- und Testdateien sind
-nicht mehr dabei, es gibt keine .cmd-Dateien mehr, und die Diagnose startet über Knöpfe im Launcher. Alle
-Funktionen bleiben. Am Spiel gilt der Stand von v0.7.18-TEST. Offen sind unter anderem die Scheinwerfer des Hosts
-beim Gast, kurze Hänger im Vollbild und das Intro von 1.51 beim Gast. Details stehen in den Release-Notes.
-
-Autosound-Fixes stammen aus der Definitive Edition.
-
-## Credits
-
-- Project and testing: DogeDuck, with development assistance from Codex/ChatGPT and Claude.
-- **Definitive Edition** is by [BadassBaboon](https://github.com/BadassBaboon/NFS-TheRun-DE), not our original mod. Its license/source and pinned build are included with the package.
-- Research: [mRally2's The Run Tools & Research](https://github.com/mRally2/The-Run-Tools-Research) and the original LAN mod authors credited in the package.
-- Game, names and original artwork belong to their respective owners. No game executable, complete game archive, save or crash dump is supplied by this showcase.
-
-[Changes / Änderungen](docs/CHANGELOG.md) · [Updates and difficulty](docs/UPDATES-DIFFICULTY.md)
+Need for Speed and the original game belong to their respective owners. You need your own game; no complete game or commercial soundtrack is supplied here.

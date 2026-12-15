@@ -32,8 +32,8 @@ Windows may warn you because the setup is not signed. The full source code is on
 3. **Host:** choose **Host**, then click **Start as host**.
 4. **Guests:** choose **Join**, enter the host's **IPv4 address from Radmin** (without a port) or click
    **Find host**, then click **Connect**.
-5. **Host:** when the game windows of all guests are open, press **Enter** when the launcher asks for it.
-   This starts the server.
+5. **Host:** select the actual number of people joining (2 for two people). All selected players are required.
+   Once everyone is ready, start the session using the **lobby window**.
 6. **Only the host** chooses **THE RUN → Continue** in the game. Guests just wait.
 7. A **garage window** opens with the game. Pick your car there and keep the window open, so your car stays
    selected. Don't change cars at gas stations.
