@@ -11,13 +11,15 @@ McLaren MP4-12C (host, left) · Lamborghini Sesto Elemento (guest, right)
 
 Play Need for Speed: The Run's story together over LAN or VPN, with a shared launcher, personal garage and optional visual and audio extras.
 
+**Work in Progress**
+
 **[Download Setup.exe · v0.7.22-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.exe)**
 
 [Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.22-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
 
 </div>
 
-> **This is a test version.** Story scenes and QTEs still have known issues. Two-player sessions have been tested; real three- and four-player sessions remain unverified. Every PC needs its own supported copy of the game and the same mod version.
+> **This is a test version.** Story scenes and QTEs still have known issues. In a two-client test in Chicago (10.5), the host and guest saw the guest’s car in different places after pausing. Two-player sessions have been tested. Three- and four-player sessions remain unverified. Every PC needs its own supported copy of the game and the same mod version.
 
 ## Start your run
 
