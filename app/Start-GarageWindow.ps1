@@ -1,8 +1,15 @@
 ﻿#requires -Version 7.0
-param([int]$GamePid=0,[switch]$RelayOnly,[switch]$PassThru,[ValidateSet('auto','de','en')][string]$Language='auto')
+param([int]$GamePid=0,[switch]$RelayOnly,[switch]$PassThru,[ValidateSet('auto','de','en','ru','es','pt')][string]$Language='auto')
 $ErrorActionPreference='Stop'
 $garage=Join-Path $PSScriptRoot 'Garage-Fenster.ps1'
-if(!(Test-Path -LiteralPath $garage -PathType Leaf)){throw 'Garage-Fenster.ps1 is missing / fehlt.'}
+if(!(Test-Path -LiteralPath $garage -PathType Leaf)){
+    $translations=Join-Path $PSScriptRoot 'Coop-GarageLanguage.ps1'
+    if(Test-Path -LiteralPath $translations -PathType Leaf){
+        . $translations
+        throw (Get-GarageUiText 'Garage-Fenster.ps1 fehlt.' (Get-CoopLanguage $Language))
+    }
+    throw 'Garage-Fenster.ps1 is missing / fehlt.'
+}
 $info=[Diagnostics.ProcessStartInfo]::new()
 $info.FileName=Join-Path $PSHOME 'pwsh.exe'
 $info.WorkingDirectory=$PSScriptRoot

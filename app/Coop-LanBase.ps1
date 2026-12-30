@@ -12,6 +12,16 @@ function Get-CoopLanBaseHash([byte[]]$Bytes){
  $algorithm=[Security.Cryptography.SHA256]::Create()
  try{return ([BitConverter]::ToString($algorithm.ComputeHash($Bytes))).Replace('-','')}finally{$algorithm.Dispose()}
 }
+# A Windows PowerShell worker may inherit module paths from PowerShell 7.
+# Hash the file again after writing, without depending on module discovery.
+function Get-CoopLanBaseFileHash([string]$Path){
+ $algorithm=[Security.Cryptography.SHA256]::Create()
+ try{
+  $stream=[IO.File]::OpenRead($Path)
+  try{return ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-','')}
+  finally{$stream.Dispose()}
+ }finally{$algorithm.Dispose()}
+}
 function ConvertFrom-CoopLanBase64([string]$Text){
  if([string]::IsNullOrEmpty($Text)){return ,(New-Object byte[] 0)}
  return ,([Convert]::FromBase64String($Text))
@@ -24,38 +34,38 @@ function Test-CoopLanBytesAt([byte[]]$Data,[long]$Offset,[byte[]]$Expected){
 }
 function Invoke-CoopLanDeltaForward([byte[]]$Bytes,$Delta){
  # Same format and rules as New-CoopPatchedBytes (Coop-Core.ps1) and build_test_package.apply.
- if($Bytes.Length -ne [long]$Delta.OriginalLength -or (Get-CoopLanBaseHash $Bytes) -ine [string]$Delta.OriginalSha256){throw ('LAN delta: wrong source / falsche Quelle: '+$Delta.FileName)}
+ if($Bytes.Length -ne [long]$Delta.OriginalLength -or (Get-CoopLanBaseHash $Bytes) -ine [string]$Delta.OriginalSha256){throw ('LAN delta: wrong source: '+$Delta.FileName)}
  $append=ConvertFrom-CoopLanBase64 ([string]$Delta.Append)
- if($Bytes.Length+$append.Length -ne [long]$Delta.PatchedLength){throw 'LAN delta: bad length / falsche Laenge.'}
+ if($Bytes.Length+$append.Length -ne [long]$Delta.PatchedLength){throw 'LAN delta: bad length.'}
  $result=New-Object byte[] ([int]$Delta.PatchedLength)
  [Array]::Copy($Bytes,$result,$Bytes.Length)
  foreach($run in @($Delta.Changes)){
   $before=ConvertFrom-CoopLanBase64 ([string]$run.Before);$after=ConvertFrom-CoopLanBase64 ([string]$run.After);$offset=[long]$run.Offset
-  if($before.Length -ne $after.Length -or !(Test-CoopLanBytesAt $Bytes $offset $before)){throw 'LAN delta: signature mismatch / Patchsignatur stimmt nicht.'}
+  if($before.Length -ne $after.Length -or !(Test-CoopLanBytesAt $Bytes $offset $before)){throw 'LAN delta: signature mismatch.'}
   [Array]::Copy($after,0,$result,$offset,$after.Length)
  }
  [Array]::Copy($append,0,$result,$Bytes.Length,$append.Length)
- if((Get-CoopLanBaseHash $result) -ine [string]$Delta.PatchedSha256){throw 'LAN delta: result checksum mismatch / Ergebnis-Pruefsumme falsch.'}
+ if((Get-CoopLanBaseHash $result) -ine [string]$Delta.PatchedSha256){throw 'LAN delta: result checksum mismatch.'}
  return ,$result
 }
 function Invoke-CoopLanDeltaReverse([byte[]]$Bytes,$Delta){
  # Inverse of Invoke-CoopLanDeltaForward (build_test_package.reverse_apply): patched bytes back to the delta's source.
- if($Bytes.Length -ne [long]$Delta.PatchedLength -or (Get-CoopLanBaseHash $Bytes) -ine [string]$Delta.PatchedSha256){throw ('LAN delta: wrong patched input / falsche Eingabe: '+$Delta.FileName)}
+ if($Bytes.Length -ne [long]$Delta.PatchedLength -or (Get-CoopLanBaseHash $Bytes) -ine [string]$Delta.PatchedSha256){throw ('LAN delta: wrong patched input: '+$Delta.FileName)}
  $length=[long]$Delta.OriginalLength
  $append=ConvertFrom-CoopLanBase64 ([string]$Delta.Append)
- if($length -lt 0 -or $length+$append.Length -ne $Bytes.Length -or !(Test-CoopLanBytesAt $Bytes $length $append)){throw 'LAN delta: append mismatch / Anhang stimmt nicht.'}
+ if($length -lt 0 -or $length+$append.Length -ne $Bytes.Length -or !(Test-CoopLanBytesAt $Bytes $length $append)){throw 'LAN delta: append mismatch.'}
  $result=New-Object byte[] ([int]$length)
  [Array]::Copy($Bytes,$result,$length)
  foreach($run in @($Delta.Changes)){
   $before=ConvertFrom-CoopLanBase64 ([string]$run.Before);$after=ConvertFrom-CoopLanBase64 ([string]$run.After);$offset=[long]$run.Offset
-  if($before.Length -ne $after.Length -or $offset+$before.Length -gt $length -or !(Test-CoopLanBytesAt $Bytes $offset $after)){throw 'LAN delta: reverse signature mismatch / Rueckwaerts-Signatur stimmt nicht.'}
+  if($before.Length -ne $after.Length -or $offset+$before.Length -gt $length -or !(Test-CoopLanBytesAt $Bytes $offset $after)){throw 'LAN delta: reverse signature mismatch.'}
   [Array]::Copy($before,0,$result,$offset,$before.Length)
  }
- if((Get-CoopLanBaseHash $result) -ine [string]$Delta.OriginalSha256){throw 'LAN delta: reverse checksum mismatch / Rueckwaerts-Pruefsumme falsch.'}
+ if((Get-CoopLanBaseHash $result) -ine [string]$Delta.OriginalSha256){throw 'LAN delta: reverse checksum mismatch.'}
  return ,$result
 }
 function Read-CoopLanBaseJson([string]$Path,[long]$Limit=67108864){
- if((Get-Item -LiteralPath $Path -Force).Length -gt $Limit){throw ('LAN base: file too large / Datei zu gross: '+$Path)}
+ if((Get-Item -LiteralPath $Path -Force).Length -gt $Limit){throw ('LAN base: file too large: '+$Path)}
  return (Get-Content -LiteralPath $Path -Raw -Encoding UTF8|ConvertFrom-Json)
 }
 function Test-CoopLanBaseLink($Item){
@@ -96,14 +106,14 @@ function Get-CoopLanBaseManifest([string]$PackageDirectory){
  $path=Join-Path $PackageDirectory 'patches\lan-base.json'
  if(!(Test-Path -LiteralPath $path -PathType Leaf)){return $null}
  $manifest=Read-CoopLanBaseJson $path 4194304
- if([int]$manifest.format -ne 1){throw 'Unsupported lan-base.json / Unbekanntes lan-base.json.'}
+ if([int]$manifest.format -ne 1){throw 'Unsupported lan-base.json.'}
  return $manifest
 }
 function Resolve-CoopLanBaseChild([string]$Root,[string]$Relative){
  $base=[IO.Path]::GetFullPath($Root).TrimEnd('\')
- if([string]::IsNullOrWhiteSpace($Relative) -or [IO.Path]::IsPathRooted($Relative) -or $Relative.Contains(':') -or $Relative -match '(^|[\\/])\.\.([\\/]|$)'){throw ('Invalid LAN base path / Ungueltiger Pfad: '+$Relative)}
+ if([string]::IsNullOrWhiteSpace($Relative) -or [IO.Path]::IsPathRooted($Relative) -or $Relative.Contains(':') -or $Relative -match '(^|[\\/])\.\.([\\/]|$)'){throw ('Invalid LAN base path: '+$Relative)}
  $path=[IO.Path]::GetFullPath((Join-Path $base $Relative))
- if(!$path.StartsWith($base+'\',[StringComparison]::OrdinalIgnoreCase)){throw ('Invalid LAN base path / Ungueltiger Pfad: '+$Relative)}
+ if(!$path.StartsWith($base+'\',[StringComparison]::OrdinalIgnoreCase)){throw ('Invalid LAN base path: '+$Relative)}
  return $path
 }
 function Get-CoopLanBaseRequirements([string]$PackageDirectory){
@@ -146,13 +156,13 @@ function Read-CoopLanBaseCandidate([string]$Directory,[string]$Relative,[long[]]
  return ,([IO.File]::ReadAllBytes($path))
 }
 function Write-CoopLanBaseFile([string]$Destination,[string]$Relative,[byte[]]$Bytes,[string]$Sha256){
- if((Get-CoopLanBaseHash $Bytes) -ine $Sha256){throw ('LAN base checksum mismatch / LAN-Basis-Pruefsumme falsch: '+$Relative)}
+ if((Get-CoopLanBaseHash $Bytes) -ine $Sha256){throw ('LAN base checksum mismatch: '+$Relative)}
  $path=Resolve-CoopLanBaseChild $Destination $Relative
  [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
  $temp=$path+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
  try{
   [IO.File]::WriteAllBytes($temp,$Bytes)
-  if((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ine $Sha256){throw ('LAN base write check failed / Schreibpruefung fehlgeschlagen: '+$Relative)}
+  if((Get-CoopLanBaseFileHash $temp) -ine $Sha256){throw ('LAN base write check failed: '+$Relative)}
   if(Test-Path -LiteralPath $path){Remove-Item -LiteralPath $path -Force}
   [IO.File]::Move($temp,$path)
  }finally{if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp -Force}}
@@ -171,11 +181,11 @@ function New-CoopIntegratedLanBase {
  )
  $package=[IO.Path]::GetFullPath($PackageDirectory).TrimEnd('\')
  $target=[IO.Path]::GetFullPath($Destination).TrimEnd('\')
- if($target.Split('\') -contains 'THERUNBACKUP'){throw 'THERUNBACKUP is never used / THERUNBACKUP wird nicht verwendet.'}
+ if($target.Split('\') -contains 'THERUNBACKUP'){throw 'THERUNBACKUP is never used.'}
  foreach($protected in @($package,$GameDirectory)){
   if(!$protected){continue}
   $full=[IO.Path]::GetFullPath($protected).TrimEnd('\')
-  if($target -ieq $full -or $target.StartsWith($full+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'LAN base staging must be outside game and package / Arbeitsordner ausserhalb von Spiel und Paket.'}
+  if($target -ieq $full -or $target.StartsWith($full+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'LAN base staging must be outside game and package.'}
  }
  $manifest=Get-CoopLanBaseManifest $package
  $requirements=Get-CoopLanBaseRequirements $package
@@ -187,7 +197,7 @@ function New-CoopIntegratedLanBase {
  foreach($row in $requirements){
   $bytes=$null;$source='';$route=''
   $staged=Resolve-CoopLanBaseChild $target $row.RelativePath
-  if((Test-Path -LiteralPath $staged -PathType Leaf) -and (Get-FileHash -LiteralPath $staged -Algorithm SHA256).Hash -ieq $row.Sha256){
+  if((Test-Path -LiteralPath $staged -PathType Leaf) -and (Get-CoopLanBaseFileHash $staged) -ieq $row.Sha256){
    $source='staged';$route='original'
    if($row.Kind -eq 'client'){$clientBytes=[IO.File]::ReadAllBytes($staged);$clientHash=$row.Sha256}
   }

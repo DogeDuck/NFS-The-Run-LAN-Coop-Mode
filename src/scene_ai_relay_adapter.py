@@ -139,7 +139,7 @@ def _mem(op, reg, base, disp):
     return op + '%02x' % (0x80 | reg << 3 | base) + struct.pack('<i', disp).hex()
 
 
-def make_code(base, stats, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR):
+def make_code(base, stats, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR, *, pause_data=None):
     c = Code(base)
 
     def a32(op, value, tail=''):
@@ -150,6 +150,14 @@ def make_code(base, stats, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR):
     def ld(reg, off): c.emit(_mem('8b', reg, EBX, off))
     def seti(off, value): c.emit(_mem('c7', 0, EBX, off)); c.data += struct.pack('<I', value)
     def count_out(label, off): c.label(label); inc(off); c.branch('e9', 'out')
+
+    def if_paused(reg, dest, tag):
+        if pause_data is None: return
+        import pause_ai_adapter as pause
+        a32('833d', pause_data + pause.ACTIVE, '00'); c.branch('0f84', tag)
+        a32('3b' + ('2d' if reg == EBP else '3d'), pause_data + pause.ENTITY)
+        c.branch('0f84', dest)
+        c.label(tag)
 
     # ---------------- onEvent wrapper (thiscall ecx = entity, [esp+4] = event, ret 4 by the chained native)
     c.emit('9c60')                                       # pushfd; pushad: ecx at [esp+18], event at [esp+28]
@@ -236,7 +244,23 @@ def make_code(base, stats, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR):
     c.emit('8b457c'); c.emit('85c0'); c.branch('0f84', 'ai_free')
     c.emit('8b4008'); c.emit('85c0'); c.branch('0f84', 'ai_free')
     c.emit('8138'); c.data += struct.pack('<I', AIPLAYER_VT); c.branch('0f85', 'ai_free')
-    c.emit('80782000'); c.branch('0f85', 'skip_ai')
+    if pause_data is None:
+        c.emit('80782000'); c.branch('0f85', 'skip_ai')
+    else:
+        # A confirmed request can span two scene instances. Keep the existing
+        # ghost and AI only for this challenge, pawn and our own ghosted vehicle.
+        c.emit('80782000'); c.branch('0f84', 'ai_free')
+        c.emit(_mem('3b', EBP, EBX, OWNER_E)); c.branch('0f85', 'check_pause')
+        a32('a1', CHALLENGE); c.emit('8b4010')
+        c.emit(_mem('3b', EAX, EBX, OWNER_CHAL)); c.branch('0f85', 'check_pause')
+        c.emit(_mem('8b', ESI, EBP, 0xE4))
+        c.emit(_mem('3b', ESI, EBX, GHOST_V)); c.branch('0f85', 'check_pause')
+        c.emit(_mem('80', 7, ESI, GHOST_FLAG) + '00'); c.branch('0f84', 'check_pause')
+        c.emit('f60380'); c.branch('0f85', 'out')
+        ld(EAX, CUR_ENT); st(EAX, OWNER_ENT); inc(STALE); c.branch('e9', 'out')
+        c.label('check_pause')
+        if_paused(EBP, 'ai_free', 'no_pause_at_start')
+        c.branch('e9', 'skip_ai')
     c.label('ai_free')
     c.emit('f60380'); c.branch('0f84', 'act')           # OBSERVE?
     inc(OBSERVED); c.branch('e9', 'out')
@@ -252,6 +276,7 @@ def make_code(base, stats, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR):
     c.emit('6a01'); c.emit('8bce'); c.branch('e8', SET_GHOST)
     st(ESI, GHOST_V); inc(GHOST_ON)
     c.label('ghost_done')
+    if_paused(EBP, 'out', 'no_pause_at_request')
     c.emit('31c0'); c.emit('f60340'); c.emit('0f95c0')   # eax = MODE LOCK ? 1 : 0
     c.emit('50'); c.emit('6a00'); c.emit('6a01')         # push lock; push 0; push 1 (native Enable order)
     c.emit('8bcd'); c.branch('e8', SET_AI)               # ecx = E; F29820 (ret C)
@@ -276,8 +301,10 @@ def make_code(base, stats, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR):
     # 08.12. night (LAUFZEIT-PRUEFUNG-2026-12-08.md point 3): the remembered E must still be a vehicle entity (level
     # teardown can leave a dangling [player+318]); a freed or reused block counts as gone, no native call on it
     c.emit(_mem('81', 7, EDI, 0) + struct.pack('<I', ENTITY_VT).hex()); c.branch('0f85', 'rel_gone')
+    if_paused(EDI, 'release_ghost', 'no_pause_at_end')
     c.emit('6a006a006a00'); c.emit('8bcf'); c.branch('e8', SET_AI)  # F29820(E,0,0,0): AI off / cancel the request
     inc(AI_OFF)
+    c.label('release_ghost')
     ld(ESI, GHOST_V); c.emit('85f6'); c.branch('0f84', 'rel_ret')
     seti(GHOST_V, 0)
     c.emit(_mem('3b', ESI, EDI, 0xE4)); c.branch('0f85', 'rel_ret')  # same vehicle?
@@ -291,8 +318,9 @@ def make_code(base, stats, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR):
     c.label('rel_gone')
     inc(GONE); seti(GHOST_V, 0); c.emit('c3')
 
-    if len(c.data) > DTOR_ENTRY: raise ValueError('onEvent wrapper longer than DTOR_ENTRY (%X)' % len(c.data))
-    c.data += b'\xcc' * (DTOR_ENTRY - len(c.data))
+    dtor = _dtor_offset(pause_data)
+    if len(c.data) > dtor: raise ValueError('onEvent wrapper longer than DTOR_ENTRY (%X)' % len(c.data))
+    c.data += b'\xcc' * (dtor - len(c.data))
     # ---------------- destructor wrapper (thiscall ecx = entity, [esp+4] = flags, ret 4 by the chained native)
     c.emit('9c60'); a32('bb', stats)
     c.emit('833b00'); c.branch('0f84', 'd_out')
@@ -377,7 +405,12 @@ ENTRY_SWITCH, ENTRY_DTOR_SWITCH, ENTRY_STUB = 0x000, 0x040, 0x080   # wired layo
 WIRED_SIZE = ENTRY_STUB + DTOR_ENTRY + 0x80                          # upper bound of make_wired (asserted)
 
 
-def make_wired(base, stats, init, flags, bit, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR):
+def _dtor_offset(pause_data):
+    # Private wired variant only. Keep both public wrapper entry points fixed.
+    return DTOR_ENTRY + (0x100 if pause_data is not None else 0)
+
+
+def make_wired(base, stats, init, flags, bit, prev_event=NATIVE_EVENT, prev_dtor=NATIVE_DTOR, *, pause_data=None):
     """Wired layout: +000 onEvent A wrapper, +040 destructor A wrapper (experiment switch routine `init`, flags dword
     `flags`, the A `bit`; counters SW_ON/SW_OFF and DSW_ON/DSW_OFF in the stats): A on -> the relay (+080 onEvent,
     +080+DTOR_ENTRY destructor), A off -> the previous slot values directly (same stack/registers, nothing counted
@@ -385,12 +418,12 @@ def make_wired(base, stats, init, flags, bit, prev_event=NATIVE_EVENT, prev_dtor
     import experiment_switches as xs                     # the usual wrapper form (read-only use)
     out = bytearray()
     for entry, counter, on, off in ((ENTRY_SWITCH, SW_ON, base + ENTRY_STUB, prev_event),
-                                    (ENTRY_DTOR_SWITCH, DSW_ON, base + ENTRY_STUB + DTOR_ENTRY, prev_dtor)):
+                                    (ENTRY_DTOR_SWITCH, DSW_ON, base + ENTRY_STUB + _dtor_offset(pause_data), prev_dtor)):
         w = xs.wrapper(base + entry, init, flags, bit, stats + counter, on, off)
         out += b'\xcc' * (entry - len(out)) + w
         if len(out) > entry + 0x40: raise ValueError('switch wrapper too long')
-    out += b'\xcc' * (ENTRY_STUB - len(out)) + make_code(base + ENTRY_STUB, stats, prev_event, prev_dtor)
-    if len(out) > WIRED_SIZE: raise ValueError('wired relay longer than WIRED_SIZE')
+    out += b'\xcc' * (ENTRY_STUB - len(out)) + make_code(base + ENTRY_STUB, stats, prev_event, prev_dtor, pause_data=pause_data)
+    if len(out) > ENTRY_STUB + _dtor_offset(pause_data) + 0x80: raise ValueError('wired relay longer than WIRED_SIZE')
     return bytes(out)
 
 

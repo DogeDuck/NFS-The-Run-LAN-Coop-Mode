@@ -22,7 +22,7 @@ function Set-CoopSessionIniValue {
  return $lines -join $newline
 }
 function New-CoopSessionConfig {
- param([Parameter(Mandatory)][string]$Original,[Parameter(Mandatory)][string]$Nickname,[Parameter(Mandatory)][string]$CarHash,[bool]$CustomCar=$false)
+ param([Parameter(Mandatory)][string]$Original,[Parameter(Mandatory)][string]$Nickname,[Parameter(Mandatory)][string]$CarHash,[bool]$CustomCar=$false,[ValidateSet('0','1','2','3','4')][string]$Traffic='0')
  if($Nickname -notmatch '^[A-Za-z0-9_-]{1,16}$' -or $CarHash -notmatch '^(0|[0-9A-F]{8})$'){throw 'Invalid session values / Ungueltige Sitzungswerte.'}
  $changes=@(
   @('OnlineSettings','EnableLANOnlineTweaks','1'),@('OnlineSettings','DisableAutologConnectAttempts','1'),
@@ -32,6 +32,12 @@ function New-CoopSessionConfig {
   @('GameSettings','ForceInitFlow',$(if($CustomCar){'MainMenu'}else{'TheRun'})),
   @('ServerSettings','ForceCustomPlaylistSessionFirstID','0'),@('ServerSettings','DisablePlaylistSessionIDChanges','0'),
   @('ServerSettings','ForcePlaylistLoading','0'),@('ServerSettings','ForceServerPlayersCarHash','0'))
+ # 0 preserves all user settings. Other presets last only for this host session.
+ if([int]$Traffic -gt 0){
+  $changes+=@(@('ServerSettings','OverrideTrafficSettings','1'),
+              @('ServerSettings','CustomTrafficDensity',(@('','0.0','0.075','0.225','0.30')[[int]$Traffic])),
+              @('ServerSettings','CustomTrafficCarLimit','20'))
+ }
  $text=$Original
  foreach($row in $changes){$text=Set-CoopSessionIniValue $text $row[0] $row[1] $row[2]}
  return $text

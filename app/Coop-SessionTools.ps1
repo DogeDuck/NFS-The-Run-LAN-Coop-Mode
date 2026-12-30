@@ -1,13 +1,14 @@
 #requires -Version 7.0
 # Small launcher control channel. No game memory, injection, input or remote commands.
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')
+. (Join-Path $PSScriptRoot 'Coop-Lobby.ps1')
 $script:CoopPeerPort=25212
 function Get-CoopCompatibility {
  param([Parameter(Mandatory)][string]$PackageDirectory)
  $manifest=Read-CoopJsonObject (Join-Path $PackageDirectory 'package-manifest.json') 4MB
- foreach($key in 'client_sha256','server_sha256'){if([string]$manifest[$key] -notmatch '^[a-fA-F0-9]{64}$'){throw 'Invalid package hashes / Ungueltige Paketpruefsummen.'}}
+ foreach($key in 'client_sha256','server_sha256'){if([string]$manifest[$key] -notmatch '^[a-fA-F0-9]{64}$'){throw $(if($script:CoopLanguage -eq 'de'){'Ungültige Paketprüfsummen.'}elseif($script:CoopLanguage -eq 'ru'){'Неверные контрольные суммы пакета.'}elseif($script:CoopLanguage -eq 'es'){'Sumas de verificación del paquete no válidas.'}elseif($script:CoopLanguage -eq 'pt'){'Somas de verificação do pacote inválidas.'}else{'Invalid package hashes.'})}}
  $version=[string]$manifest.version
- if(!$version -or $version.Length -gt 128){throw 'Invalid package version / Ungueltige Paketversion.'}
+ if(!$version -or $version.Length -gt 128){throw $(if($script:CoopLanguage -eq 'de'){'Ungültige Paketversion.'}elseif($script:CoopLanguage -eq 'ru'){'Неверная версия пакета.'}elseif($script:CoopLanguage -eq 'es'){'Versión de paquete no válida.'}elseif($script:CoopLanguage -eq 'pt'){'Versão do pacote inválida.'}else{'Invalid package version.'})}
  $text='1|'+$version+'|'+([string]$manifest.client_sha256).ToLowerInvariant()+'|'+([string]$manifest.server_sha256).ToLowerInvariant()
  $sha=[Security.Cryptography.SHA256]::Create()
  try{$hash=([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($text)))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
@@ -16,19 +17,19 @@ function Get-CoopCompatibility {
 function Read-CoopPeerLine {
  param([Parameter(Mandatory)]$Stream,[int]$MaxBytes=4096)
  $bytes=[Collections.Generic.List[byte]]::new()
- while($bytes.Count -le $MaxBytes){$b=$Stream.ReadByte();if($b -lt 0){throw 'Incomplete launcher message / Unvollstaendige Launchernachricht.'};if($b -eq 10){return [Text.Encoding]::UTF8.GetString($bytes.ToArray()).TrimEnd("`r")};$bytes.Add([byte]$b)}
- throw 'Launcher message too large / Launchernachricht zu gross.'
+ while($bytes.Count -le $MaxBytes){$b=$Stream.ReadByte();if($b -lt 0){throw $(if($script:CoopLanguage -eq 'de'){'Unvollständige Launchernachricht.'}elseif($script:CoopLanguage -eq 'ru'){'Неполное сообщение лаунчера.'}elseif($script:CoopLanguage -eq 'es'){'Mensaje incompleto del lanzador.'}elseif($script:CoopLanguage -eq 'pt'){'Mensagem incompleta do inicializador.'}else{'Incomplete launcher message.'})};if($b -eq 10){return [Text.Encoding]::UTF8.GetString($bytes.ToArray()).TrimEnd("`r")};$bytes.Add([byte]$b)}
+ throw $(if($script:CoopLanguage -eq 'de'){'Launchernachricht zu groß.'}elseif($script:CoopLanguage -eq 'ru'){'Сообщение лаунчера слишком большое.'}elseif($script:CoopLanguage -eq 'es'){'Mensaje del lanzador demasiado grande.'}elseif($script:CoopLanguage -eq 'pt'){'Mensagem do inicializador grande demais.'}else{'Launcher message too large.'})
 }
 function Invoke-CoopPeerQuery {
  param([Parameter(Mandatory)][string]$HostAddress,[Parameter(Mandatory)][System.Collections.IDictionary]$Request,[int]$Port=25212,[int]$TimeoutMs=1200)
  $ip=$null
- if(![Net.IPAddress]::TryParse($HostAddress,[ref]$ip) -or $ip.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or $ip.Equals([Net.IPAddress]::Any) -or $ip.Equals([Net.IPAddress]::Broadcast) -or $ip.GetAddressBytes()[0] -ge 224){throw 'Invalid host IPv4 / Ungueltige Host-IPv4.'}
+ if(![Net.IPAddress]::TryParse($HostAddress,[ref]$ip) -or $ip.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork -or $ip.Equals([Net.IPAddress]::Any) -or $ip.Equals([Net.IPAddress]::Broadcast) -or $ip.GetAddressBytes()[0] -ge 224){throw $(if($script:CoopLanguage -eq 'de'){'Ungültige Host-IPv4.'}elseif($script:CoopLanguage -eq 'ru'){'Неверный IPv4-адрес хоста.'}elseif($script:CoopLanguage -eq 'es'){'IPv4 del anfitrión no válida.'}elseif($script:CoopLanguage -eq 'pt'){'IPv4 do anfitrião inválido.'}else{'Invalid host IPv4.'})}
  $client=[Net.Sockets.TcpClient]::new()
  try{
   $client.SendTimeout=$TimeoutMs;$client.ReceiveTimeout=$TimeoutMs
-  if(!$client.ConnectAsync($ip,$Port).Wait($TimeoutMs)){throw 'Host version check unavailable (TCP 25212) / Host-Versionspruefung nicht erreichbar (TCP 25212).'}
+  if(!$client.ConnectAsync($ip,$Port).Wait($TimeoutMs)){throw $(if($script:CoopLanguage -eq 'de'){'Host-Versionsprüfung nicht erreichbar (TCP 25212).'}elseif($script:CoopLanguage -eq 'ru'){'Не удалось проверить версию хоста (TCP 25212).'}elseif($script:CoopLanguage -eq 'es'){'No se pudo comprobar la versión del anfitrión (TCP 25212).'}elseif($script:CoopLanguage -eq 'pt'){'Não foi possível verificar a versão do anfitrião (TCP 25212).'}else{'Host version check unavailable (TCP 25212).'})}
   $stream=$client.GetStream();$bytes=[Text.Encoding]::UTF8.GetBytes(($Request|ConvertTo-Json -Compress -Depth 6)+"`n")
-  if($bytes.Length -gt 4096){throw 'Request too large / Anfrage zu gross.'}
+  if($bytes.Length -gt 4096){throw $(if($script:CoopLanguage -eq 'de'){'Anfrage zu groß.'}elseif($script:CoopLanguage -eq 'ru'){'Запрос слишком большой.'}elseif($script:CoopLanguage -eq 'es'){'Solicitud demasiado grande.'}elseif($script:CoopLanguage -eq 'pt'){'Solicitação grande demais.'}else{'Request too large.'})}
   $stream.Write($bytes,0,$bytes.Length)
   $reply=Read-CoopPeerLine $stream 16384
   return ConvertFrom-Json -InputObject $reply -AsHashtable -Depth 8
@@ -36,28 +37,62 @@ function Invoke-CoopPeerQuery {
 }
 function New-CoopPeerState {
  param([Parameter(Mandatory)][System.Collections.IDictionary]$Compatibility,[Parameter(Mandatory)][string]$Nickname,[ValidateRange(1,4)][int]$MaxPlayers=2,[ValidateRange(0,3)][int]$Difficulty=1)
- if($Nickname -notmatch '^[A-Za-z0-9_-]{1,16}$'){throw 'Invalid nickname / Ungueltiger Spielername.'}
+ if($Nickname -notmatch '^[A-Za-z0-9_-]{1,16}$'){throw $(if($script:CoopLanguage -eq 'de'){'Ungültiger Spielername.'}elseif($script:CoopLanguage -eq 'ru'){'Недопустимое имя игрока.'}elseif($script:CoopLanguage -eq 'es'){'Nombre de jugador no válido.'}elseif($script:CoopLanguage -eq 'pt'){'Nome de jogador inválido.'}else{'Invalid nickname.'})}
  return [ordered]@{Protocol=1;Version=$Compatibility.Version;Compatibility=$Compatibility.Compatibility;Nickname=$Nickname;MaxPlayers=$MaxPlayers;Difficulty=$Difficulty;Peers=@{};Phase='waiting';Session=[Guid]::NewGuid().ToString('N')}
 }
 function Invoke-CoopPeerRequest {
  param([Parameter(Mandatory)][System.Collections.IDictionary]$State,[Parameter(Mandatory)]$Request,[Parameter(Mandatory)][string]$RemoteAddress,[datetime]$Now=[datetime]::UtcNow)
- foreach($key in @($State.Peers.Keys)){if(($Now-$State.Peers[$key].Seen).TotalSeconds -gt 20){$State.Peers.Remove($key)}}
- $valid=$Request -is [System.Collections.IDictionary] -and $Request.Protocol -eq 1 -and $Request.Kind -in @('probe','hello') -and [string]$Request.Nickname -match '^[A-Za-z0-9_-]{1,16}$' -and [string]$Request.Compatibility -match '^[a-f0-9]{64}$'
+ # Use the same twelve-second contact window as the displayed lobby.
+ foreach($key in @($State.Peers.Keys)){
+  $seconds=($Now-$State.Peers[$key].Seen).TotalSeconds
+  if($seconds -gt 12 -or $seconds -lt 0){$State.Peers.Remove($key)}
+ }
+ $valid=$Request -is [System.Collections.IDictionary] -and ($Request.Protocol -is [int] -or $Request.Protocol -is [long]) -and
+  $Request.Protocol -eq 1 -and $Request.Kind -is [string] -and $Request.Kind -cin @('probe','hello') -and
+  (Test-CoopLobbyName $Request.Nickname) -and $Request.Compatibility -is [string] -and
+  $Request.Compatibility -cmatch '\A[a-f0-9]{64}\z'
  if(!$valid){return [ordered]@{Protocol=1;Status='invalid'}}
- $matches=[string]$Request.Compatibility -ceq [string]$State.Compatibility
- $status=if($matches){'compatible'}else{'mismatch'}
- if($matches -and $Request.Kind -eq 'hello'){
-  $key=$RemoteAddress+'/'+[string]$Request.Nickname
-  # Review 17.11.: Gastname gleich Hostname ist ein Namenskonflikt, keine volle Sitzung.
-  if([string]$Request.Nickname -ieq $State.Nickname){$status='duplicate-name'}
-  elseif(!$State.Peers.ContainsKey($key) -and $State.Peers.Count -ge ($State.MaxPlayers-1)){$status='full'}
+ $join=($Request.Kind -ceq 'hello' -or ($Request.Kind -ceq 'probe' -and $Request.CheckName -eq $true))
+ $ok=$Request.Compatibility -ceq $State.Compatibility -and $Request.Version -is [string] -and $Request.Version -ceq $State.Version
+ $status=if($ok){'compatible'}else{'mismatch'}
+ if(!$ok -and $join){$State['MismatchAt']=$Now}
+ if($ok -and $Request.Kind -ceq 'hello' -and
+    ($Request.ExpectedSession -isnot [string] -or $Request.ExpectedSession -cne $State.Session)){
+  $status='session-changed'
+ }elseif($ok -and $join){
+  $key=$RemoteAddress+'/'+$Request.Nickname
+  if($Request.Nickname -ieq $State.Nickname){$status='duplicate-name'}
   elseif($State.Peers.Values|Where-Object {$_.Nickname -ieq $Request.Nickname -and $_.Address -ne $RemoteAddress}){$status='duplicate-name'}
-  else{$State.Peers[$key]=@{Nickname=[string]$Request.Nickname;Address=$RemoteAddress;Seen=$Now;Version=[string]$Request.Version}}
+  elseif(($State.Phase -ceq 'running' -or $State.Contains('Approved')) -and
+         (!$State.Approved -or $State.Approved[$key] -cne $Request.Nickname)){$status='full'}
+  elseif($State.Peers.Values|Where-Object {$_.Address -ceq $RemoteAddress -and $_.Nickname -cne $Request.Nickname}){
+   $status='address-busy'
+  }
+  elseif(!$State.Peers.ContainsKey($key) -and $State.Peers.Count -ge ($State.MaxPlayers-1)){$status='full'}
+  elseif($Request.Kind -ceq 'hello'){
+   $State.Peers[$key]=@{Nickname=$Request.Nickname;Address=$RemoteAddress;Seen=$Now;Version=$Request.Version}
+   # Keep only successful hello identities until the server actually starts.
+   # The live rows may expire between the click and the next helper sample.
+   if(!$State.Contains('Approved')){
+    if(!$State.Contains('Confirmed')){$State['Confirmed']=@{}}
+    $State.Confirmed[$key]=$Request.Nickname
+   }
+  }
  }
  $peers=@([ordered]@{Nickname=$State.Nickname;Role='Host';Version=$State.Version;SeenAt=$Now.ToString('o')})
  foreach($peer in $State.Peers.Values){$peers+= [ordered]@{Nickname=$peer.Nickname;Role='Guest';Version=$peer.Version;Address=$peer.Address;SeenAt=$peer.Seen.ToString('o')}}
- $peerReply=[ordered]@{Protocol=1;Status=$status;Version=$State.Version;Compatibility=$State.Compatibility;Session=$State.Session;MaxPlayers=$State.MaxPlayers;Difficulty=$State.Difficulty;HostNickname=$State.Nickname;Phase=$State.Phase;Players=$peers;Source='launcher-heartbeats-not-native-race-state'}
+ $peerReply=[ordered]@{Protocol=1;Kind=$Request.Kind;Status=$status;Version=$State.Version;Compatibility=$State.Compatibility;Session=$State.Session;MaxPlayers=$State.MaxPlayers;Difficulty=$State.Difficulty;HostNickname=$State.Nickname;Phase=$State.Phase;Players=$peers;Source='launcher-heartbeats-not-native-race-state'}
  if($State.Contains('FixServer')){$peerReply['FixServer']=[string]$State['FixServer']}   # 25.11.: Server-Buchstaben des Host-Servers (W braucht I)
+ # Poll only after the existing approval and identity checks. One revision
+ # is shared by all eligible guests, including those sampled on later ticks.
+ if($status -ceq 'compatible' -and $Request.Kind -ceq 'hello'){
+  try{
+   if($State.Contains('GarageEvent') -and $State.GarageEvent.WaitOne(0)){
+    $State['GarageRevision']=[Guid]::NewGuid().ToString('N')
+   }
+  }catch{}
+  $peerReply['GarageRevision']=[string]$State['GarageRevision']
+ }
  return $peerReply
 }
 function Receive-CoopPeerRequests {
@@ -73,20 +108,149 @@ function Receive-CoopPeerRequests {
   }catch{}finally{$peer.Dispose()}
  }
 }
+function Assert-CoopLanName([string]$Nickname,[string]$Language){
+ if($Nickname.StartsWith('DICE-',[StringComparison]::OrdinalIgnoreCase)){
+  if($Language -eq 'de'){throw 'Das Spiel kann DICE- am Namensanfang entfernen und Spieler verwechseln. Wähle für den Koop-Modus einen Namen ohne diesen Anfang.'}elseif($Language -eq 'ru'){throw 'Игра может убрать DICE- в начале имени и перепутать игроков. Для совместной игры выберите имя без этой приставки.'}elseif($Language -eq 'es'){throw 'El juego puede quitar DICE- del principio de tu nombre y confundir a los jugadores. Elige un nombre sin ese prefijo.'}elseif($Language -eq 'pt'){throw 'O jogo pode remover DICE- do início do nome e confundir os jogadores. Escolha um nome sem esse prefixo.'}else{throw 'The game can strip DICE- from the start of your name and mix up players. Choose a co-op name without this prefix.'}
+ }
+}
+
+function Get-CoopJoinStatus {
+ param($Reply,[string]$Compatibility,[string]$Nickname,[string]$ExpectedSession,
+       [string]$ExpectedHost,[int]$ExpectedPlayers,[string]$Version)
+ if($Reply -isnot [System.Collections.IDictionary]){return 'invalid'}
+ if(($Reply.Protocol -isnot [int] -and $Reply.Protocol -isnot [long]) -or $Reply.Protocol -ne 1 -or
+    $Reply.Compatibility -isnot [string] -or $Reply.Compatibility -cne $Compatibility -or
+    $Reply.Version -isnot [string] -or !$Reply.Version -or ($Version -and $Version -cne $Reply.Version)){return 'mismatch'}
+ if($Reply.Status -isnot [string] -or $Reply.Status -cnotin @('compatible','duplicate-name','full','mismatch','session-changed','address-busy')){return 'invalid'}
+ if($Reply.Status -cne 'compatible'){return $Reply.Status}
+ $confirm=$PSBoundParameters.ContainsKey('ExpectedSession')
+ $kind=if($confirm){'hello'}else{'probe'}
+ if($Reply.Kind -isnot [string] -or $Reply.Kind -cne $kind -or $Reply.Session -isnot [string] -or
+    $Reply.Session -cnotmatch '\A[a-f0-9]{32}\z' -or !(Test-CoopLobbyName $Reply.HostNickname) -or
+    ($Reply.MaxPlayers -isnot [int] -and $Reply.MaxPlayers -isnot [long]) -or
+    $Reply.MaxPlayers -lt 2 -or $Reply.MaxPlayers -gt 4 -or $Reply.Phase -isnot [string] -or
+    $Reply.Phase -cnotin @('waiting','running')){return 'invalid'}
+ if($Reply.HostNickname -ieq $Nickname){return 'duplicate-name'}
+ if($confirm){
+  if($ExpectedSession -cne $Reply.Session -or $ExpectedHost -cne $Reply.HostNickname -or
+     $ExpectedPlayers -ne $Reply.MaxPlayers){return 'session-changed'}
+  $now=[datetime]::UtcNow
+  $sample=@{Role='Guest';Nickname=$Nickname;Version=$Reply.Version;PeerStatus='compatible';Active=$true;UpdatedAt=$now
+      Players=$Reply.Players;Phase=$Reply.Phase;LobbySession=$Reply.Session;HostNickname=$Reply.HostNickname;ExpectedPlayers=$ExpectedPlayers}
+  $view=Get-CoopLobbyStatus $sample $ExpectedPlayers $now
+  if($view.Reason -ceq 'mismatch'){return 'mismatch'}
+  if($view.Reason -cnotin @('missing','await-host','running')){return 'invalid'}
+ }
+ return 'compatible'
+}
+
+function Set-CoopLobbyPhase($State,$Latest,$Record){
+ # The click stores the approved participants in the host's local session only.
+ # Rejoining the same session is allowed for the same guest and endpoint.
+ $State.Phase='waiting'
+ if($Latest.Status -cne 'running' -or $Latest.Role -cne 'Host' -or
+    $Latest.Client.Id -ne $Record.Client.Id -or $Latest.Client.StartTicks -ne $Record.Client.StartTicks -or
+    $Latest.Version -cne $State.Version -or $Latest.Nickname -cne $State.Nickname -or $Latest.MaxPlayers -ne $State.MaxPlayers){return}
+ $grant=$Latest.LobbyApproved
+ if($grant -isnot [System.Collections.IDictionary] -or !$grant.Contains('Count') -or
+    $grant.Guests -isnot [array] -or $grant.Session -isnot [string] -or $grant.Session -cne $State.Session -or
+    $grant.Host -cne $State.Nickname -or ($grant.Count -isnot [int] -and $grant.Count -isnot [long]) -or
+    $grant.Count -ne $State.MaxPlayers -or
+    @($grant.Guests).Count -ne $State.MaxPlayers-1){return}
+ $known=if($State.Contains('Approved')){$State.Approved}else{$State.Confirmed}
+ $approved=@{};$endpoints=@{}
+ foreach($guest in $grant.Guests){
+  if(!(Test-CoopLobbyName $guest.Nickname) -or $guest.Nickname -ieq $State.Nickname -or
+     $guest.Address -isnot [string] -or !$guest.Address -or $guest.Nickname -iin $approved.Values){return}
+  if($endpoints[$guest.Address]){return}
+  $endpoints[$guest.Address]=$true
+  $key=$guest.Address+'/'+$guest.Nickname
+  if(!$known -or $known[$key] -cne $guest.Nickname){return}
+  $approved[$key]=$guest.Nickname
+ }
+ foreach($key in @($State.Peers.Keys)){
+  if($approved[$key] -cne $State.Peers[$key].Nickname){$State.Peers.Remove($key)}
+ }
+ $State['Approved']=$approved
+ $State.Remove('Confirmed')
+ $State.Phase='running'
+}
+
+function Update-CoopPeerSample($Sample,$Record,$State,$Package,[string]$SessionFile,[bool]$Listening,[datetime]$When){
+ $Sample.LobbyClientId=$Record.Client.Id
+ $Sample.LobbyClientStartTicks=$Record.Client.StartTicks
+ $Sample.Players=@()
+ $Sample.Phase=$null
+ [void]$Sample.Remove('GarageRevision')
+ if($Record.Role -ceq 'Guest'){
+  $Sample.HostNickname=$Record.ExpectedHost
+  $Sample['GarageRevision']=''
+  $Sample.ExpectedPlayers=$Record.ExpectedPlayers
+  $Sample.LobbySession=$Record.ExpectedSession
+  $Sample.HostDifficulty=$null
+  $Sample.PeerStatus='unavailable'
+  try{
+   $request=@{Protocol=1;Kind='hello';ExpectedSession=$Record.ExpectedSession;Nickname=$Record.Nickname
+              Version=$Package.Version;Compatibility=$Package.Compatibility}
+   $reply=Invoke-CoopPeerQuery ([string]$Record.HostAddress) $request
+   $Sample.PeerStatus=Get-CoopJoinStatus $reply $Package.Compatibility $Record.Nickname -ExpectedSession $Record.ExpectedSession -ExpectedHost $Record.ExpectedHost -ExpectedPlayers $Record.ExpectedPlayers -Version $Package.Version
+   if($Sample.PeerStatus -ceq 'compatible'){
+    $Sample.Players=@($reply.Players)
+    $Sample.Phase=$reply.Phase
+    $Sample.HostDifficulty=$reply.Difficulty
+    if($reply.GarageRevision -is [string] -and $reply.GarageRevision -cmatch '\A[0-9a-f]{32}\z'){
+     $Sample['GarageRevision']=$reply.GarageRevision
+    }
+   }
+  }catch{$Sample.PeerStatus='unavailable';$Sample.Players=@();$Sample.Phase=$null}
+ }elseif($Record.Role -ceq 'Host'){
+  try{Set-CoopLobbyPhase $State (Read-CoopJsonObject $SessionFile) $Record}catch{$State.Phase='waiting'}
+  $request=@{Protocol=1;Kind='probe';Nickname=$Record.Nickname;Version=$Package.Version;Compatibility=$Package.Compatibility}
+  $reply=Invoke-CoopPeerRequest $State $request '127.0.0.1' $When
+  $Sample.HostNickname=$State.Nickname
+  $Sample.LobbySession=$State.Session
+  $Sample.ExpectedPlayers=$State.MaxPlayers
+  $Sample.RecentMismatch=$State.MismatchAt -and ($When-$State.MismatchAt).TotalSeconds -ge 0 -and ($When-$State.MismatchAt).TotalSeconds -le 12
+  if($Listening){
+   $Sample.Players=@($reply.Players);$Sample.PeerStatus=$reply.Status;$Sample.Phase=$reply.Phase
+  }else{$Sample.PeerStatus='port-unavailable'}
+ }
+}
+
+function Get-CoopJoinError([string]$Reason,[string]$Language){
+ $de=$Language -eq 'de'
+ switch($Reason){
+  'duplicate-name' {if($de){return 'Dieser Spielername ist schon vergeben. Wähle einen anderen Namen.'}elseif($Language -eq 'ru'){return 'Это имя уже занято. Выберите другое.'}elseif($Language -eq 'es'){return 'Este nombre ya está en uso. Elige otro.'}elseif($Language -eq 'pt'){return 'Este nome já está em uso. Escolha outro.'}else{return 'This player name is already in use. Choose a different name.'}}
+  'full' {if($de){return 'Die Runde ist voll oder bereits gestartet. Bitte den Host um eine neue Runde mit passender Spielerzahl.'}elseif($Language -eq 'ru'){return 'Все места заняты или игра уже началась. Попросите хоста создать сеанс с нужным числом игроков.'}elseif($Language -eq 'es'){return 'La sesión está llena o ya ha empezado. Pide al anfitrión que cree otra con el número correcto de jugadores.'}elseif($Language -eq 'pt'){return 'A sessão está lotada ou já começou. Peça ao anfitrião para criar outra com o número certo de jogadores.'}else{return 'The session is full or already started. Ask the host to start a new session with the right player count.'}}
+  'mismatch' {if($de){return 'Die installierten Pakete unterscheiden sich. Nutze genau das Paket des Hosts und tritt erneut bei.'}elseif($Language -eq 'ru'){return 'Установлены разные пакеты. Используйте тот же пакет, что и хост, и войдите снова.'}elseif($Language -eq 'es'){return 'Los paquetes instalados son distintos. Usa el mismo que el anfitrión y vuelve a unirte.'}elseif($Language -eq 'pt'){return 'Os pacotes instalados são diferentes. Use o mesmo pacote do anfitrião e entre de novo.'}else{return 'The installed packages differ. Use the same package as the host and join again.'}}
+  'address-busy' {if($de){return 'Diese Gast-IP ist noch belegt. Schließe die alte Sitzung und versuche es nach 12 Sekunden erneut.'}elseif($Language -eq 'ru'){return 'Этот IP-адрес гостя ещё занят. Закройте прошлый сеанс и повторите попытку через 12 секунд.'}elseif($Language -eq 'es'){return 'La IP del invitado sigue en uso. Cierra la sesión anterior y vuelve a intentarlo en 12 segundos.'}elseif($Language -eq 'pt'){return 'O IP do convidado ainda está em uso. Feche a sessão anterior e tente de novo em 12 segundos.'}else{return 'This guest IP is still in use. Close the old session and try again after 12 seconds.'}}
+  'ended' {if($de){return 'Diese Sitzung wurde beendet. Starte eine neue Runde.'}elseif($Language -eq 'ru'){return 'Сеанс завершён. Начните новый сеанс.'}elseif($Language -eq 'es'){return 'La sesión ha terminado. Inicia otra.'}elseif($Language -eq 'pt'){return 'A sessão terminou. Inicie outra.'}else{return 'This session has ended. Start a new session.'}}
+  'session-changed' {if($de){return 'Der Host hat die Sitzung gewechselt. Tritt erneut bei.'}elseif($Language -eq 'ru'){return 'Хост сменил сеанс. Войдите снова.'}elseif($Language -eq 'es'){return 'El anfitrión ha cambiado de sesión. Vuelve a unirte.'}elseif($Language -eq 'pt'){return 'O anfitrião mudou de sessão. Entre de novo.'}else{return 'The host changed sessions. Join again.'}}
+  default {if($de){return 'Der Host hat deine Anmeldung nicht bestätigt. Tritt erneut bei.'}elseif($Language -eq 'ru'){return 'Хост не подтвердил ваш вход. Войдите снова.'}elseif($Language -eq 'es'){return 'El anfitrión no confirmó tu entrada. Vuelve a unirte.'}elseif($Language -eq 'pt'){return 'O anfitrião não confirmou sua entrada. Entre de novo.'}else{return 'The host did not confirm your entry. Join again.'}}
+ }
+}
+
 function Test-CoopPeerVersion {
- param([Parameter(Mandatory)][string]$PackageDirectory,[Parameter(Mandatory)][string]$HostAddress,[Parameter(Mandatory)][string]$Nickname,[int]$Port=25212)
+ param([Parameter(Mandatory)][string]$PackageDirectory,[Parameter(Mandatory)][string]$HostAddress,[Parameter(Mandatory)][string]$Nickname,[int]$Port=25212,[switch]$GuestStart,[string]$Language='en')
  $compat=Get-CoopCompatibility $PackageDirectory
  $request=[ordered]@{Protocol=1;Kind='probe';Nickname=$Nickname;Version=$compat.Version;Compatibility=$compat.Compatibility}
+ if($GuestStart){$request.CheckName=$true}
  $reply=Invoke-CoopPeerQuery $HostAddress $request $Port
- if($reply.Protocol -ne 1 -or $reply.Compatibility -cne $compat.Compatibility -or $reply.Status -ne 'compatible'){
-  throw ('Host and guest need the same mod package / Host und Gast brauchen dasselbe Modpaket. Host: '+[string]$reply.Version+'; local/lokal: '+$compat.Version)
+ if($GuestStart){
+  $result=Get-CoopJoinStatus $reply $compat.Compatibility $Nickname -Version $compat.Version
+  if($result -ceq 'mismatch'){throw (Get-CoopBuildMessage $compat $reply $Language)}
+  if($result -ne 'compatible'){throw (Get-CoopJoinError $result $Language)}
+  return $reply
+ }
+ if($reply.Protocol -ne 1 -or $reply.Version -cne $compat.Version -or $reply.Compatibility -cne $compat.Compatibility -or $reply.Status -cne 'compatible'){
+  throw (Get-CoopBuildMessage $compat $reply $Language)
  }
  return $reply
 }
 function Assert-CoopPeerPortAvailable {
  param([int]$Port=25212)
  $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Any,$Port)
- try{$listener.Start(1)}catch{throw 'Launcher session port already in use (TCP 25212) / Launcher-Sitzungsport ist bereits belegt (TCP 25212).'}finally{$listener.Stop()}
+ try{$listener.Start(1)}catch{throw $(if($script:CoopLanguage -eq 'de'){'Launcher-Sitzungsport ist bereits belegt (TCP 25212).'}elseif($script:CoopLanguage -eq 'ru'){'Порт сеанса лаунчера уже занят (TCP 25212).'}elseif($script:CoopLanguage -eq 'es'){'El puerto de sesión del lanzador ya está en uso (TCP 25212).'}elseif($script:CoopLanguage -eq 'pt'){'A porta de sessão do inicializador já está em uso (TCP 25212).'}else{'Launcher session port already in use (TCP 25212).'})}finally{$listener.Stop()}
 }
 function Test-CoopSessionProcess {
  param([Parameter(Mandatory)]$Record)
@@ -94,14 +258,24 @@ function Test-CoopSessionProcess {
 }
 function Write-CoopDiagnosticEvent {
  param([Parameter(Mandatory)][string]$Directory,[Parameter(Mandatory)][System.Collections.IDictionary]$Event,[int]$MaxBytes=2MB)
- [void][IO.Directory]::CreateDirectory($Directory)
- $path=Join-Path $Directory 'events.jsonl'
- if((Test-Path -LiteralPath $path) -and (Get-Item -LiteralPath $path).Length -ge $MaxBytes){
-  $old=Join-Path $Directory 'events.2.jsonl';if(Test-Path -LiteralPath $old){Remove-Item -LiteralPath $old}
-  $previous=Join-Path $Directory 'events.1.jsonl';if(Test-Path -LiteralPath $previous){Move-Item -LiteralPath $previous -Destination $old}
-  Move-Item -LiteralPath $path -Destination $previous
+ # Count the actual UTF-8 bytes, including LF, before changing any files.
+ $line=(ConvertTo-Json -InputObject $Event -Compress -Depth 6)+"`n"
+ $utf8=[Text.UTF8Encoding]::new($false)
+ $bytes=$utf8.GetByteCount($line)
+ if($bytes -gt $MaxBytes){throw [IO.InvalidDataException]::new()}
+ $path=[IO.Path]::Combine($Directory,'events.jsonl')
+ $current=[IO.FileInfo]::new($path)
+ if(!$current.Exists){
+  [void][IO.Directory]::CreateDirectory($Directory)
+ }elseif($current.Length+$bytes -gt $MaxBytes){
+  $previous=[IO.Path]::Combine($Directory,'events.1.jsonl')
+  if([IO.File]::Exists($previous)){
+   [IO.File]::Replace($path,$previous,[IO.Path]::Combine($Directory,'events.2.jsonl'))
+  }else{
+   [IO.File]::Move($path,$previous)
+  }
  }
- [IO.File]::AppendAllText($path,($Event|ConvertTo-Json -Compress -Depth 6)+"`n",[Text.UTF8Encoding]::new($false))
+ [IO.File]::AppendAllText($path,$line,$utf8)
 }
 
 # LAN host search (Claude 17.11.2026): guests broadcast one small UDP 'discover' datagram, a running host helper answers

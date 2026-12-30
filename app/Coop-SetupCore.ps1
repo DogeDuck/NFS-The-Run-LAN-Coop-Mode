@@ -35,19 +35,19 @@ function Get-CoopSetupMissingFiles {
 function Expand-CoopSetupArchive {
  param([string]$Archive,[string]$Destination)
  Add-Type -AssemblyName System.IO.Compression.FileSystem
- if(Test-Path -LiteralPath $Destination){throw 'Import destination already exists / Importziel existiert bereits.'}
+ if(Test-Path -LiteralPath $Destination){throw 'Import destination already exists.'}
  $prefix=[IO.Path]::GetFullPath($Destination).TrimEnd('\')+'\'
  $zip=[IO.Compression.ZipFile]::OpenRead($Archive)
  try{
-  if($zip.Entries.Count -gt 12000){throw 'Archive has too many entries / Zu viele Archiveintraege.'}
+  if($zip.Entries.Count -gt 12000){throw 'Archive has too many entries.'}
   $total=0L;$seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
   foreach($item in $zip.Entries){
    $name=$item.FullName.Replace('/','\')
-   if(!$name -or [IO.Path]::IsPathRooted($name) -or $name.Contains(':') -or $name -match '(^|\\)\.\.([\\/]|$)'){throw 'Unsafe archive path / Unsicherer Archivpfad.'}
+   if(!$name -or [IO.Path]::IsPathRooted($name) -or $name.Contains(':') -or $name -match '(^|\\)\.\.([\\/]|$)'){throw 'Unsafe archive path.'}
    $target=[IO.Path]::GetFullPath((Join-Path $Destination $name))
-   if(!$target.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or !$seen.Add($target)){throw 'Duplicate or escaping archive path / Doppelter oder unsicherer Archivpfad.'}
-   if((($item.ExternalAttributes -shr 16) -band 0xF000) -eq 0xA000 -or ($item.ExternalAttributes -band 0x400)){throw 'Archive links unsupported / Archivverknuepfungen nicht erlaubt.'}
-   $total+=$item.Length;if($total -gt 2147483648){throw 'Archive exceeds2GB / Archiv groesser als2GB.'}
+   if(!$target.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase) -or !$seen.Add($target)){throw 'Duplicate or escaping archive path.'}
+   if((($item.ExternalAttributes -shr 16) -band 0xF000) -eq 0xA000 -or ($item.ExternalAttributes -band 0x400)){throw 'Archive links unsupported.'}
+   $total+=$item.Length;if($total -gt 2147483648){throw 'Archive exceeds 2 GB.'}
   }
  }finally{$zip.Dispose()}
  [void][IO.Directory]::CreateDirectory($Destination)
@@ -56,12 +56,12 @@ function Expand-CoopSetupArchive {
 function Find-CoopSetupBaseFolder {
  param([string]$Root,[object[]]$Requirements)
  $rootPath=[IO.Path]::GetFullPath($Root).TrimEnd('\')
- if(!(Test-Path -LiteralPath $rootPath -PathType Container)){throw 'Select an extracted LAN folder or ZIP / LAN-Ordner oder ZIP auswaehlen.'}
+ if(!(Test-Path -LiteralPath $rootPath -PathType Container)){throw 'Select an extracted LAN folder or ZIP.'}
  $queue=[Collections.Generic.Queue[object]]::new();$queue.Enqueue(@($rootPath,0));$seen=0
  while($queue.Count){
   $entry=$queue.Dequeue();$directory=[string]$entry[0];$depth=[int]$entry[1]
   $info=Get-Item -LiteralPath $directory -Force
-  if(Test-CoopSetupFilesystemLink $info){throw 'Import links unsupported / Importverknuepfungen nicht erlaubt.'}
+  if(Test-CoopSetupFilesystemLink $info){throw 'Import links unsupported.'}
   $ok=$true
   foreach($row in $Requirements){
    $path=[IO.Path]::GetFullPath((Join-Path $directory $row.RelativePath))
@@ -71,9 +71,9 @@ function Find-CoopSetupBaseFolder {
    if(!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-FileHash -LiteralPath $path).Hash -notin $row.Hashes){$ok=$false;break}
   }
   if($ok){return $directory}
-  if($depth -lt 6){foreach($child in @(Get-ChildItem -LiteralPath $directory -Directory -Force)){$seen++;if($seen -gt 4000){throw 'Import folder too large / Importordner zu gross.'};$queue.Enqueue(@($child.FullName,$depth+1))}}
+  if($depth -lt 6){foreach($child in @(Get-ChildItem -LiteralPath $directory -Directory -Force)){$seen++;if($seen -gt 4000){throw 'Import folder too large.'};$queue.Enqueue(@($child.FullName,$depth+1))}}
  }
- throw ('Matching LAN files not found / Passende LAN-Dateien nicht gefunden: '+(($Requirements|ForEach-Object RelativePath) -join ', '))
+ throw ('Matching LAN files not found: '+(($Requirements|ForEach-Object RelativePath) -join ', '))
 }
 function Backup-CoopSetupSaves {
  param([string]$SaveDirectory=(Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'NFSTR'),[Parameter(Mandatory)][string]$BackupDirectory)

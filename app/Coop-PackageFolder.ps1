@@ -54,7 +54,7 @@ function Get-CoopBytesSha256([byte[]]$Bytes){
 }
 
 function Install-CoopStarterExe {
- param([Parameter(Mandatory)][string]$PackageDirectory)
+ param([Parameter(Mandatory)][string]$PackageDirectory,[switch]$CheckOnly)
  $root=[IO.Path]::GetFullPath($PackageDirectory).TrimEnd('\')
  $manifest=Get-Content -LiteralPath (Join-Path $root 'package-manifest.json') -Raw|ConvertFrom-Json
  $listed=$script:CoopStarterPayload.Replace('\','/')
@@ -64,11 +64,17 @@ function Install-CoopStarterExe {
  $bytes=[IO.File]::ReadAllBytes((Join-Path $root $script:CoopStarterPayload))
  if((Get-CoopBytesSha256 $bytes) -ine $expected){throw 'Starter checksum mismatch / Starter-Pruefsumme falsch.'}
  $exe=Join-Path $root $script:CoopStarterExe
- if([IO.File]::Exists($exe) -and (Get-CoopBytesSha256 ([IO.File]::ReadAllBytes($exe))) -ieq $expected){return $exe}
+ if(Test-Path -LiteralPath $exe -ErrorAction Stop){
+  $item=Get-Item -LiteralPath $exe -Force -ErrorAction Stop
+  if($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -ne $bytes.Length -or (Get-CoopBytesSha256 ([IO.File]::ReadAllBytes($exe))) -ine $expected){
+   throw ('Starter collision / Fremder Starter bleibt erhalten: '+$exe)
+  }
+  return $exe
+ }
+ if($CheckOnly){return}
  $temporary=Join-Path $root ([IO.Path]::GetRandomFileName())
  try{
   [IO.File]::WriteAllBytes($temporary,$bytes)
-  if([IO.File]::Exists($exe)){[IO.File]::SetAttributes($exe,[IO.FileAttributes]::Normal);[IO.File]::Delete($exe)}
   [IO.File]::Move($temporary,$exe)
  }finally{if([IO.File]::Exists($temporary)){[IO.File]::Delete($temporary)}}
  return $exe

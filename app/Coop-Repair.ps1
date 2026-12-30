@@ -66,6 +66,23 @@ function Get-CoopRepairPlan {
   $target=Resolve-CoopRepairChild $game $row.RelativePath
   if((Test-Path -LiteralPath $target) -and (Get-CoopFileHash $target) -ieq $row.Sha256){continue}
   $bytes=Find-CoopRepairBytes $row.RelativePath @([string]$row.Sha256) $game $BackupRoot
+  # Existing files retain the normal backup policy. Only fill a missing target.
+  if($null -eq $bytes -and !(Test-Path -LiteralPath $target)){
+   $known=@{
+    'dinput8.dll'=@('addons/lan-base/dinput8.dll.payload','785fb89b3af54d8d02c75c967596d29c331c7655b3f6100198babc7cd5568e03')
+    'Scripts\NFSTR_LANOnlineHelper.asi'=@('addons/lan-base/NFSTR_LANOnlineHelper.asi','04c08719749bed0fd0f79d190dc02eb0ed85957677efaa1f5f54c825fcf85002')
+   }
+   $pair=$known[([string]$row.RelativePath).Replace('/','\')]
+   if($pair -and $row.Sha256 -ieq $pair[1]){
+    $entry=@($manifest.files | Where-Object { $_.path -ceq $pair[0] })
+    if($entry.Count -eq 1 -and $entry[0].sha256 -ieq $pair[1]){
+     $source=Resolve-CoopRepairChild $PackageDirectory $pair[0]
+     $payload=[IO.File]::ReadAllBytes($source)
+     if($payload.Length -ne $entry[0].bytes -or (Get-CoopHash $payload) -ine $pair[1]){throw 'package'}
+     $bytes=$payload
+    }
+   }
+  }
   if($null -eq $bytes){$blocked.Add([string]$row.RelativePath);continue}
   $changes.Add([pscustomobject]@{RelativePath=$row.RelativePath;Path=$target;Bytes=$bytes;AfterSha256=$row.Sha256;BeforeSha256=$(if(Test-Path -LiteralPath $target){Get-CoopFileHash $target}else{$null})})
  }

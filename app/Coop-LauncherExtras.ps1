@@ -55,6 +55,78 @@ public static class WindowAppId {
 }
 
 $script:CoopLauncherExtraTexts = @{
+    ru=@{
+        ToolFirewall='Доступ через брандмауэр'
+        ToolStop='Завершить сеанс'
+        ToolRemove='Откат последней установки'
+        TipToolFirewall='Для хоста. Разрешает в брандмауэре Windows доступ к игре, гаражу и сеансу только с VPN-адреса напарника. Windows запросит права администратора.'
+        TipToolStop='Аварийно закрывает игру и сервер текущего сеанса кооператива.'
+        TipToolRemove='Возвращает файлы, которые были в папке игры до последней установки или обновления. После обновления вернётся предыдущая версия мода, а не исходная игра. Сохранения останутся.'
+        ConfirmStop='Завершить текущий сеанс кооператива? Игра и сервер закроются.'
+        ConfirmRemove='Отменить последнюю установку?
+
+В папку игры вернутся файлы, которые были там до последней установки или обновления (EXE игры, сервер и файлы LAN). После обновления вернётся предыдущая версия мода, а не исходная игра. Сохранения останутся. Сначала закройте игру. После завершения лаунчер закроется.'
+        AskPartnerIp='IPv4 напарника в VPN (например, в Radmin VPN)'
+        BadPartnerIp='Введите только один IPv4-адрес напарника, например 26.12.34.56.'
+        AskOk='ОК'
+        AskCancel='Отмена'
+        ToolDiagnose='Диагностика'
+        TipToolDiagnose='Запись, отметка и экспорт данных диагностики, а также запись сбоя. Для записи нужен Python 3.10 или новее.'
+        DiagnoseRecord='Записать диагностику'
+        DiagnoseMark='Добавить метку'
+        DiagnoseExport='Экспорт диагностики'
+        DiagnoseCrash='Записать сбой'
+        DiagnoseCrashExport='Экспорт записи сбоя'
+        ToolMissing='В пакете нет инструмента «{0}». Снова запустите установщик.'
+    }
+    es=@{
+        ToolFirewall='Dar acceso en el firewall'
+        ToolStop='Finalizar cooperativo'
+        ToolRemove='Deshacer última instalación'
+        TipToolFirewall='Para el anfitrión. Permite el acceso al juego, al garaje y a la sesión en el firewall de Windows solo desde la IP de la VPN del compañero. Windows pedirá permisos de administrador.'
+        TipToolStop='En caso de emergencia, cierra el juego y el servidor de la sesión cooperativa en curso.'
+        TipToolRemove='Recupera los archivos que había en la carpeta del juego antes de la última instalación o actualización. Tras actualizar se recupera la versión anterior del mod, no el juego original. Se conservan las partidas.'
+        ConfirmStop='¿Finalizar la sesión cooperativa actual? Se cerrarán el juego y el servidor.'
+        ConfirmRemove='¿Deshacer la última instalación?
+
+Se recuperarán los archivos de la carpeta del juego anteriores a la última instalación o actualización (EXE del juego, servidor y archivos LAN). Tras actualizar se recupera la versión anterior del mod, no el juego original. Se conservan las partidas. El juego debe estar cerrado. El lanzador se cerrará al terminar.'
+        AskPartnerIp='IPv4 del compañero en la VPN (p. ej., Radmin VPN)'
+        BadPartnerIp='Introduce una sola dirección IPv4 de tu compañero, por ejemplo, 26.12.34.56.'
+        AskOk='Aceptar'
+        AskCancel='Cancelar'
+        ToolDiagnose='Diagnóstico'
+        TipToolDiagnose='Graba, marca y exporta datos de diagnóstico o registra un fallo. Para grabar necesitas Python 3.10 o posterior.'
+        DiagnoseRecord='Grabar diagnóstico'
+        DiagnoseMark='Añadir marca'
+        DiagnoseExport='Exportar diagnóstico'
+        DiagnoseCrash='Registrar fallo'
+        DiagnoseCrashExport='Exportar registro del fallo'
+        ToolMissing='Falta la herramienta «{0}» en el paquete. Vuelve a ejecutar el instalador.'
+    }
+    pt=@{
+        ToolFirewall='Liberar parceiro no firewall'
+        ToolStop='Encerrar modo cooperativo'
+        ToolRemove='Desfazer última instalação'
+        TipToolFirewall='Para o anfitrião. Libera o jogo, a garagem e a sessão no Firewall do Windows só para o IP da VPN do parceiro. O Windows vai pedir permissão de administrador.'
+        TipToolStop='Em caso de emergência, fecha o jogo e o servidor da sessão cooperativa atual.'
+        TipToolRemove='Restaura os arquivos da pasta do jogo anteriores à última instalação ou atualização. Após uma atualização, volta a versão anterior do mod, não o jogo original. Os jogos salvos são mantidos.'
+        ConfirmStop='Encerrar a sessão cooperativa atual? O jogo e o servidor serão fechados.'
+        ConfirmRemove='Desfazer a última instalação?
+
+Os arquivos da pasta do jogo anteriores à última instalação ou atualização serão restaurados (EXE do jogo, servidor e arquivos da LAN). Após uma atualização, volta a versão anterior do mod, não o jogo original. Os jogos salvos são mantidos. O jogo deve estar fechado. O inicializador será fechado ao final.'
+        AskPartnerIp='IPv4 do parceiro na VPN (como a do Radmin VPN)'
+        BadPartnerIp='Digite apenas um endereço IPv4 do parceiro, por exemplo, 26.12.34.56.'
+        AskOk='OK'
+        AskCancel='Cancelar'
+        ToolDiagnose='Diagnóstico'
+        TipToolDiagnose='Grave, marque e exporte dados de diagnóstico ou registre uma falha. Para gravar, use Python 3.10 ou superior.'
+        DiagnoseRecord='Gravar diagnóstico'
+        DiagnoseMark='Adicionar marcador'
+        DiagnoseExport='Exportar diagnóstico'
+        DiagnoseCrash='Registrar falha'
+        DiagnoseCrashExport='Exportar registro da falha'
+        ToolMissing='A ferramenta “{0}” não está no pacote. Execute o instalador de novo.'
+    }
     de = @{
         ToolFirewall = 'Firewall für Partner freigeben'; ToolStop = 'Koop beenden'; ToolRemove = 'Letzte Installation rückgängig'
         TipToolFirewall = 'Für den Host: gibt Spiel, Garage und Sitzung in der Windows-Firewall nur für die VPN-IP des Partners frei. Windows fragt nach Adminrechten.'
@@ -87,7 +159,7 @@ $script:CoopLauncherExtraTexts = @{
 
 function Add-CoopLauncherExtraTexts {
     # Ergaenzt die Texte der Optik-Schicht (Coop-UiTheme.ps1), damit Update-CoopUiTexts sie mit der Sprache wechselt.
-    foreach ($language in 'de', 'en') {
+    foreach ($language in 'de','en','ru','es','pt') {
         foreach ($pair in $script:CoopLauncherExtraTexts[$language].GetEnumerator()) { $script:CoopUiTexts[$language][$pair.Key] = $pair.Value }
     }
 }
@@ -315,7 +387,7 @@ function Start-CoopConsoleTool([string]$PackageDirectory, [string]$Tool) {
     if ($script:CoopConsoleTools -cnotcontains $Tool) { return $false }
     $starter = Join-Path $PackageDirectory 'Start-CoopConsoleTool.ps1'
     if (-not (Test-Path -LiteralPath $starter -PathType Leaf)) { & $script:CoopToolMessage ((Get-CoopUiText ToolMissing) -f 'Start-CoopConsoleTool.ps1'); return $false }
-    $language = if ($script:CoopLanguage -eq 'en') { 'en' } else { 'de' }
+    $language = if ($script:CoopLanguage -cin @('de','en','ru','es','pt')) { $script:CoopLanguage } else { 'en' }
     $arguments = '-NoProfile -ExecutionPolicy RemoteSigned -File "' + $starter + '" -Tool ' + $Tool + ' -Language ' + $language
     return Start-CoopTool (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') $arguments ''
 }

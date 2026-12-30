@@ -124,7 +124,13 @@ function Remove-CoopRetiredStarters {
   if($listed.Contains($name) -or !(Test-Path -LiteralPath $path -PathType Leaf)){continue}
   $item=Get-Item -LiteralPath $path -Force
   if($item.Attributes -band [IO.FileAttributes]::ReparsePoint){continue}
-  $hash=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+  # Check the shipped bytes even if Windows PowerShell inherited a PS7-only module path.
+  $algorithm=[Security.Cryptography.SHA256]::Create()
+  try{
+   $stream=[IO.File]::OpenRead($path)
+   try{$hash=([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}
+   finally{$stream.Dispose()}
+  }finally{$algorithm.Dispose()}
   if($script:CoopRetiredStarterHashes -notcontains $hash){continue}
   Remove-Item -LiteralPath $path -Force
   [pscustomobject]@{Removed=$path;Sha256=$hash}

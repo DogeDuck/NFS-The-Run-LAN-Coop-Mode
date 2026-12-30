@@ -28,6 +28,40 @@ $directory=[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($SessionFile));$st
 # overview and the QTE mirror. While a reader or a virus scanner holds it (or the temp file) open, the atomic replace
 # fails. Three tries 75 ms apart, then this round is given up: the helper (peer listener, LAN search, QTE mirror)
 # keeps running and the next 5 s sample writes again. Failures are only counted in the status itself.
+function Update-CoopLinkTotals($Sample,[datetime]$When) {
+ # Called only by the optional diagnostics path and only on its five-second tick.
+ if($Sample.DiagnosticsEnabled -isnot [bool] -or !$Sample.DiagnosticsEnabled -or
+    $Sample.Active -isnot [bool] -or !$Sample.Active -or $Sample.Role -cnotin @('Host','Guest')){return}
+ $old=$Sample.ContactSummary
+ $next=[ordered]@{Samples=1;Full=0;Drops=0;Returns=0;Unavailable=0;Partial=0;Mismatch=0;Mismatched=$false;Last='waiting'}
+ if($old){
+    foreach($k in @($next.Keys)){ $next[$k]=$old[$k] }
+    $next.Samples++
+ }
+ # The host's own probe can still be compatible after a rejected join.
+ $mismatch=$Sample.PeerStatus -ceq 'mismatch' -or
+    ($Sample.Role -ceq 'Host' -and $Sample.RecentMismatch -is [bool] -and $Sample.RecentMismatch)
+ if($mismatch -and !$next.Mismatched){$next.Mismatch++}
+ $next.Mismatched=$mismatch
+ $present='waiting'
+ if($Sample.PeerStatus -ceq 'compatible' -and $Sample.Phase -ceq 'running' -and
+    ($Sample.ExpectedPlayers -is [int] -or $Sample.ExpectedPlayers -is [long]) -and $Sample.ExpectedPlayers -in 2,3,4){
+    $view=Get-CoopLobbyStatus $Sample $Sample.ExpectedPlayers $When
+    if($view.Stamp){
+        if($view.Count -eq $view.Expected){$present='full';$next.Full++}
+        else{$present='partial';$next.Partial++}
+    }
+ }
+ if($present -ceq 'waiting' -and ($next.Full -or $next.Partial)){
+    $present='unconfirmed'
+    $next.Unavailable++
+ }
+ if($next.Last -ceq 'full' -and $present -cne 'full'){$next.Drops++}
+ if($present -ceq 'full' -and $next.Last -cne 'full' -and $next.Drops -gt $next.Returns){$next.Returns++}
+ $next.Last=$present
+ $Sample.ContactSummary=$next
+}
+
 function Write-CoopSessionStatus{
  for($try=1;$try -le 3;$try++){
   try{Write-CoopJsonObjectAtomic $statusFile $status;return $true}
@@ -39,10 +73,26 @@ $compat=Get-CoopCompatibility $PackageDirectory
 $peerState=New-CoopPeerState $compat $record.Nickname ([int]$record.MaxPlayers) ([int]$record.Difficulty)
 if($record.Role -eq 'Host' -and $record.FixSwitches){$peerState['FixServer']=[string]$record.FixSwitches.Server}   # 25.11.: Gaeste schalten W ab, wenn hier I aus ist
 $listener=$null;$lastSample=[datetime]::MinValue;$end=[datetime]::UtcNow.AddSeconds($MaxSeconds)
-$diag=Join-Path ([IO.Path]::GetFullPath($record.GameDirectory)) ('TheRun-Coop-Logs\'+[IO.Path]::GetFileName($directory)+'-'+$record.Role+'-'+$record.Nickname)
+$diag=$null
+if($DiagnosticsEnabled){
+ $nextDiagnostic=[datetime]::MinValue
+ try{
+  $gameRoot=[string]$record.GameDirectory
+  if(![IO.Path]::IsPathFullyQualified($gameRoot)){throw [ArgumentException]::new()}
+  $leaf=[IO.Path]::GetFileName($directory)+'-'+$record.Role+'-'+$record.Nickname
+  $diag=[IO.Path]::Combine([IO.Path]::GetFullPath($gameRoot),'TheRun-Coop-Logs',$leaf)
+ }catch{$diagInitError=$_.Exception.GetBaseException().GetType().Name}
+}
 $status=[ordered]@{Schema=1;Role=$record.Role;Nickname=$record.Nickname;Version=$compat.Version;Active=$true;Players=@();DiagnosticsEnabled=[bool]$DiagnosticsEnabled;DiagnosticDirectory=$(if($DiagnosticsEnabled){$diag}else{$null});PeerStatus='waiting';SessionDirectory=$directory}
+if($record.Role -ceq 'Host'){$status['GarageSession']=$peerState.Session}
 try{
  $qteWorker=$null
+ if($record.Role -ceq 'Host'){
+  try{
+   $peerState['GarageEvent']=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,
+       ('Local\TheRunGarageRefresh-'+$peerState.Session))
+  }catch{} # A missing optional event must never prevent a lobby from opening.
+ }
  if($record.Role -in @('Host','Guest')){
   $manifest=Read-CoopJsonObject (Join-Path $PackageDirectory 'package-manifest.json') 4MB
   if($manifest.qte_mirror_data){
@@ -63,31 +113,69 @@ try{
   if($discovery){Receive-CoopDiscovery $discovery $peerState}
   if(([datetime]::UtcNow-$lastSample).TotalSeconds -ge 5){
    $lastSample=[datetime]::UtcNow;$status.UpdatedAt=$lastSample.ToString('o')
-   if($record.Role -eq 'Host'){try{$latest=Read-CoopJsonObject $SessionFile;if($latest.Status -eq 'running'){$peerState.Phase='running'}}catch{}}
-   if($record.Role -eq 'Guest'){
-    try{$reply=Invoke-CoopPeerQuery ([string]$record.HostAddress) @{Protocol=1;Kind='hello';Nickname=$record.Nickname;Version=$compat.Version;Compatibility=$compat.Compatibility};$status.Players=@($reply.Players);$status.PeerStatus=$reply.Status;$status.HostDifficulty=$reply.Difficulty;$status.HostNickname=$reply.HostNickname;$status.Phase=$reply.Phase;$status.ExpectedPlayers=$reply.MaxPlayers}
-    catch{$status.PeerStatus='unavailable'}
-   }elseif($record.Role -eq 'Host'){
-    $reply=Invoke-CoopPeerRequest $peerState @{Protocol=1;Kind='probe';Nickname=$record.Nickname;Compatibility=$compat.Compatibility} '127.0.0.1'
-    $status.Players=@($reply.Players);if($listener){$status.PeerStatus='compatible'}
+   if($record.Role -in @('Host','Guest')){
+    Update-CoopPeerSample $status $record $peerState $compat $SessionFile ([bool]$listener) $lastSample
    }else{
     $status.Players=@([ordered]@{Nickname=$record.Nickname;Role='Solo';Version=$compat.Version});$status.PeerStatus='solo'
    }
+   if($DiagnosticsEnabled){
+    try{Update-CoopLinkTotals $status $lastSample}catch{$status.ContactSummaryError=$true}
+   }
    [void](Write-CoopSessionStatus)
    if($DiagnosticsEnabled){
-    try{$observed.Refresh();Write-CoopDiagnosticEvent $diag @{At=$status.UpdatedAt;Type='sample';Role=$record.Role;Nickname=$record.Nickname;Version=$compat.Version;WorkingSetBytes=$observed.WorkingSet64;CpuSeconds=$observed.TotalProcessorTime.TotalSeconds;PeerStatus=$status.PeerStatus}}
-    catch{$status.DiagnosticError=$_.Exception.Message}
+    if(!$diag){$status.DiagnosticError=$diagInitError}
+    elseif($lastSample -ge $nextDiagnostic){
+     try{
+      $observed.Refresh()
+      Write-CoopDiagnosticEvent $diag @{At=$status.UpdatedAt;Type='sample';Role=$record.Role;Nickname=$record.Nickname;Version=$compat.Version;WorkingSetBytes=$observed.WorkingSet64;CpuSeconds=$observed.TotalProcessorTime.TotalSeconds;PeerStatus=$status.PeerStatus}
+      $status.Remove('DiagnosticError')
+     }catch{
+      $status.DiagnosticErrors=1+[int]$status.DiagnosticErrors
+      $status.DiagnosticError=$_.Exception.GetBaseException().GetType().Name
+      $nextDiagnostic=$lastSample.AddSeconds(30)
+     }
+    }
    }
   }
   Start-Sleep -Milliseconds 200
  }
 }finally{
- if($qteWorker){if(!$qteWorker.HasExited){[void]$qteWorker.WaitForExit(1500)};$qteWorker.Dispose()}
- if($discovery){$discovery.Dispose()}
- if($listener){$listener.Stop()};$status.Active=$false;$status.UpdatedAt=[datetime]::UtcNow.ToString('o')
+ # An isolated cleanup error must not suppress the final status.
+ if($peerState.Contains('GarageEvent')){
+  try{$peerState.GarageEvent.Dispose()}catch{}
+  $peerState.Remove('GarageEvent')
+ }
+ if($qteWorker){
+  try{if(!$qteWorker.HasExited){[void]$qteWorker.WaitForExit(1500)}}catch{$status.CleanupError=$_.Exception.GetBaseException().GetType().Name}
+  try{$qteWorker.Dispose()}catch{$status.CleanupError=$_.Exception.GetBaseException().GetType().Name}
+ }
+ if($discovery){try{$discovery.Dispose()}catch{$status.CleanupError=$_.Exception.GetBaseException().GetType().Name}}
+ if($listener){try{$listener.Stop()}catch{$status.CleanupError=$_.Exception.GetBaseException().GetType().Name}}
+ $status.Active=$false;$status.UpdatedAt=[datetime]::UtcNow.ToString('o')
  $status.EndReason='helper-stopped';$status.ExitCode=$null
  try{if((Test-CoopObservedExited)){$status.EndReason='game-exited';$status.ExitCode=(Get-CoopObservedExitCode)}}catch{}
+ if($DiagnosticsEnabled){
+  if(!$diag){$status.DiagnosticError=$diagInitError}
+  else{
+   # Always try the last row. Retry only Windows sharing or lock violations.
+   for($attempt=1;$attempt -le 3;$attempt++){
+    try{
+     Write-CoopDiagnosticEvent $diag @{At=$status.UpdatedAt;Type='session-ended';Role=$record.Role;Nickname=$record.Nickname;Version=$compat.Version;EndReason=$status.EndReason;ExitCode=$status.ExitCode;ContactSummary=$status.ContactSummary}
+     $status.Remove('DiagnosticError')
+     break
+    }catch{
+     $cause=$_.Exception.GetBaseException()
+     if($attempt -lt 3 -and $cause -is [IO.IOException] -and ($cause.HResult -band 65535) -in 32,33){
+      Start-Sleep -Milliseconds 75
+      continue
+     }
+     $status.DiagnosticErrors=1+[int]$status.DiagnosticErrors
+     $status.DiagnosticError=$cause.GetType().Name
+     break
+    }
+   }
+  }
+ }
  [void](Write-CoopSessionStatus)
- if($DiagnosticsEnabled){try{Write-CoopDiagnosticEvent $diag @{At=$status.UpdatedAt;Type='session-ended';Role=$record.Role;Nickname=$record.Nickname;Version=$compat.Version;EndReason=$status.EndReason;ExitCode=$status.ExitCode}}catch{}}
  $observed.Dispose();[void][CoopSession.ObservedProcess]::CloseHandle($observedHandle)
 }

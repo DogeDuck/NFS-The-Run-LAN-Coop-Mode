@@ -6,7 +6,7 @@
 # siehe Coop-SoloExe.ps1). In der Helper-INI wird nur EnableLANOnlineTweaks auf 0 gesetzt (kein LAN/Koop),
 # EnableDebugModeMenus bleibt 1. Nach Spielende wird die INI byte-genau zurueckgestellt, sofern sie in der
 # Zwischenzeit niemand anders veraendert hat. Spielstand wird nicht angefasst.
-param([Parameter(Mandatory=$true)][string]$GameDirectory,[switch]$CheckOnly,[ValidateSet('auto','de','en')][string]$Language='auto',[switch]$ShowErrorDialog,[switch]$Borderless,[switch]$DiagnosticsEnabled,[string]$Nickname='SoloPlayer',
+param([Parameter(Mandatory=$true)][string]$GameDirectory,[switch]$CheckOnly,[ValidateSet('auto','de','en','ru','es','pt')][string]$Language='auto',[switch]$ShowErrorDialog,[switch]$Borderless,[switch]$DiagnosticsEnabled,[string]$Nickname='SoloPlayer',
       [string]$DeltaPath=(Join-Path (Split-Path -Parent $PSScriptRoot) 'patches\client.json'))
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-Language.ps1')

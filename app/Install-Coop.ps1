@@ -3,6 +3,9 @@
 $game=Get-CoopGameDirectory $GameDirectory
 if(!$CheckOnly){Assert-CoopClosed}
 $deltas=@(foreach($name in @('client.json','server.json')){Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) "patches\$name") -Raw|ConvertFrom-Json})
+if($deltas.Count -ne 2 -or $deltas[0].FileName -cne 'Need For Speed The Run.exe' -or $deltas[1].FileName -cne 'NFSTR_Server.exe'){
+ throw 'Unexpected patch file list.'
+}
 # Accept upgrades from the previous release and the verified local test baseline.
 $deltas=@(foreach($entry in $deltas){
     $selected=$entry
@@ -10,17 +13,25 @@ $deltas=@(foreach($entry in $deltas){
     if(!$FreshBase -and (Test-Path -LiteralPath $current)){
         $hash=Get-CoopFileHash $current
         $stem=if($entry.FileName -eq 'NFSTR_Server.exe'){'server'}else{'client'}
-        foreach($suffix in @('-upgrade','-research-upgrade','-v0_3-upgrade','-v0_4-upgrade','-v0_5-upgrade','-v0_6-upgrade','-v0_7_1-upgrade','-v0_7_2-upgrade','-v0_7_3-upgrade','-v0_7_3-marcus-upgrade','-v0_7_7-upgrade','-r2-upgrade','-native-r3-upgrade','-night-upgrade','-meme-upgrade','-handback-upgrade','-v0_7_20-upgrade','-v0_7_17-upgrade','-v0_7_16-upgrade','-v0_7_15-upgrade','-exp0715-upgrade')){
+        foreach($suffix in @('-upgrade','-research-upgrade','-v0_3-upgrade','-v0_4-upgrade','-v0_5-upgrade','-v0_6-upgrade','-v0_7_1-upgrade','-v0_7_2-upgrade','-v0_7_3-upgrade','-v0_7_3-marcus-upgrade','-v0_7_7-upgrade','-r2-upgrade','-native-r3-upgrade','-night-upgrade','-meme-upgrade','-handback-upgrade','-v0_7_21-upgrade','-v0_7_17-upgrade','-v0_7_16-upgrade','-v0_7_15-upgrade','-exp0715-upgrade')){
             $candidate=Join-Path (Split-Path -Parent $PSScriptRoot) ("patches\"+$stem+$suffix+'.json')
             if(Test-Path -LiteralPath $candidate){
                 $upgrade=Get-Content -LiteralPath $candidate -Raw|ConvertFrom-Json
-                if($hash -eq $upgrade.OriginalSha256){$selected=$upgrade;break}
+                if($hash -eq $upgrade.OriginalSha256){
+                    if($upgrade.FileName -cne $entry.FileName -or $upgrade.PatchedLength -ne $entry.PatchedLength -or $upgrade.PatchedSha256 -ine $entry.PatchedSha256){
+                        throw 'Wrong upgrade target.'
+                    }
+                    $selected=$upgrade;break
+                }
             }
         }
     }
     $selected
 })
 $support=Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'patches\support-files.json') -Raw|ConvertFrom-Json
+if(@($support).Count -ne 2 -or 'dinput8.dll' -cnotin $support.RelativePath -or 'Scripts\NFSTR_LANOnlineHelper.asi' -cnotin $support.RelativePath){
+ throw 'Unexpected LAN file list.'
+}
 if(!$LanPackageDirectory -and !$CheckOnly){
     $missingBase=$false
     foreach($delta in $deltas){
@@ -28,23 +39,29 @@ if(!$LanPackageDirectory -and !$CheckOnly){
         if(!(Test-Path -LiteralPath $path) -or (Get-CoopFileHash $path) -notin @($delta.OriginalSha256,$delta.PatchedSha256)){$missingBase=$true}
     }
     foreach($file in $support){$path=Join-Path $game $file.RelativePath;if(!(Test-Path -LiteralPath $path) -or (Get-CoopFileHash $path) -ne $file.Sha256){$missingBase=$true}}
-    if($missingBase -and $NonInteractive){throw 'LAN_BASE_REQUIRED: run the setup (Setup.exe) for the LAN base / Setup.exe fuer die LAN-Einrichtung starten.'}
-    if($missingBase){$LanPackageDirectory=Read-Host 'Ordner des entpackten eigenen LAN-Grundpakets v1 vom 29.05.2024'}
+    if($missingBase -and $NonInteractive){throw 'LAN_BASE_REQUIRED: run the setup (Setup.exe) for the LAN base.'}
+    if($missingBase){$LanPackageDirectory=Read-Host 'Folder containing the extracted original LAN package v1 (May 29, 2024)'}
 }
 $addonRoot=Join-Path (Split-Path -Parent $PSScriptRoot) 'addons'
 $addonManifest=Get-Content -LiteralPath (Join-Path $addonRoot 'manifest.json') -Raw|ConvertFrom-Json
 foreach($item in $addonManifest.files.PSObject.Properties){
  $file=Join-Path $addonRoot $item.Name
- if((Get-CoopFileHash $file) -ne $item.Value){throw ('Addon-Pruefsumme stimmt nicht: '+$item.Name)}
+ if((Get-CoopFileHash $file) -ne $item.Value){throw ('Add-on checksum mismatch: '+$item.Name)}
 }
 $music=Join-Path $addonRoot 'audio-slider\NFS-Audio-Patch.ps1'
-& $music -GamePath $game -CheckOnly
+function Get-CoopInstallMusicMode {
+ $enabled=$true;$personal=Join-Path $script:CoopStateRoot 'launcher.json'
+ if(Test-Path -LiteralPath $personal){try{$saved=Get-Content -LiteralPath $personal -Raw|ConvertFrom-Json;if($saved.MusicMix -is [bool]){$enabled=$saved.MusicMix}}catch{throw 'Personal settings damaged; original preserved.'}}
+ if($enabled){return 'Apply'};return 'Restore'
+}
+$installMusicMode=Get-CoopInstallMusicMode
+& $music -GamePath $game -Mode $installMusicMode -CheckOnly -CheckInstallAccess:($FreshBase -or !$CheckOnly)
 $staged=@{}
 function Read-BaseFile([string]$Relative,[string[]]$AllowedHashes){
     $candidates=@((Join-Path $game $Relative))
     if($LanPackageDirectory){
         $source=[IO.Path]::GetFullPath($LanPackageDirectory.Trim('"'))
-        if($source.Split('\') -contains 'THERUNBACKUP'){throw 'THERUNBACKUP wird nicht verwendet.'}
+        if($source.Split('\') -contains 'THERUNBACKUP'){throw 'THERUNBACKUP cannot be used as a source.'}
         $candidates+=Join-Path $source $Relative
     }
     if($FreshBase){if(!$LanPackageDirectory){throw 'Fresh setup needs the verified LAN base'};$candidates=@((Join-Path $source $Relative))}
@@ -54,7 +71,7 @@ function Read-BaseFile([string]$Relative,[string[]]$AllowedHashes){
             if((Get-CoopHash $bytes) -in $AllowedHashes){return ,$bytes}
         }
     }
-    throw "Passende LAN-Grunddatei fehlt: $Relative. Das eigene LAN-Grundpaket v1 vom 29.05.2024 entpacken und dessen Ordner mit -LanPackageDirectory angeben."
+    throw "Matching LAN files not found: $Relative. Run Setup.exe to download the original LAN package or specify its extracted folder with -LanPackageDirectory."
 }
 foreach($delta in $deltas){
     $bytes=Read-BaseFile $delta.FileName @($delta.OriginalSha256,$delta.PatchedSha256)
@@ -66,23 +83,40 @@ foreach($name in @('NFSTR_DefinitiveEdition.asi','NFSTR_DefinitiveEdition.ini'))
  $staged[('Scripts\'+$name)]=[IO.File]::ReadAllBytes((Join-Path $addonRoot $name))
 }
 # Personal INIs are preserved byte-exactly; defaults are used only when missing.
+$iniBefore=@{}
 foreach($relative in @('Scripts\NFSTR_LANOnlineHelper.ini','Scripts\NFSTR_DefinitiveEdition.ini')){
  $existing=Join-Path $game $relative
- if($FreshBase -and $relative -eq 'Scripts\NFSTR_LANOnlineHelper.ini'){continue}
- if(Test-Path -LiteralPath $existing -PathType Leaf){$staged[$relative]=[IO.File]::ReadAllBytes($existing)}
+ $iniBefore[$relative]=$null
+ if(Test-Path -LiteralPath $existing -PathType Leaf){
+  $bytes=[IO.File]::ReadAllBytes($existing)
+  $iniBefore[$relative]=Get-CoopHash $bytes
+  if($FreshBase -and $relative -eq 'Scripts\NFSTR_LANOnlineHelper.ini'){continue}
+  $staged[$relative]=$bytes
+ }
 }
+$settingsData=[ordered]@{}
+$settingsBefore=$null
 foreach($name in @('launcher.json','settings.json')){
  $personal=Join-Path $script:CoopStateRoot $name
  if(Test-Path -LiteralPath $personal){
-  if((Get-Item -LiteralPath $personal).Length -gt 262144){throw 'Personal settings too large / Persoenliche Einstellungen zu gross.'}
-  $parsed=Get-Content -LiteralPath $personal -Raw|ConvertFrom-Json -ErrorAction Stop
-  if($parsed -isnot [pscustomobject]){throw 'Personal settings must be an object / Persoenliche Einstellungen muessen ein Objekt sein.'}
+  if((Get-Item -LiteralPath $personal).Length -gt 262144){throw 'Personal settings too large.'}
+  $bytes=[IO.File]::ReadAllBytes($personal)
+  $reader=[IO.StreamReader]::new([IO.MemoryStream]::new($bytes),[Text.UTF8Encoding]::new($false,$true),$true)
+  try{$raw=$reader.ReadToEnd()}finally{$reader.Dispose()}
+  # ConvertFrom-Json otherwise unwraps a single-element array as a valid object.
+  if(!$raw -or !$raw.TrimStart().StartsWith('{')){throw 'Expected a JSON object.'}
+  $parsed=$raw|ConvertFrom-Json -ErrorAction Stop
+  if($parsed -isnot [pscustomobject]){throw 'Personal settings must be an object.'}
+  if($name -eq 'settings.json'){
+   $settingsBefore=$bytes
+   foreach($p in $parsed.PSObject.Properties){$settingsData[$p.Name]=$p.Value}
+  }
  }
 }
 $specialK=Join-Path $game 'd3d11.dll'
 $removeSpecialK=$false
 if(Test-Path -LiteralPath $specialK){
-    if((Get-CoopFileHash $specialK) -ne '97db9964b9a9bd7af12c885ee5d697b876f33c7753686feaa35b1f8893c8d398'){throw 'Unbekannte d3d11.dll: wird nicht automatisch veraendert.'}
+    if((Get-CoopFileHash $specialK) -ne '97db9964b9a9bd7af12c885ee5d697b876f33c7753686feaa35b1f8893c8d398'){throw 'Unrecognized d3d11.dll. File left unchanged.'}
     $removeSpecialK=$true
 }
 $changes=@(foreach($relative in $staged.Keys|Sort-Object){
@@ -91,24 +125,56 @@ $changes=@(foreach($relative in $staged.Keys|Sort-Object){
     if($FreshBase -or !(Test-Path -LiteralPath $target) -or (Get-CoopFileHash $target) -ne $after){[ordered]@{RelativePath=$relative;AfterSha256=$after;AfterExists=$true}}
 })
 if($removeSpecialK){$changes += [ordered]@{RelativePath='d3d11.dll';AfterSha256=$null;AfterExists=$false}}
+$ownPackage=Split-Path -Parent $PSScriptRoot
+if([IO.Path]::GetDirectoryName($ownPackage) -ieq [IO.Path]::GetFullPath($game).TrimEnd('\')){
+ . (Join-Path $PSScriptRoot 'Coop-PackageFolder.ps1')
+ [void](Install-CoopStarterExe -PackageDirectory $ownPackage -CheckOnly:$CheckOnly)
+}
 if($CheckOnly){[ordered]@{Status='verified';GameDirectory=$game;Changes=$changes;ContainsGameExecutables=$false}|ConvertTo-Json -Depth 5;return}
 . (Join-Path $PSScriptRoot 'Coop-PowerShellRuntime.ps1')
 [void](Resolve-CoopPowerShell7)
-# v0.7.21 (package_tidy_edits): neben der Spiel-EXE entsteht keine Batchdatei mehr. Den Startpunkt dort (Verknuepfung auf
-# den Starter) legt Coop-PackageFolder.ps1 an und entfernt dabei eine markierte Batchdatei aelterer Versionen;
-# Restore-Installation entfernt beides wieder. Eine fremde gleichnamige Datei bleibt unberuehrt.
 function Invoke-CoopInstallMusic {
- $enabled=$true;$personal=Join-Path $script:CoopStateRoot 'launcher.json'
- if(Test-Path -LiteralPath $personal){try{$saved=Get-Content -LiteralPath $personal -Raw|ConvertFrom-Json;if($saved.MusicMix -is [bool]){$enabled=$saved.MusicMix}}catch{throw 'Personal settings damaged; original preserved / Persoenliche Einstellungen beschaedigt; Original bleibt erhalten.'}}
- & $music -GamePath $game -Mode $(if($enabled){'Apply'}else{'Restore'})
+ & $music -GamePath $game -Mode $installMusicMode
 }
-function Write-CoopInstallFile([string]$Path,[byte[]]$Bytes,[string]$Expected){
+function Write-CoopInstallFile([string]$Path,[byte[]]$Bytes,[string]$Expected,[string]$Previous){
  $temporary=Join-Path ([IO.Path]::GetDirectoryName($Path)) ([IO.Path]::GetRandomFileName())
  try{
   [IO.File]::WriteAllBytes($temporary,$Bytes)
-  if((Get-CoopFileHash $temporary) -ine $Expected){throw 'Staged file differs / Vorbereitete Datei weicht ab.'}
+  if((Get-CoopFileHash $temporary) -ine $Expected){throw 'Staged file differs.'}
+  if($PSBoundParameters.ContainsKey('Previous')){
+   Assert-CoopInstallFile $Path $Previous
+   if(!$Previous){[IO.File]::Move($temporary,$Path);return}
+  }
   if(Test-Path -LiteralPath $Path){[IO.File]::Replace($temporary,$Path,[NullString]::Value)}else{[IO.File]::Move($temporary,$Path)}
  }finally{if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary}}
+}
+
+function Write-CoopInstallText([string]$Path,[string]$Text){
+ $bytes=[Text.UTF8Encoding]::new($false).GetBytes($Text+[Environment]::NewLine)
+ Write-CoopInstallFile $Path $bytes (Get-CoopHash $bytes)
+}
+function Assert-CoopInstallFile([string]$Path,[string]$Expected){
+ if($Expected){
+  if((Get-CoopFileHash $Path) -ieq $Expected){return}
+ }elseif(!(Test-Path -LiteralPath $Path)){return}
+ throw ("File changed during setup: "+$Path)
+}
+function Undo-CoopInstallFiles($Writes){
+ $count=0
+ for($i=$Writes.Count-1;$i -ge 0;$i--){
+  $item=$Writes[$i]
+  try{
+   Assert-CoopInstallFile $item.Path $item.Expected
+   if($item.Hash){
+    $bytes=$item.Bytes
+    if($item.Source){Assert-CoopInstallFile $item.Source $item.Hash;$bytes=[IO.File]::ReadAllBytes($item.Source)}
+    Write-CoopInstallFile $item.Path $bytes $item.Hash $item.Expected
+   }else{Remove-Item -LiteralPath $item.Path}
+   Assert-CoopInstallFile $item.Path $item.Hash
+   if(!$item.Metadata){$count++}
+  }catch{Write-Warning ("Rollback incomplete: "+$item.Path+" - "+$_.Exception.Message)}
+ }
+ return $count
 }
 function Invoke-CoopRetiredCleanupAfterSuccess {
     if([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))) -ine [IO.Path]::GetFullPath($game).TrimEnd('\')){return}
@@ -131,8 +197,8 @@ function Invoke-CoopStarterMigrationAfterSuccess {
         . $migration
         $report=[ordered]@{Unblocked=(Unblock-CoopPackageFiles (Split-Path -Parent $PSScriptRoot));Links=@(Update-CoopStarterLinks -GameDirectory $game -PackageDirectory (Split-Path -Parent $PSScriptRoot));Removed=@(Remove-CoopRetiredStarters (Split-Path -Parent $PSScriptRoot))}
         $report|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $script:CoopStateRoot 'starter-migration-last.json') -Encoding utf8
-        foreach($row in $report.Links){Write-Output ('Verknuepfung auf den neuen Starter umgestellt / shortcut updated: '+$row.Link)}
-    }catch{Write-Warning ('Starter migration skipped / Starter-Umstellung uebersprungen: '+$_.Exception.Message)}
+        foreach($row in $report.Links){Write-Output ('Shortcut updated: '+$row.Link)}
+    }catch{Write-Warning ('Starter migration skipped: '+$_.Exception.Message)}
 }
 # 08.12.2026 (v0.7.19, docs/superpowers/specs/2026-12-08-paketordner-launcher-design.md): after the starter migration,
 # TheRunCoop-Starter.exe from the payload, shortcuts to it, package root hidden except the shortcut and the guides.
@@ -144,9 +210,38 @@ function Invoke-CoopPackageFolderAfterSuccess {
         . $folderSetup
         $report=Invoke-CoopPackageFolderSetup -GameDirectory $game -PackageDirectory (Split-Path -Parent $PSScriptRoot)
         $report|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $script:CoopStateRoot 'package-folder-last.json') -Encoding utf8
-    }catch{Write-Warning ('Package folder setup skipped / Paketordner-Einrichtung uebersprungen: '+$_.Exception.Message)}
+    }catch{Write-Warning ('Package folder setup skipped: '+$_.Exception.Message)}
 }
-if(!$changes.Count){Invoke-CoopInstallMusic;Save-CoopSettings $game;Invoke-CoopRetiredCleanupAfterSuccess;Invoke-CoopStarterMigrationAfterSuccess;Invoke-CoopPackageFolderAfterSuccess;Write-Output 'Koop-Dateien sind bereits bereit.';return}
+$applied=[Collections.Generic.List[object]]::new()
+function Save-CoopInstallState([string]$Name,[string]$Text,[byte[]]$Previous){
+ [void][IO.Directory]::CreateDirectory($script:CoopStateRoot)
+ $path=Join-Path $script:CoopStateRoot $Name
+ if($Name -eq 'last-install.txt' -and (Test-Path -LiteralPath $path)){$Previous=[IO.File]::ReadAllBytes($path)}
+ $bytes=[Text.UTF8Encoding]::new($false).GetBytes($Text)
+ $record=@{Path=$path;Metadata=$true;Bytes=$Previous;Expected=(Get-CoopHash $bytes)}
+ if($null -ne $Previous){$record.Hash=Get-CoopHash $Previous}
+ Write-CoopInstallFile $path $bytes $record.Expected $record.Hash
+ $applied.Add($record)
+ Assert-CoopInstallFile $path $record.Expected
+}
+# As in Save-CoopSettings, merge GameDirectory with all existing properties.
+$settingsData.GameDirectory=$game
+$settingsText=$settingsData|ConvertTo-Json -Depth 100 -WarningAction Stop
+if(!$changes.Count){
+ try{
+  Save-CoopInstallState 'settings.json' $settingsText $settingsBefore
+  Invoke-CoopInstallMusic
+ }catch{
+  $failure=$_
+  [void](Undo-CoopInstallFiles $applied)
+  throw $failure
+ }
+ Invoke-CoopRetiredCleanupAfterSuccess
+ Invoke-CoopStarterMigrationAfterSuccess
+ Invoke-CoopPackageFolderAfterSuccess
+ Write-Output 'Co-op files are already up to date.'
+ return
+}
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)
 $backup=Join-Path $script:CoopStateRoot "InstallBackups\$stamp"
 New-Item -Path $backup -ItemType Directory -Force|Out-Null
@@ -156,50 +251,47 @@ foreach($entry in $changes){
     $entry.BeforeSha256=$null
     if($entry.BeforeExists){
         $entry.BeforeSha256=Get-CoopFileHash $target
+    }
+    if($iniBefore.ContainsKey($entry.RelativePath) -and $entry.BeforeSha256 -ne $iniBefore[$entry.RelativePath]){
+        throw 'Personal settings changed. Retry setup.'
+    }
+    if($entry.BeforeExists){
         $copy=Join-Path $backup $entry.RelativePath
         New-Item -Path (Split-Path -Parent $copy) -ItemType Directory -Force|Out-Null
         Copy-Item -LiteralPath $target -Destination $copy
-        if((Get-CoopFileHash $copy) -ne $entry.BeforeSha256){throw 'Originalsicherung konnte nicht verifiziert werden.'}
+        if((Get-CoopFileHash $copy) -ne $entry.BeforeSha256){throw 'Could not verify the backup of the original files.'}
     }
 }
-$manifest=[ordered]@{Version='0.7.21-TEST';GameDirectory=$game;BackupDirectory=$backup;Timestamp=(Get-Date).ToString('o');Status='backed-up';Files=$changes}
+$manifest=[ordered]@{Version='0.7.22-TEST';GameDirectory=$game;BackupDirectory=$backup;Timestamp=(Get-Date).ToString('o');Status='backed-up';Files=$changes}
 $manifestPath=Join-Path $backup 'install-manifest.json'
 $manifest|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $manifestPath -Encoding utf8
-$applied=@()
 try{
-foreach($entry in $changes){
-    $target=Join-Path $game $entry.RelativePath
-    if($entry.BeforeExists -and (Get-CoopFileHash $target) -ne $entry.BeforeSha256){throw 'Installation wurde zwischenzeitlich geaendert.'}
-    $applied+= $entry
-    if($entry.AfterExists){
-        New-Item -Path (Split-Path -Parent $target) -ItemType Directory -Force|Out-Null
-        Write-CoopInstallFile $target $staged[$entry.RelativePath] $entry.AfterSha256
-        if((Get-CoopFileHash $target) -ne $entry.AfterSha256){throw 'Installierte Datei stimmt nicht mit dem Patch ueberein.'}
-    }else{Remove-Item -LiteralPath $target}
-}
-Invoke-CoopInstallMusic
-}catch{
- $failure=$_;$restored=0
- foreach($entry in @($applied|Select-Object -Last 1000)){
+ foreach($entry in $changes){
   $target=Join-Path $game $entry.RelativePath
-  if($entry.AfterExists -and (!(Test-Path -LiteralPath $target) -or (Get-CoopFileHash $target) -ne $entry.AfterSha256)){continue}
-  if($entry.BeforeExists){
-   $original=Join-Path $backup $entry.RelativePath
-   if((Get-CoopFileHash $original) -ne $entry.BeforeSha256){continue}
-   Write-CoopInstallFile $target ([IO.File]::ReadAllBytes($original)) $entry.BeforeSha256
-  }elseif(Test-Path -LiteralPath $target){Remove-Item -LiteralPath $target}
-  $restored++
+  Assert-CoopInstallFile $target $entry.BeforeSha256
+  if($entry.AfterExists){
+   New-Item -Path (Split-Path -Parent $target) -ItemType Directory -Force|Out-Null
+   Write-CoopInstallFile $target $staged[$entry.RelativePath] $entry.AfterSha256 $entry.BeforeSha256
+  }else{Remove-Item -LiteralPath $target}
+  $applied.Add(@{Path=$target;Expected=$entry.AfterSha256;Hash=$entry.BeforeSha256;Source=(Join-Path $backup $entry.RelativePath)})
+  Assert-CoopInstallFile $target $entry.AfterSha256
  }
- $manifest.Status='failed-rollback-attempted';$manifest.RollbackFiles=$restored
- $manifest|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $manifestPath -Encoding utf8
+ $manifest.Status='installed'
+ Write-CoopInstallText $manifestPath ($manifest|ConvertTo-Json -Depth 6)
+ Save-CoopInstallState 'settings.json' $settingsText $settingsBefore
+ Save-CoopInstallState 'last-install.txt' ($manifestPath+[Environment]::NewLine)
+ # The audio helper has its own rollback. No mandatory file writes after it.
+ Invoke-CoopInstallMusic
+}catch{
+ $failure=$_
+ $manifest.RollbackFiles=Undo-CoopInstallFiles $applied
+ $manifest.Status='failed-rollback-attempted'
+ try{Write-CoopInstallText $manifestPath ($manifest|ConvertTo-Json -Depth 6)}
+ catch{Write-Warning ("Check backup: "+$backup+" - "+$_.Exception.Message)}
  throw $failure
 }
-$manifest.Status='installed'
-$manifest|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $manifestPath -Encoding utf8
-Save-CoopSettings $game
-$manifestPath|Set-Content -LiteralPath (Join-Path $script:CoopStateRoot 'last-install.txt') -Encoding utf8
 Invoke-CoopRetiredCleanupAfterSuccess
 Invoke-CoopStarterMigrationAfterSuccess
 Invoke-CoopPackageFolderAfterSuccess
-Write-Output 'Koop-Patch installiert. Gestartet wird ueber "The Run Co-op" (Desktop, Startmenue oder Spielordner).'
-Write-Output "Originaldateien: $backup"
+Write-Output 'Co-op installed. Start The Run Co-op from the Start menu or the game folder.'
+Write-Output "Original files: $backup"

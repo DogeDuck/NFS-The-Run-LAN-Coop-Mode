@@ -1,11 +1,11 @@
 ﻿#requires -Version 7.0
 # Koop-Garage: Auto, Style-Pack und Variante fuer das EIGENE laufende Spiel waehlen.
 # Wirkung beim naechsten Fahrzeug-Spawn (naechstes Rennen / Retry). -SelfTest baut nur das Fenster.
-param([switch]$SelfTest,[string]$Screenshot,[int]$GamePid=0,[switch]$RelayOnly,[ValidateSet('auto','de','en')][string]$Language='auto',[switch]$JsonSelfTest,
+param([switch]$SelfTest,[string]$Screenshot,[int]$GamePid=0,[switch]$RelayOnly,[ValidateSet('auto','de','en','ru','es','pt')][string]$Language='auto',[switch]$JsonSelfTest,
       [string]$ServerGarageShm=[string]$env:THERUN_COOP_SERVER_GARAGE_SHM,[string]$SessionDirectory=[string]$env:THERUN_COOP_SESSION_DIRECTORY)
 # 29.11.2026 spaet (Code F, GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md): mit F an gibt Start-Coop.ps1 dem Host-Fenster den Seitennamen
 # (THERUN_COOP_SERVER_GARAGE_SHM) und den Sitzungsordner (launcher.log). Der Host schreibt die Wuensche dann in die Seite statt per
-# WriteProcessMemory; Rueckfall automatisch (Garage-ServerWrite.ps1, Step-GarageServerShm). Der Gast (-RelayOnly) ignoriert beides.
+# Both windows receive the session directory. The server page remains host-only.
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-GarageLanguage.ps1')
 $script:CoopLanguage=Get-CoopLanguage $Language
@@ -19,6 +19,7 @@ trap {
 # 29.11.2026: Schreibteil fuer den Server nur ohne -RelayOnly (Host); der Gast kompiliert keine Schreibdeklaration.
 if(!$RelayOnly){. (Join-Path $PSScriptRoot 'Garage-ServerWrite.ps1')}
 . (Join-Path $PSScriptRoot 'Coop-GarageProfiles.ps1')
+. (Join-Path $PSScriptRoot 'Coop-Lobby.ps1')
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 # 03.12.2026 (G1, ROADMAP-LAUNCHER-GARAGE-2026-12-03.md): gemeinsame Optik mit dem Launcher (Titelleiste, Auswahlfelder, Bild).
@@ -27,7 +28,7 @@ Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 $catalog=Get-GarageCatalog
 # 03.12.2026 (G1): die Liste zeigt nur den Namen; Tier und Spass stehen in eigenen Gruppenzeilen (Fill-List).
 foreach($car in $catalog.Cars){$car|Add-Member -NotePropertyName Label -NotePropertyValue ([string]$car.Name) -Force}
-$state=[ordered]@{Car=$null;Pack=$null;Variant=$null;GamePid=$GamePid;Slot=$null;HostIp=$null;LocalServer=$null;Listener=$null;Desired=@{};Current='';Fetching=@{};ServerShm=$null}
+$state=[ordered]@{Car=$null;Pack=$null;Variant=$null;GamePid=$GamePid;Slot=$null;HostIp=$null;LocalServer=$null;Listener=$null;Desired=@{};Owners=@{};Bindings=@{};Parked=@{};ServerTicks=0;Current='';Fetching=@{};ServerShm=$null}
 $C=@{Bg=[Drawing.Color]::FromArgb(24,24,27);Panel=[Drawing.Color]::FromArgb(36,36,40);Text=[Drawing.Color]::FromArgb(235,235,235)
      Muted=[Drawing.Color]::FromArgb(150,150,155);Accent=[Drawing.Color]::FromArgb(230,120,30);Ok=[Drawing.Color]::FromArgb(90,190,110);Bad=[Drawing.Color]::FromArgb(230,90,80)}
 $font=New-Object Drawing.Font('Segoe UI',10)
@@ -51,10 +52,11 @@ $lblWho=New-Object Windows.Forms.Label;$lblWho.AutoSize=$true;$lblWho.Font=New-O
 $lblStatus=New-Object Windows.Forms.Label;$lblStatus.AutoSize=$true;$lblStatus.ForeColor=$C.Muted
 $top.Controls.Add($lblWho,0,0);$top.Controls.Add($lblStatus,0,1)
 [void]$top.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new([Windows.Forms.SizeType]::Percent,100))
-[void]$top.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new([Windows.Forms.SizeType]::Absolute,140))
-$languageBox=[Windows.Forms.ComboBox]::new();$languageBox.DropDownStyle='DropDownList';$languageBox.Width=130
+[void]$top.ColumnStyles.Add([Windows.Forms.ColumnStyle]::new([Windows.Forms.SizeType]::Absolute,200))
+$languageBox=[Windows.Forms.ComboBox]::new();$languageBox.DropDownStyle='DropDownList';$languageBox.Width=190
 $languageBox.BackColor=$C.Panel;$languageBox.ForeColor=$C.Text;$languageBox.FlatStyle='Flat'
-[void]$languageBox.Items.AddRange(@('Deutsch','English'));$languageBox.SelectedIndex=if($script:CoopLanguage -eq 'de'){0}else{1}
+[void]$languageBox.Items.AddRange((Get-CoopUiLanguageNames))
+$languageBox.SelectedIndex=Get-CoopUiLanguageIndex $script:CoopLanguage
 Enable-CoopDarkComboBox $languageBox $C.Panel $C.Text
 $top.Controls.Add($languageBox,1,0);$top.SetRowSpan($languageBox,2)
 
@@ -63,7 +65,21 @@ $left=New-Object Windows.Forms.Panel;$left.Dock='Left';$left.Width=270;$left.Pad
 $left.BackColor=$C.Bg;$left.ForeColor=$C.Text
 $txtSearch=New-Object Windows.Forms.TextBox;$txtSearch.Dock='Top';$txtSearch.PlaceholderText='Auto suchen';$txtSearch.BackColor=$C.Panel;$txtSearch.ForeColor=$C.Text;$txtSearch.BorderStyle='FixedSingle'
 $lst=New-Object Windows.Forms.ListBox;$lst.Dock='Fill';$lst.BackColor=$C.Panel;$lst.ForeColor=$C.Text;$lst.BorderStyle='None';$lst.IntegralHeight=$false
-$left.Controls.Add($lst);$left.Controls.Add($txtSearch)
+$filterBar=[Windows.Forms.Panel]::new()
+$filterBar.Dock='Top'
+$filterBar.Height=39
+$filterBar.Padding='0,3,0,4'
+$btnClearFilters=New-Btn 'Filter löschen' 120
+$btnClearFilters.Dock='Right'
+$lblMatches=[Windows.Forms.Label]::new()
+$lblMatches.Dock='Fill'
+$lblMatches.TextAlign='MiddleLeft'
+$lblMatches.ForeColor=$C.Muted
+$lblMatches.AutoEllipsis=$true
+$filterBar.Controls.AddRange(@($lblMatches,$btnClearFilters))
+$left.Controls.Add($lst)
+$left.Controls.Add($filterBar)
+$left.Controls.Add($txtSearch)
 # 03.12.2026 (G1): Autoliste selbst gezeichnet. Gruppenzeilen (Tier 1-6, weitere Autos, Spass) nur fuer Gruppen mit Treffern,
 # Stern fuer Favoriten, Akzent fuer die Auswahl. Gruppenzeilen sind nie die Auswahl: ein Klick laesst das Auto stehen,
 # Pfeil-, Bild-, Pos1- und Ende-Tasten springen ueber sie hinweg.
@@ -183,10 +199,83 @@ function New-GarageIconBtn([string]$Text,[int]$Glyph,[int]$TextWidth){
 $btnPresetSave=New-GarageIconBtn 'Set speichern' 0xE74E 120;$btnPresetLoad=New-GarageIconBtn 'Set laden' 0xE8E5 105;$btnPresetDelete=New-GarageIconBtn 'Set löschen' 0xE74D 110
 if(!$script:GarageIconFont){$presetName.Width=205}   # Textknoepfe brauchen die alte Breite, damit die Zeile nicht abschneidet
 $presetBar.Controls.AddRange(@($presetName,$btnPresetSave,$btnPresetLoad,$btnPresetDelete));$right.Controls.AddRange(@($lblPresets,$presetBar))
-function Update-GarageProfilesUi{
- $script:GarageProfiles=Read-CoopGarageProfiles
- $text=$presetName.Text;$presetName.Items.Clear();foreach($name in @($script:GarageProfiles.Presets.Keys|Sort-Object)){[void]$presetName.Items.Add([string]$name)};$presetName.Text=$text
- if($state.Car){Set-On $btnFavorite ($script:GarageProfiles.Favorites -ccontains $state.Car.Id)}
+$lblHidden=[Windows.Forms.Label]::new()
+$lblHidden.AutoSize=$true
+$lblHidden.MaximumSize='620,0'
+$lblHidden.ForeColor=$C.Accent
+$lblHidden.Visible=$false
+$right.Controls.Add($lblHidden)
+$right.Controls.SetChildIndex($lblHidden,2)
+$lblSetInfo=[Windows.Forms.Label]::new()
+$lblSetInfo.AutoSize=$true
+$lblSetInfo.MaximumSize='620,0'
+$lblSetInfo.ForeColor=$C.Muted
+$lblSetInfo.UseMnemonic=$false
+$right.Controls.Add($lblSetInfo)
+$presetName.DropDownWidth=450
+
+function Test-GarageVisibleCar {
+    return [bool]($state.Variant -and $state.Car -and $lst.SelectedItem -and
+                  !(Test-GarageHeader $lst.SelectedItem) -and $lst.SelectedItem.Id -ceq $state.Car.Id)
+}
+function Format-GaragePresetCar($Chosen){
+    $paint=Get-GaragePaintName $Chosen.Variant
+    $label=('{0} · {1} · {2} {3}' -f $Chosen.Car.Name,(Get-GarageUiText $Chosen.Pack.Label),
+            (Get-GarageUiText 'Lack'),$Chosen.Variant.N)
+    if($paint){$label+=' '+$paint}
+    return $label
+}
+function Update-GaragePresetInfo {
+    $btnPresetLoad.Enabled=$false
+    $btnPresetDelete.Enabled=$false
+    $btnPresetSave.Enabled=$false
+    $lblSetInfo.ForeColor=$C.Muted
+    if(!$presetName.Text.Trim()){
+        $lblSetInfo.Text=Get-GarageUiText 'Gib einen neuen Namen ein oder wähle ein gespeichertes Set.'
+        return
+    }
+    try{
+        $entry=Find-CoopGaragePreset $script:GarageProfiles $presetName.Text
+        if(!$entry.Exists -and $script:GarageProfiles.Presets.psbase.Count -ge 32){
+            throw 'Du kannst bis zu 32 Sets speichern.'
+        }
+        $btnPresetSave.Enabled=Test-GarageVisibleCar
+        if(!$entry.Exists){$lblSetInfo.Text=Get-GarageUiText 'Neues Set';return}
+        $btnPresetDelete.Enabled=$true
+        $chosen=Resolve-CoopGarageSelection $catalog $entry.Value
+        $lblSetInfo.Text=(Get-GarageUiText 'Gespeichert')+' · '+(Format-GaragePresetCar $chosen)
+        $btnPresetLoad.Enabled=$true
+    }catch{
+        $lblSetInfo.Text=Get-GarageUiText $_.Exception.Message
+        $lblSetInfo.ForeColor=$C.Bad
+    }
+}
+function Update-GarageSelectionUi {
+    $visible=Test-GarageVisibleCar
+    $lblHidden.Visible=[bool]($state.Car -and !$visible)
+    foreach($control in @($btnApply,$btnFavorite,$packs,$vars,$btnImage)){$control.Enabled=$visible}
+    $favorite=[bool]($state.Car -and $script:GarageProfiles.Favorites -ccontains $state.Car.Id)
+    Set-On $btnFavorite $favorite
+    $btnFavorite.Text=$(if($favorite){'★ '}else{'☆ '})+(Get-GarageUiText 'Favorit')
+    $btnFavorite.AccessibleName=Get-GarageUiText $(if($favorite){'Aus Favoriten entfernen'}else{'Als Favorit markieren'})
+    $tips.SetToolTip($btnFavorite,$btnFavorite.AccessibleName)
+    Update-GaragePresetInfo
+}
+function Update-GarageProfilesUi {
+    $script:GarageProfiles=Read-CoopGarageProfiles
+    $text=$presetName.Text
+    $presetName.Items.Clear()
+    foreach($name in @($script:GarageProfiles.Presets.psbase.Keys|Sort-Object)){
+        [void]$presetName.Items.Add([string]$name)
+    }
+    $presetName.Text=$text
+    Update-GarageSelectionUi
+}
+function Confirm-GaragePresetAction([string]$Prompt){
+    $answer=[Windows.Forms.MessageBox]::Show($form,$Prompt,(Get-GarageUiText 'Fahrzeugsets'),
+        [Windows.Forms.MessageBoxButtons]::YesNo,[Windows.Forms.MessageBoxIcon]::Question,
+        [Windows.Forms.MessageBoxDefaultButton]::Button2)
+    return $answer -eq [Windows.Forms.DialogResult]::Yes
 }
 
 $form.Controls.Add($right);$form.Controls.Add($left);$form.Controls.Add($top)
@@ -221,7 +310,7 @@ function Get-GaragePaintColor($v){
 }
 function Get-GaragePaintName($v){
     if(!(Get-GaragePaintColor $v)){return ''}
-    $name=if($script:CoopLanguage -eq 'en'){[string]$v.PaintEn}else{[string]$v.PaintDe}
+    $name=if($script:CoopLanguage -eq 'de'){[string]$v.PaintDe}else{Get-GarageTranslation ([string]$v.PaintEn) $script:CoopLanguage}
     if($name){return $name};return '#'+([string]$v.PaintRgb).ToUpperInvariant()
 }
 function Get-GaragePaintTip($v){
@@ -279,17 +368,47 @@ function Select-Car($car,[string]$PackId,[int]$N){
     if($car.Category -ne 'fun' -and $car.Tier){$tierChip.BackColor=[Drawing.Color]::FromArgb(51,40,15);$tierChip.ForeColor=[Drawing.Color]::FromArgb(240,196,106)}   # gedeckt wie im Entwurf
     $lblSource.Text=Get-GarageUiText $(if($car.Category -eq 'fun'){'Spaß (experimentell, nicht offiziell fahrbar) – Liste aus: '+$car.Source}elseif($car.Tier){'Tier '+$car.Tier+' von 6 (Serienversion laut NFS-Wiki)'}else{''})
     Show-Packs;Show-Variants;Show-Preview
-    if($null -ne $btnFavorite){Set-On $btnFavorite ($script:GarageProfiles.Favorites -ccontains $car.Id)}
+    Update-GarageSelectionUi
 }
 
-function Fill-List{
-    $q=$txtSearch.Text.Trim()
-    $groups=[ordered]@{};foreach($key in $script:GarageGroups.Keys){$groups[$key]=[Collections.Generic.List[object]]::new()}
-    foreach($car in $catalog.Cars){if((!$q -or $car.Name -like "*$q*") -and (!$onlyFavorites.Checked -or $script:GarageProfiles.Favorites -ccontains $car.Id)){$groups[(Get-GarageCarGroup $car)].Add($car)}}
-    $lst.BeginUpdate();$lst.Items.Clear()
-    foreach($key in $groups.Keys){if($groups[$key].Count){[void]$lst.Items.Add($script:GarageGroups[$key]);foreach($car in $groups[$key]){[void]$lst.Items.Add($car)}}}
-    $lst.DisplayMember='Label';$lst.EndUpdate()
-    if($state.Car -and $lst.Items.Contains($state.Car)){$lst.SelectedItem=$state.Car}
+function Fill-List {
+    if($script:GarageFilling){return}
+    $words=@(Get-CoopGarageSearchWords $txtSearch.Text)
+    $groups=[ordered]@{}
+    foreach($key in $script:GarageGroups.Keys){$groups[$key]=[Collections.Generic.List[object]]::new()}
+    $hits=0
+    foreach($car in $catalog.Cars){
+        if($onlyFavorites.Checked -and $script:GarageProfiles.Favorites -cnotcontains $car.Id){continue}
+        if(!(Test-CoopGarageSearch $car $words)){continue}
+        $groups[(Get-GarageCarGroup $car)].Add($car)
+        $hits++
+    }
+    $script:GarageFilling=$true
+    $lst.BeginUpdate()
+    try{
+        $lst.Items.Clear()
+        foreach($key in $groups.Keys){
+            if(!$groups[$key].Count){continue}
+            [void]$lst.Items.Add($script:GarageGroups[$key])
+            foreach($car in $groups[$key]){[void]$lst.Items.Add($car)}
+        }
+        $lst.DisplayMember='Label'
+        if($state.Car -and $lst.Items.Contains($state.Car)){$lst.SelectedItem=$state.Car}
+    }finally{
+        $lst.EndUpdate()
+        $script:GarageFilling=$false
+    }
+    $lblMatches.Text=if($hits){(Get-GarageUiText '{0} von {1} Autos') -f $hits,$catalog.Cars.Count}
+        elseif($onlyFavorites.Checked -and !$words.Count){Get-GarageUiText 'Keine Favoriten'}
+        else{Get-GarageUiText 'Keine Treffer'}
+    $btnClearFilters.Enabled=[bool]($txtSearch.Text.Length -or $onlyFavorites.Checked)
+    Update-GarageSelectionUi
+}
+
+function Clear-GarageFilters {
+    $script:GarageFilling=$true
+    try{$txtSearch.Clear();$onlyFavorites.Checked=$false}finally{$script:GarageFilling=$false}
+    Fill-List
 }
 
 function Get-OwnGame{
@@ -298,103 +417,494 @@ function Get-OwnGame{
     return $null
 }
 
-function Update-Identity{
-    # Laeuft im Hintergrund: eigenes Spiel, eigene Spieler-Nummer, Server lokal oder beim Host.
-    $g=Get-OwnGame
-    if(!$g -and $state.GamePid){$form.Close();return}   # auch nach manuellem Oeffnen ans eigene Spiel binden
-    if(!$g){Set-GarageWho 'Warte auf dein Spiel ...';$state.Slot=$null;return}
-    if($state.HostIp -eq $null){$state.HostIp=Get-GarageClientServerIp $g.Id}
-    $slot=Get-GarageClientPlayerId $g.Id
-    $state.Slot=$slot
-    # A local guest must use the same host relay as a guest on another PC.
-    $sp=if(!$RelayOnly){@(Get-GarageServerProcesses)[0]}else{$null}
-    # 29.11. (REVIEW-2026-11-29.md B3): Server binnen eines Takts neu gestartet (andere PID) -> von der alten PID loesen
-    # (Relay-Listener stoppen, gehaltenes Handle schliessen), dann wie beim ersten Server an die neue binden.
-    if($sp -and $state.LocalServer -and $sp.Id -ne $state.LocalServer){
-        if($state.Listener){$state.Listener.Stop();$state.Listener=$null};Close-GarageServerSession;$state.LocalServer=$null
+# Rebuild from confirmed launcher contacts plus the current human game roster.
+# A launcher contact alone never authorizes a car change.
+function Test-GarageProcessRecord($Record,$Process){
+    return $Process -and $Process.Id -gt 0 -and $Record.Id -eq $Process.Id -and
+        $Record.StartTicks -eq $Process.StartTime.ToUniversalTime().Ticks
+}
+
+function Get-GarageContacts($Game,$Server,[string]$Name){
+    if($state.ServerShm.Reason -ceq 'foreign-page'){return}
+    $directory=$SessionDirectory
+    if(!$directory){
+        $active=Read-CoopJsonObject (Join-Path (Get-GarageDataDirectory) 'active-session.json')
+        if(!(Test-GarageProcessRecord $active.Client $Game)){return}
+        $directory=$active.SessionDirectory
     }
-    if($sp -and !$state.LocalServer){try{$state.LocalServer=$sp.Id;$state.Listener=Start-GarageRelayListener}catch{Set-Status ('Gast-Anfragen nicht moeglich: '+$_.Exception.Message) $C.Bad}}
-    # 29.11. spaet (REVIEW-2026-11-29.md N4): scheiterte der Listener-Start (Port noch belegt), im naechsten Takt erneut versuchen
-    elseif($sp -and $state.LocalServer -and !$state.Listener){try{$state.Listener=Start-GarageRelayListener}catch{}}
-    if(!$sp -and $state.LocalServer){$state.LocalServer=$null;if($state.Listener){$state.Listener.Stop();$state.Listener=$null};Close-GarageServerSession}
+    if(!$directory){return}
+    $record=Read-CoopJsonObject (Join-Path $directory 'session.json')
+    if($record.Status -cne 'running' -or $record.Nickname -cne $Name -or $record.HostAddress -cne $state.HostIp -or
+       !(Test-GarageProcessRecord $record.Client $Game)){return}
+    $status=Read-CoopJsonObject (Join-Path $directory 'session-status.json')
+    if($status.Role -cne $record.Role -or $status.Nickname -cne $Name -or $status.Version -cne $record.Version -or
+       !$status.Active -or $status.Active -isnot [bool] -or $status.PeerStatus -cne 'compatible'){return}
+    # Session and status are separate snapshots. Never act on the earlier waiting list
+    # after Start-Coop has written 'running' but before the next confirmed peer sample.
+    if($status.Phase -cne 'running' -or $status.LobbyClientId -ne $record.Client.Id -or
+       $status.LobbyClientStartTicks -ne $record.Client.StartTicks -or
+       $status.LobbySession -isnot [string] -or $status.LobbySession -cnotmatch '\A[a-f0-9]{32}\z'){return}
+    $expected=if($record.Role -ceq 'Host'){$record.MaxPlayers}else{$record.ExpectedPlayers}
+    if(($expected -isnot [int] -and $expected -isnot [long]) -or $expected -lt 1 -or $expected -gt 4 -or
+       $status.ExpectedPlayers -ne $expected){return}
+    $view=Get-CoopLobbyStatus $status $expected
+    if(!$view.Fresh){return}
+    if($record.Role -ceq 'Guest' -and !$Server){
+        # SeenAt is in host time. The guest trusts the local, session-checked hello result.
+        if($status.LobbySession -cne $record.ExpectedSession -or !(Test-GarageLanName $record.ExpectedHost) -or
+           $status.HostNickname -cne $record.ExpectedHost){return}
+        $self=@($view.Players|Where-Object {$_.Nickname -ieq $Name})
+        if($self.Count -eq 1 -and $self[0].Role -ceq 'Guest' -and $self[0].Nickname -ceq $Name){
+            $revision=if($status.GarageRevision -is [string] -and
+                $status.GarageRevision -cmatch '\A[a-f0-9]{32}\z'){$status.GarageRevision}else{''}
+            return @{Name=$Name;Address='';Session=$record.ExpectedSession;GarageRevision=$revision}
+        }
+        return
+    }
+    if($record.Role -cne 'Host' -or $RelayOnly -or !(Test-GarageProcessRecord $record.Server $Server) -or
+       $status.GarageSession -cne $status.LobbySession){return}
+    $approved=$record.LobbyApproved
+    if($approved -isnot [System.Collections.IDictionary] -or $approved.Host -cne $Name -or
+       $approved.Session -cne $status.LobbySession -or !$approved.Contains('Count') -or
+       $approved.Count -ne $expected -or $approved.Guests -isnot [array] -or
+       @($approved.Guests).Count -ne $expected-1){return}
+    $hosts=@($view.Players|Where-Object {$_.Role -ceq 'Host'})
+    if($hosts.Count -ne 1 -or $hosts[0].Nickname -cne $Name -or $view.Count -gt 4 -or
+       @($view.Players|Where-Object {$_.Nickname -ieq $Name}).Count -ne 1){return}
+    @{Name=$Name;Address='';Session=$status.GarageSession}
+    foreach($peer in $view.Players){
+        if($peer.Role -cne 'Guest' -or !(Test-GarageLanName $peer.Nickname) -or !$peer.SeenAt -or
+           $peer.Version -cne $record.Version -or $peer.Address -isnot [string] -or
+           $peer.Address -cnotmatch '\A[0-9]{1,3}(?:\.[0-9]{1,3}){3}\z'){continue}
+        $ip=$null
+        if(![Net.IPAddress]::TryParse($peer.Address,[ref]$ip) -or $ip.ToString() -cne $peer.Address){continue}
+        if(@($view.Players|Where-Object {$_.Nickname -ieq $peer.Nickname -or $_.Address -ceq $peer.Address}).Count -ne 1){continue}
+        if(@($approved.Guests|Where-Object {$_.Nickname -ceq $peer.Nickname -and $_.Address -ceq $peer.Address}).Count -ne 1){continue}
+        @{Name=$peer.Nickname;Address=$peer.Address;Session=$status.GarageSession}
+    }
+}
+
+function Get-GarageBindings($Game,$Server,$Identity){
+    $result=@{}
+    if(!$Identity){return $result}
+    $mine=$Identity.Rows[$Identity.Slot]
+    if(!$mine){return $result}
+    $contacts=@(Get-GarageContacts $Game $Server $mine.Name)
+    $prefix='{0}/{1}/{2}/{3}' -f $Game.Id,$Game.StartTime.ToUniversalTime().Ticks,$state.LocalServer,$state.ServerTicks
+    foreach($row in $Identity.Rows.Values){
+        $match=@($contacts|Where-Object {$_.Name -ceq $row.Name})
+        if($match.Count -ne 1){continue}
+        $m=$match[0]
+        $tag='{0}/{1}/{2}/{3}/{4}' -f $prefix,$m.Session,$m.Address,$m.Name,$row.Slot
+        $result[$row.Slot]=[pscustomobject]@{Tag=$tag;Name=$m.Name;Slot=$row.Slot;Address=$m.Address;Session=$m.Session;Server=$state.LocalServer;PageSeq=$null;HostName=$mine.Name;HostSlot=$Identity.Slot;HostAddress=$state.HostIp;GarageRevision=$m.GarageRevision}
+    }
+    if(!$result.ContainsKey($Identity.Slot)){return @{}}
+    return $result
+}
+
+function Remove-GarageChoice([int]$Slot){
+    $owner=$state.Owners[$Slot]
+    if(!$owner){return}
+    if($null -ne $owner.PageSeq -and $state.ServerShm.Page){
+        $page=$state.ServerShm.Page
+        if(Test-GarageOwnedWish $page $owner.Server $Slot $owner.PageSeq $state.Desired[$Slot]){Clear-GarageServerWish $page $Slot}
+    }
+    if($state.Slot -eq $Slot){$state.Current=''}
+    $state.Desired.Remove($Slot)
+    $state.Owners.Remove($Slot)
+}
+
+# pending choices are inert, memory-only and never published to F.
+# Only the same guest process may renew its own acknowledged selection.
+# A host never assigns an absent remote driver's old car to a returning name.
+function Resume-GarageGuest {
+    $slot=$state.Slot
+    if(!$RelayOnly -or $null -eq $slot){return}
+    $current=$state.Bindings[$slot]
+    $previous=$state.Owners[$slot]
+    if($current -and $previous -and $current.GarageRevision -and
+       $current.GarageRevision -cne $previous.GarageRevision -and
+       $previous.Tag -ceq $current.Tag -and $previous.HostAddress -ceq $state.HostIp -and
+       $state.Desired.ContainsKey($slot)){
+        Suspend-GarageChoice $slot (Get-OwnGame) $null
+    }
+    if(!$state.Parked.Count){return}
+    $item=$state.Parked[$slot]
+    $binding=$state.Bindings[$slot]
+    $now=[Environment]::TickCount64
+    if(!$item -or $item.RetryAt -gt $now){return}
+    if(!$binding -or $binding.Tag -cne $item.Owner.Tag -or $state.HostIp -cne $item.Owner.HostAddress -or
+       $state.Desired.ContainsKey($slot) -or $now -ge $item.Until){
+        $state.Parked.Remove($slot)
+        return
+    }
+    try{
+        Send-GarageRelayRequest $state.HostIp $slot $item.Key $binding.Name $binding.Session
+    }catch{
+        $item.Attempts++
+        $item.RetryAt=[Environment]::TickCount64+1000
+        if($item.Attempts -ge 5 -or $item.RetryAt -ge $item.Until){
+            $state.Parked.Remove($slot)
+            Set-Status $_.Exception.Message $C.Bad
+        }
+        return
+    }
+    $state.Parked.Remove($slot)
+    $state.Owners[$slot]=$binding
+    $state.Desired[$slot]=$item.Key
+    $state.Current=$catalog.Keys[[uint32]$item.Key].DatabaseEntry
+    Set-Status ('Auto für Spieler '+$slot+' erneut gesetzt (Retry/Checkpoint).') $C.Ok
+}
+
+function Test-GarageContinuity($Owner,$Game,$Server){
+    if(!$Owner -or !$Game -or $state.HostIp -cne $Owner.HostAddress){return $false}
+    if($RelayOnly){
+        if($Server -or $state.LocalServer -or $Owner.Address -or $null -ne $Owner.PageSeq -or
+           $Owner.Name -cne $Owner.HostName -or $Owner.Slot -ne $Owner.HostSlot){return $false}
+        $self=@(Get-GarageContacts $Game $null $Owner.Name)
+        if($self.Count -ne 1 -or $self[0].Name -cne $Owner.Name -or $self[0].Session -cne $Owner.Session){return $false}
+        $expected='{0}/{1}/{2}/{3}/{4}/{5}/{6}/{7}' -f $Game.Id,$Game.StartTime.ToUniversalTime().Ticks,
+            $state.LocalServer,$state.ServerTicks,$self[0].Session,$self[0].Address,$Owner.Name,$Owner.Slot
+        return $expected -ceq $Owner.Tag
+    }
+    if(!$Server -or $state.ServerShm -or
+       $null -ne $Owner.PageSeq -or $Server.Id -ne $state.LocalServer -or
+       $Server.StartTime.ToUniversalTime().Ticks -ne $state.ServerTicks){return $false}
+    if($Owner.Address){return $false}
+    $contacts=@(Get-GarageContacts $Game $Server $Owner.HostName)
+    $found=@($contacts|Where-Object {$_.Name -ceq $Owner.Name -and $_.Session -ceq $Owner.Session -and $_.Address -ceq $Owner.Address})
+    if($found.Count -ne 1){return $false}
+    $expected='{0}/{1}/{2}/{3}/{4}/{5}/{6}/{7}' -f $Game.Id,$Game.StartTime.ToUniversalTime().Ticks,
+        $Server.Id,$state.ServerTicks,$found[0].Session,$found[0].Address,$found[0].Name,$Owner.Slot
+    if($expected -cne $Owner.Tag){return $false}
+    return $true
+}
+
+function Suspend-GarageChoice([int]$Slot,$Game,$Server){
+    $owner=$state.Owners[$Slot]
+    $key=$state.Desired[$Slot]
+    Remove-GarageChoice $Slot
+    # No car, name or address is transferred. Only the local helper of
+    # this lobby can announce the revision in its next regular reply.
+    if($key -and !$RelayOnly -and !$state.ServerShm -and $Server -and $Game -and
+       $owner.Address -and $owner.Session -cmatch '\A[a-f0-9]{32}\z' -and
+       $owner.Server -eq $Server.Id -and $Server.Id -eq $state.LocalServer -and
+       $Server.StartTime.ToUniversalTime().Ticks -eq $state.ServerTicks){
+        $signal=$null
+        try{
+            $signal=[Threading.EventWaitHandle]::OpenExisting('Local\TheRunGarageRefresh-'+$owner.Session)
+            [void]$signal.Set()
+        }catch{
+            # The helper may have exited. Never replay a remote choice on its behalf.
+        }finally{if($signal){$signal.Dispose()}}
+        return
+    }
+    if($key -and (Test-GarageContinuity $owner $Game $Server)){
+        $state.Parked[$Slot]=@{Owner=$owner;Key=$key;RetryAt=0;Attempts=0;Until=[Environment]::TickCount64+45000}
+    }
+}
+
+function Update-GarageBindings($Game,$Server){
+    if(!$state.Contains('Parked')){$state.Parked=@{}}
+    $state.Bindings=@{}
+    $state.Slot=$null
+    $complete=$false
+    try{
+        if(!$Game){return}
+        $identity=Get-GarageClientIdentity $Game.Id
+        $state.Bindings=Get-GarageBindings $Game $Server $identity
+        if($state.Bindings.Count){$state.Slot=$identity.Slot}
+        $complete=$true
+    }finally{
+        # An empty identity during loading is different from a roster that
+        # contradicts our previous binding. Partial rows must never migrate.
+        foreach($old in @($state.Parked.Keys)){
+            $item=$state.Parked[$old]
+            if(!$complete -or [Environment]::TickCount64 -ge $item.Until -or
+               ($identity -and ($item.Owner.Tag -cne $state.Bindings[$old].Tag -or
+                 $item.Owner.HostSlot -ne $state.Slot -or $item.Owner.HostName -cne $state.Bindings[$state.Slot].Name)) -or
+               !(Test-GarageContinuity $item.Owner $Game $Server)){$state.Parked.Remove($old)}
+        }
+        foreach($old in @($state.Owners.Keys)){
+            if($complete -and !$identity){Suspend-GarageChoice $old $Game $Server}
+            elseif($state.Owners[$old].Tag -cne $state.Bindings[$old].Tag){Remove-GarageChoice $old}
+        }
+        if($null -eq $state.Slot -or !$state.Desired.ContainsKey($state.Slot)){$state.Current=''}
+    }
+}
+
+function Update-GarageServerRoster($Players){
+    if(!$Players.Count){
+        if($state.Owners.Count){
+            $game=Get-OwnGame
+            $servers=@(Get-GarageServerProcesses)
+            $server=if($servers.Count -eq 1){$servers[0]}
+            foreach($slot in @($state.Owners.Keys)){Suspend-GarageChoice $slot $game $server}
+        }
+        return
+    }
+    foreach($slot in @($state.Parked.Keys)){
+        $item=$state.Parked[$slot]
+        $binding=$state.Bindings[$slot]
+        $match=@($Players|Where-Object Slot -eq $slot)
+        if($match.Count -ne 1 -or $match[0].Name -cne $item.Owner.Name -or
+           !$binding -or $binding.Tag -cne $item.Owner.Tag -or $state.ServerShm -or
+           [Environment]::TickCount64 -ge $item.Until){$state.Parked.Remove($slot);continue}
+        if(!$match[0].Key){continue}
+        $state.Parked.Remove($slot)
+        $state.Owners[$slot]=$binding
+        $state.Desired[$slot]=$item.Key
+    }
+}
+
+function Update-Identity{
+    $g=Get-OwnGame
+    if(!$g){Update-GarageBindings $null $null;if($state.GamePid){$form.Close()}else{Set-GarageWho 'Warte auf dein Spiel ...'};return}
+    if(!$state.HostIp){$state.HostIp=Get-GarageClientServerIp $g.Id}
+    $sp=$null
+    if(!$RelayOnly -and $state.HostIp -ceq '127.0.0.1'){
+        $found=@(Get-GarageServerProcesses)
+        if($found.Count -eq 1){$sp=$found[0]}
+    }
+    $start=if($sp){$sp.StartTime.ToUniversalTime().Ticks}else{0}
+    if($state.LocalServer -and (!$sp -or $state.LocalServer -ne $sp.Id -or $state.ServerTicks -ne $start)){
+        if($state.Listener){$state.Listener.Stop();$state.Listener=$null}
+        Close-GarageServerSession
+        $state.LocalServer=$null
+        foreach($slot in @($state.Owners.Keys)){Remove-GarageChoice $slot}
+    }
+    if($sp){$state.LocalServer=$sp.Id;$state.ServerTicks=$start}
+    Update-GarageBindings $g $sp
+    if(!$state.Bindings.Count -and $state.Listener){$state.Listener.Stop();$state.Listener=$null}
+    if($sp -and $state.Bindings.Count -and !$state.Listener){
+        try{$state.Listener=Start-GarageRelayListener}catch{Set-Status ('Gast-Anfragen nicht moeglich: '+$_.Exception.Message) $C.Bad}
+    }
+    $slot=$state.Slot
     $role=if($state.LocalServer){'Host'}else{'Gast'}
     if($slot -eq $null){Set-GarageWho ('Dein Auto ({0}) – warte, bis du im Rennen bist ...' -f $role);return}
     $cur=''
     if($state.LocalServer){
         if($state.ServerShm -and ($state.ServerShm.Mode -eq 'shm' -or $state.ServerShm.Mode -eq 'pending')){$cur=Get-GarageServerShmCurrent $state.ServerShm $slot $catalog}   # 29.11. spaet (Code F)
-        else{try{$srv=Get-GarageServerSession $state.LocalServer;$pl=@(Get-GarageServerPlayers $srv $catalog|Where-Object Slot -eq $slot)[0];if($pl){$cur=$pl.Current}}catch{}}
+        else{try{$srv=Get-GarageServerSession $state.LocalServer;$pl=@(Get-GarageServerPlayers $srv $catalog|Where-Object Slot -eq $slot)[0];if($pl -and $pl.Name -ceq $state.Bindings[$slot].Name){$cur=$pl.Current}}catch{}}
     }elseif($state.Current){$cur=$state.Current}
     $hold=if($state.Desired.ContainsKey($slot)){' · wird gehalten'}else{''}
     Set-GarageWho ('Dein Auto · Spieler {0} ({1}){2}{3}' -f $slot,$role,$(if($cur){' · aktuell '+$cur}else{''}),$hold)
 }
 
-function Set-ServerSlot([int]$Slot,[uint32]$Key){
-    # 29.11. spaet (Code F): ohne Seitenweg oder nach dem Rueckfall wie bisher per WriteProcessMemory (zuerst, damit ein Fehler
-    # nichts auf der Seite hinterlaesst); die Seite bekommt jeden Wunsch, damit Seite und Rueckfall dasselbe Auto halten.
-    if(Test-GarageServerWpm $state.ServerShm){
-        $srv=Get-GarageServerSession $state.LocalServer   # 29.11.: gehaltenes Handle (Garage-ServerWrite.ps1) statt jedes Mal neu
-        $pl=@(Get-GarageServerPlayers $srv $catalog|Where-Object Slot -eq $Slot)[0]
-        if(!$pl){throw ('Spieler {0} ist gerade nicht im Rennen.' -f $Slot)}
-        if($pl.Key -ne $Key){[void](Set-GarageServerPlayerCar $srv $pl $Key $catalog)}
+function Set-ServerSlot([int]$Slot,[uint32]$Key,$Request=$null,[string]$Address=''){
+    # Re-check after reading a line. The roster may have changed since Pending().
+    if($Request){
+        $game=Get-OwnGame
+        $servers=@(Get-GarageServerProcesses)
+        if(!$game -or $servers.Count -ne 1 -or $servers[0].Id -ne $state.LocalServer -or
+           $servers[0].StartTime.ToUniversalTime().Ticks -ne $state.ServerTicks){throw 'fremder Slot'}
+        $id=Get-GarageClientIdentity $game.Id
+        $live=Get-GarageBindings $game $servers[0] $id
+        if(!$id -or $id.Slot -ne $state.Slot -or $Slot -eq $id.Slot -or !$live[$Slot] -or
+           $live[$Slot].Tag -cne $state.Bindings[$Slot].Tag -or $live[$Slot].Name -cne $Request.name -or
+           $live[$Slot].Address -cne $Address -or $live[$Slot].Session -cne $Request.session){throw 'fremder Slot'}
+    }elseif($null -eq $state.Slot -or $Slot -ne $state.Slot){throw 'fremder Slot'}
+    $owner=$state.Bindings[$Slot]
+    $old=$state.Owners[$Slot]
+    if(!$state.LocalServer -or !$owner -or ($old -and $owner.Tag -cne $old.Tag)){throw 'fremder Slot'}
+    if(!$Key){
+        if(!$old -and $state.Parked[$Slot].Owner.Tag -ceq $owner.Tag){
+            $state.Parked.Remove($Slot)
+            return
+        }
+        if(!$old -or ($null -ne $old.PageSeq -and
+           !(Test-GarageOwnedWish $state.ServerShm.Page $old.Server $Slot $old.PageSeq $state.Desired[$Slot]))){throw 'fremder Slot'}
+        Remove-GarageChoice $Slot
+        return
     }
-    if($state.ServerShm -and $state.ServerShm.Page){Set-GarageServerWish $state.ServerShm.Page $Slot $Key $catalog}
+    if($Key -eq [uint32]::MaxValue -or !$catalog.Keys.ContainsKey($Key)){throw 'Kennung steht nicht im Garage-Katalog.'}
+    if(Test-GarageServerWpm $state.ServerShm){
+        $srv=Get-GarageServerSession $state.LocalServer
+        $pl=@(Get-GarageServerPlayers $srv $catalog|Where-Object Slot -eq $Slot)[0]
+        if(!$pl -or !$pl.Key -or $pl.Name -cne $owner.Name){throw ('Spieler {0} ist gerade nicht im Rennen.' -f $Slot)}
+        if($pl.Key -ne $Key){[void](Set-GarageServerPlayerCar $srv $pl $Key $catalog)}
+    }else{
+        $owner.PageSeq=Set-GarageOwnedWish $state.ServerShm $state.LocalServer $Slot $Key $catalog $old $state.Desired[$Slot]
+    }
+    $state.Parked.Remove($Slot)
+    $state.Owners[$Slot]=$owner
     $state.Desired[$Slot]=$Key
 }
 
 function Apply-Key([uint32]$Key,[string]$Label){
     try{
         Update-Identity
-        if($state.Slot -eq $null){throw 'Dein Spieler ist noch nicht im Rennen.'}
-        if($Key -eq 0){
-            if($state.LocalServer){$state.Desired.Remove($state.Slot);if($state.ServerShm){Clear-GarageServerWish $state.ServerShm.Page ([int]$state.Slot)};Set-Status 'Auto wird nicht mehr gehalten – die Story wählt wieder selbst.' $C.Ok}
-            else{Set-Status 'Story-Auto: nur der Host kann das Halten beenden (oder einfach ein anderes Auto wählen).' $C.Muted}
-            return
+        if(!$RelayOnly -and !$Key -and $null -eq $state.Slot){
+            foreach($pending in @($state.Parked.Keys)){
+                if(!$state.Parked[$pending].Owner.Address){
+                    $state.Parked.Remove($pending)
+                    Set-Status 'Auswahl aufgehoben. Die nächste Fahrzeugwahl der Story gilt wieder.' $C.Ok
+                    return
+                }
+            }
         }
-        if($state.LocalServer){Set-ServerSlot $state.Slot $Key}
-        elseif($state.HostIp){Send-GarageRelayRequest $state.HostIp $state.Slot $Key;$state.Desired[$state.Slot]=$Key;$state.Current=$state.Variant.DatabaseEntry}
-        else{throw 'Host-Adresse unbekannt.'}
+        if($null -eq $state.Slot){throw 'Dein Spieler ist noch nicht im Rennen.'}
+        $slot=[int]$state.Slot
+        if($state.LocalServer){Set-ServerSlot $slot $Key}
+        elseif($state.HostIp){
+            $owner=$state.Bindings[$slot]
+            $state.Parked.Remove($slot)
+            Send-GarageRelayRequest $state.HostIp $slot $Key $owner.Name $owner.Session
+            if($Key){$state.Owners[$slot]=$owner;$state.Desired[$slot]=$Key;$state.Current=$state.Variant.DatabaseEntry}
+            else{Remove-GarageChoice $slot}
+        }else{throw 'Host-Adresse unbekannt.'}
+        if(!$Key){Set-Status 'Auswahl aufgehoben. Die nächste Fahrzeugwahl der Story gilt wieder.' $C.Ok;Update-Identity;return}
         Save-GarageLastSelection $state.Car.Id $state.Pack.Pack $state.Variant.N
         Set-Status ('Übernommen: '+$Label+' – kommt beim nächsten Etappenstart und wird gehalten (Fenster offen lassen).') $C.Ok
         Update-Identity
     }catch{Set-Status $_.Exception.Message $C.Bad}
 }
 
+function Show-GarageProfileError([string]$Message) {
+    try{Update-GarageProfilesUi;Fill-List}catch{$Message=$_.Exception.Message}
+    Set-Status $Message $C.Bad
+}
+
 $txtSearch.Add_TextChanged({Fill-List})
 $onlyFavorites.Add_CheckedChanged({Fill-List})
-$btnFavorite.Add_Click({try{if($state.Car){Set-CoopGarageFavorite $state.Car.Id (!$script:GarageProfiles.Favorites.Contains($state.Car.Id));Update-GarageProfilesUi;Fill-List}}catch{Set-Status $_.Exception.Message $C.Bad}})
-$btnPresetSave.Add_Click({try{if($state.Variant){Save-CoopGaragePreset $presetName.Text ([ordered]@{CarId=$state.Car.Id;Pack=$state.Pack.Pack;N=$state.Variant.N}) $catalog;Update-GarageProfilesUi;Set-Status 'Fahrzeugset gespeichert.' $C.Ok}}catch{Set-Status $_.Exception.Message $C.Bad}})
-$btnPresetLoad.Add_Click({try{$script:GarageProfiles=Read-CoopGarageProfiles;if(!$script:GarageProfiles.Presets.Contains($presetName.Text)){throw 'Fahrzeugset nicht gefunden.'};$chosen=Resolve-CoopGarageSelection $catalog $script:GarageProfiles.Presets[$presetName.Text];Select-Car $chosen.Car $chosen.Pack.Pack $chosen.Variant.N;$lst.SelectedItem=$chosen.Car;Set-Status 'Fahrzeugset ausgewählt – mit Übernehmen bestätigen.' $C.Ok}catch{Set-Status $_.Exception.Message $C.Bad}})
-$btnPresetDelete.Add_Click({try{Remove-CoopGaragePreset $presetName.Text;$presetName.Text='';Update-GarageProfilesUi;Set-Status 'Fahrzeugset gelöscht.' $C.Ok}catch{Set-Status $_.Exception.Message $C.Bad}})
+$btnClearFilters.Add_Click({Clear-GarageFilters})
+$txtSearch.Add_KeyDown({
+    param($s,$e)
+    if($e.KeyCode -eq [Windows.Forms.Keys]::Escape){
+        Clear-GarageFilters
+        $e.SuppressKeyPress=$true
+    }elseif($e.KeyCode -eq [Windows.Forms.Keys]::Enter){
+        if($lst.Items.Count){Move-GarageListSelection 'Home';[void]$lst.Focus()}
+        $e.SuppressKeyPress=$true
+    }
+})
+$lst.Add_KeyDown({
+    param($s,$e)
+    if($e.KeyCode -eq [Windows.Forms.Keys]::Escape){
+        Clear-GarageFilters
+        $e.SuppressKeyPress=$true
+    }
+})
+$presetName.Add_TextChanged({Update-GaragePresetInfo})
+$btnFavorite.Add_Click({
+    if(!(Test-GarageVisibleCar)){return}
+    try{
+        $add=$script:GarageProfiles.Favorites -cnotcontains $state.Car.Id
+        Set-CoopGarageFavorite $state.Car.Id $add
+        Update-GarageProfilesUi
+        Fill-List
+        Set-Status $(if($add){'Favorit hinzugefügt.'}else{'Favorit entfernt.'}) $C.Ok
+    }catch{Show-GarageProfileError $_.Exception.Message}
+})
+$btnPresetSave.Add_Click({
+    if(!(Test-GarageVisibleCar)){return}
+    try{
+        $entry=Find-CoopGaragePreset $script:GarageProfiles $presetName.Text
+        $selection=[ordered]@{CarId=$state.Car.Id;Pack=$state.Pack.Pack;N=$state.Variant.N}
+        if($entry.Exists){
+            $prompt=(Get-GarageUiText 'Set „{0}“ überschreiben?') -f $entry.Name
+            $prompt+=[Environment]::NewLine+(Format-GaragePresetCar $state)
+            if(!(Confirm-GaragePresetAction $prompt)){return}
+        }
+        Save-CoopGaragePreset $entry.Name $selection $catalog -Expected $entry
+        $presetName.Text=$entry.Name
+        Update-GarageProfilesUi
+        Fill-List
+        Set-Status $(if($entry.Exists){'Fahrzeugset aktualisiert.'}else{'Fahrzeugset gespeichert.'}) $C.Ok
+    }catch{Show-GarageProfileError $_.Exception.Message}
+})
+$btnPresetLoad.Add_Click({
+    try{
+        $prior=Find-CoopGaragePreset $script:GarageProfiles $presetName.Text
+        $fresh=Read-CoopGarageProfiles
+        $entry=Find-CoopGaragePreset $fresh $presetName.Text
+        if(!$entry.Exists){throw 'Fahrzeugset nicht gefunden.'}
+        Assert-CoopGaragePresetUnchanged $entry $prior
+        $chosen=Resolve-CoopGarageSelection $catalog $entry.Value
+        $script:GarageProfiles=$fresh
+        $script:GarageFilling=$true
+        try{
+            if($fresh.Favorites -cnotcontains $chosen.Car.Id){$onlyFavorites.Checked=$false}
+            $words=@(Get-CoopGarageSearchWords $txtSearch.Text)
+            if(!(Test-CoopGarageSearch $chosen.Car $words)){$txtSearch.Clear()}
+        }finally{$script:GarageFilling=$false}
+        Select-Car $chosen.Car $chosen.Pack.Pack $chosen.Variant.N
+        $presetName.Text=$entry.Name
+        Fill-List
+        Set-Status 'Fahrzeugset ausgewählt – mit Übernehmen bestätigen.' $C.Ok
+    }catch{Show-GarageProfileError $_.Exception.Message}
+})
+$btnPresetDelete.Add_Click({
+    try{
+        $entry=Find-CoopGaragePreset $script:GarageProfiles $presetName.Text
+        if(!$entry.Exists){throw 'Fahrzeugset nicht gefunden.'}
+        $prompt=(Get-GarageUiText 'Set „{0}“ löschen?') -f $entry.Name
+        if(!(Confirm-GaragePresetAction $prompt)){return}
+        Remove-CoopGaragePreset $entry.Name -Expected $entry
+        $presetName.Text=''
+        Update-GarageProfilesUi
+        Fill-List
+        Set-Status 'Fahrzeugset gelöscht.' $C.Ok
+    }catch{Show-GarageProfileError $_.Exception.Message}
+})
+
 $lst.Add_SelectedIndexChanged({
+    if($script:GarageFilling){return}
     if(Test-GarageHeader $lst.SelectedItem){   # Gruppenzeile angeklickt: Auswahl bleibt beim aktuellen Auto
         if($state.Car -and $lst.Items.Contains($state.Car)){$lst.SelectedItem=$state.Car}else{$lst.ClearSelected()}
         return
     }
     if($lst.SelectedItem -and $lst.SelectedItem -ne $state.Car){Select-Car $lst.SelectedItem 'stock' 1}
+    Update-GarageSelectionUi
 })
-$btnApply.Add_Click({if($state.Variant){Apply-Key ([uint32]$state.Variant.VehicleKey) ($state.Car.Name+' · '+$state.Pack.Label+' '+$state.Variant.N)}})
+$btnApply.Add_Click({if(Test-GarageVisibleCar){Apply-Key ([uint32]$state.Variant.VehicleKey) ($state.Car.Name+' · '+$state.Pack.Label+' '+$state.Variant.N)}})
 $btnStory.Add_Click({Apply-Key 0 'Story-Auto'})
 $btnImage.Add_Click({
-    if(!$state.Variant){return}
-    $dlg=New-Object Windows.Forms.OpenFileDialog;$dlg.Filter=Get-CoopText ImageFilter
-    if($dlg.ShowDialog($form) -eq 'OK'){
-        try{[void](Save-GaragePreview $dlg.FileName $state.Variant.DatabaseEntry);Show-Preview}catch{Set-Status $_.Exception.Message $C.Bad}
-    }
+    if(!(Test-GarageVisibleCar)){return}
+    $carId=$state.Car.Id
+    $entry=$state.Variant.DatabaseEntry
+    $dlg=New-Object Windows.Forms.OpenFileDialog
+    try{
+        $dlg.Filter=Get-CoopText ImageFilter
+        if($dlg.ShowDialog($form) -ne 'OK'){return}
+        # A modal dialog can process UI events while the user chooses the file.
+        if(!(Test-GarageVisibleCar) -or $state.Car.Id -cne $carId -or $state.Variant.DatabaseEntry -cne $entry){return}
+        [void](Save-GaragePreview $dlg.FileName $entry)
+        Show-Preview
+    }catch{Set-Status $_.Exception.Message $C.Bad}
+    finally{$dlg.Dispose()}
 })
 $form.AllowDrop=$true;$pic.AllowDrop=$true
-$dragEnter={param($s,$e)if($e.Data.GetDataPresent([Windows.Forms.DataFormats]::FileDrop)){$e.Effect='Copy'}}
+$dragEnter={param($s,$e)
+    $e.Effect='None'
+    if((Test-GarageVisibleCar) -and $e.Data.GetDataPresent([Windows.Forms.DataFormats]::FileDrop)){$e.Effect='Copy'}
+}
 $dragDrop={param($s,$e)
+    if(!(Test-GarageVisibleCar)){$e.Effect='None';return}
+    $carId=$state.Car.Id
     try{
         $file=@($e.Data.GetData([Windows.Forms.DataFormats]::FileDrop))[0]
-        if($state.Car -and $file){[void](Save-GaragePreview $file $state.Car.Id);Remove-Item -LiteralPath (Join-Path (Join-Path (Get-GarageDataDirectory) 'previews') ($state.Car.Id+'.credit.txt')) -ErrorAction SilentlyContinue;Show-Preview;Set-Status 'Eigenes Vorschaubild gespeichert.' $C.Ok}
-    }catch{Set-Status $_.Exception.Message $C.Bad}}
+        if(!$file -or !(Test-GarageVisibleCar) -or $state.Car.Id -cne $carId){$e.Effect='None';return}
+        [void](Save-GaragePreview $file $carId)
+        Remove-Item -LiteralPath (Join-Path (Join-Path (Get-GarageDataDirectory) 'previews') ($carId+'.credit.txt')) -ErrorAction SilentlyContinue
+        Show-Preview
+        Set-Status 'Eigenes Vorschaubild gespeichert.' $C.Ok
+    }catch{$e.Effect='None';Set-Status $_.Exception.Message $C.Bad}
+}
+
 $form.Add_DragEnter($dragEnter);$form.Add_DragDrop($dragDrop);$pic.Add_DragEnter($dragEnter);$pic.Add_DragDrop($dragDrop)
-$form.Add_FormClosed({if($state.Listener){$state.Listener.Stop()};if(!$RelayOnly){Close-GarageServerSession};if($state.ServerShm){Close-GarageServerShmState $state.ServerShm};if($pic.Image){$pic.Image.Dispose()}})
+$form.Add_FormClosed({foreach($slot in @($state.Owners.Keys)){Remove-GarageChoice $slot};if($state.Listener){$state.Listener.Stop()};if(!$RelayOnly){Close-GarageServerSession};if($state.ServerShm){Close-GarageServerShmState $state.ServerShm};if($pic.Image){$pic.Image.Dispose()}})
 
 
 function Update-GarageLanguage {
     $form.Text=Get-GarageUiText 'The Run Koop – Garage'
     $txtSearch.PlaceholderText=Get-GarageUiText 'Auto suchen'
+    $btnClearFilters.Text=Get-GarageUiText 'Filter löschen'
+    $lblHidden.Text=Get-GarageUiText 'Dieses Auto ist ausgeblendet. Wähle ein Auto aus der Liste oder lösche die Filter.'
+    $txtSearch.AccessibleName=$txtSearch.PlaceholderText
+    $tips.SetToolTip($txtSearch,(Get-GarageUiText 'Suche nach einem oder mehreren Wörtern. Eingabe wählt den ersten Treffer. Esc löscht beide Filter.'))
+    $presetName.AccessibleName=Get-GarageUiText 'Name für das Fahrzeugset'
+    $tips.SetToolTip($presetName,(Get-GarageUiText 'Gib einen neuen Namen ein oder wähle ein gespeichertes Set.'))
     $lblPack.Text=Get-GarageUiText 'Paket';$lblVar.Text=Get-GarageUiText 'Variante / Lack'
     $btnApply.Text=Get-GarageUiText 'Fürs nächste Rennen übernehmen';$btnStory.Text=Get-GarageUiText 'Story-Auto'
     $btnImage.Text=Get-GarageUiText 'Vorschaubild...'
@@ -409,7 +919,8 @@ function Update-GarageLanguage {
     if($state.Car){Select-Car $state.Car $state.Pack.Pack $state.Variant.N}
 }
 $languageBox.Add_SelectedIndexChanged({
-    $script:CoopLanguage=if($languageBox.SelectedIndex -eq 0){'de'}else{'en'}
+    if($languageBox.SelectedIndex -lt 0){return}
+    $script:CoopLanguage=Get-CoopUiLanguageCode $languageBox.SelectedIndex
     Update-GarageLanguage
     try{Save-CoopLanguage $script:CoopLanguage}catch{Set-Status $_.Exception.Message $C.Bad}
 })
@@ -443,7 +954,7 @@ if($SelfTest){
             return $probe
         }
         $states=[ordered]@{};$originalLanguage=$script:CoopLanguage
-        foreach($code in 'de','en'){
+        foreach($code in 'de','en','ru','es','pt'){
             $script:CoopLanguage=$code;Update-GarageLanguage
             $states[$code]=[ordered]@{Title=$form.Text;Apply=$btnApply.Text;Story=$btnStory.Text;Search=$txtSearch.PlaceholderText;Hint=$lblHint.Text;Pack=$packs.Controls[0].Text;Selected=$state.Variant.DatabaseEntry
                 Headers=@($lst.Items|Where-Object{Test-GarageHeader $_}|ForEach-Object{[string]$_.Label});Presets=$lblPresets.Text;TierChip=$tierChip.Text
@@ -506,24 +1017,50 @@ if($SelfTest){
 if(!$RelayOnly -and $ServerGarageShm){$state.ServerShm=New-GarageServerShmState $ServerGarageShm $SessionDirectory}
 $timer=New-Object Windows.Forms.Timer;$timer.Interval=1000
 $timer.Add_Tick({
+    param($sourceTimer)
     try{
-        $script:tick=1+[int]$script:tick
-        if($script:tick % 3 -eq 1){Update-Identity}
-        if($state.ServerShm){Step-GarageServerShm $state.ServerShm ([int]$state.LocalServer) $state.Slot}   # 29.11. spaet (Code F): shm/Rueckfall
-        if($state.LocalServer){
-            if($state.Listener){
-                $own=if($state.Slot -ne $null){[int]$state.Slot}else{-1}
-                [void](Receive-GarageRelayRequests $state.Listener $own {
-                    param($slot,$key)
-                    try{Set-ServerSlot $slot $key;Set-Status ('Gast (Spieler '+$slot+') hat ein Auto gewählt.') $C.Ok;'OK'}catch{$_.Exception.Message}
-                })
+        Update-Identity
+        if($state.ServerShm){Step-GarageServerShm $state.ServerShm ([int]$state.LocalServer) $state.Slot}
+        if($RelayOnly){Resume-GarageGuest;return}
+        if(!$state.LocalServer -or $null -eq $state.Slot){return}
+        if($state.Listener){
+            $processed=Receive-GarageRelayRequests $state.Listener ([int]$state.Slot) {
+                param($slot,$key,$request,$address)
+                try{
+                    Set-ServerSlot $slot $key $request $address
+                    if($key){Set-Status ('Gast (Spieler '+$slot+') hat ein Auto gewählt.') $C.Ok}
+                    else{Set-Status ('Gast (Spieler '+$slot+') nutzt wieder das Story-Auto.') $C.Ok}
+                    'OK'
+                }catch{$_.Exception.Message}
             }
-            if($state.Desired.Count -and (Test-GarageServerWpm $state.ServerShm)){   # 29.11. spaet: mit der Seite haelt der Server selbst
-                $fix=Sync-GarageServerDesired (Get-GarageServerSession $state.LocalServer) $state.Desired $catalog
-                if($fix.Count){Set-Status ('Auto für Spieler '+($fix -join ', ')+' erneut gesetzt (Retry/Checkpoint).') $C.Ok}
+            if($processed){Update-Identity} # A relay read can span an identity change.
+        }
+        if(!$state.Desired.Count -and !$state.Parked.Count){return}
+        if(Test-GarageServerWpm $state.ServerShm){
+            $fix=@(Sync-GarageServerDesired (Get-GarageServerSession $state.LocalServer) $state.Desired $catalog $state.Owners)
+            if($fix.Count){Set-Status ('Auto für Spieler '+($fix -join ', ')+' erneut gesetzt (Retry/Checkpoint).') $C.Ok}
+        }else{
+            foreach($slot in @($state.Owners.Keys)){
+                $held=$state.Owners[$slot]
+                if($null -eq $held.PageSeq){
+                    # A late attach after fallback needs one publication, with the current binding.
+                    $held.PageSeq=Set-GarageOwnedWish $state.ServerShm $state.LocalServer $slot $state.Desired[$slot] $catalog $null 0
+                }else{
+                    $page=$state.ServerShm.Page
+                    $at=$script:GarageSrvSlot+0x20*$slot
+                    if(!(Test-GarageOwnedWish $page $held.Server $slot $held.PageSeq $state.Desired[$slot]) -or
+                       $page.View.ReadUInt32(8) -ne $state.LocalServer -or $page.View.ReadUInt32($at) -ne 1 -or
+                       $page.View.ReadUInt32($at+4) -ne 1){Remove-GarageChoice $slot}
+                }
             }
         }
     }catch{Set-Status $_.Exception.Message $C.Bad}
+    finally{
+        if($sourceTimer){
+            $nextInterval=if(!$RelayOnly -and $state.Parked.Count){200}else{1000}
+            if($sourceTimer.Interval -ne $nextInterval){$sourceTimer.Interval=$nextInterval}
+        }
+    }
 })
 $form.Add_Shown({Update-Identity;$timer.Start()})
 $form.Add_FormClosing({$timer.Stop()})

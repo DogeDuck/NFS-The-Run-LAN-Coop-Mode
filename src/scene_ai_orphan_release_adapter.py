@@ -40,10 +40,10 @@ def call_patch(stub):
     return b'\xe8' + struct.pack('<i', stub - SITE - 5)
 
 
-def make_code(base, data, night_frame=NIGHT_FRAME, night=NIGHT_DATA, pause_data=PAUSE_DATA, orphan_ms=ORPHAN_MS):
+def make_code(base, data, night_frame=NIGHT_FRAME, night=NIGHT_DATA, pause_data=PAUSE_DATA, orphan_ms=ORPHAN_MS, *, continuity=False):
     c = Asm(base, data)
     c.emit('9c60fc')                                         # pushfd; pushad; cld (native calls below)
-    ai.lan_and_local(c, 'out')                                 # edi = E, esi = V
+    ai.lan_and_local(c, 'block' if continuity else 'out')                                 # edi = E, esi = V
     c.cmpb(ESI, 0xA7C, 0); c.branch('0f85', 'block')
     c.cmpb(ESI, 0xA7D, 0); c.branch('0f85', 'block')
     c.ldg(EAX, ai.CONTROL_OBJ); c.test(EAX); c.branch('0f84', 'block')
@@ -58,24 +58,31 @@ def make_code(base, data, night_frame=NIGHT_FRAME, night=NIGHT_DATA, pause_data=
     c.cmpb(EAX, 0x20, 0); c.branch('0f84', 'idle')            # AI off: nothing to give back
     c.inc(CANDIDATE)
     c.emit('ff15'); c.imm(ai.CTL_GETTICK_IAT); c.mov(EBX, EAX)
-    c.lda(EAX, PENDING_E); c.cmpr(EAX, EDI); c.branch('0f85', 'window')
-    c.mov(EAX, EBX); c.emit('2b05'); c.imm(data + PENDING_T)
-    c.emit('3d'); c.imm(RETRY_MS); c.branch('0f82', 'out')    # waiting for the asynchronous AI-off
-    c.inc(RETRIES); c.branch('e9', 'release')
-    c.label('window')
-    c.mov(EAX, EBX); c.emit('2b05'); c.imm(data + LAST)
-    c.emit('3d'); c.imm(GAP_MS); c.branch('0f86', 'continuous')
-    c.sta(SINCE, EBX)
-    c.label('continuous'); c.sta(LAST, EBX)
-    c.mov(EAX, EBX); c.emit('2b05'); c.imm(data + SINCE)
-    c.emit('3d'); c.imm(orphan_ms); c.branch('0f82', 'out')
+    if continuity:
+        # Private experiment only: revalidate even a pending retry after a scene.
+        from orphan_continuity_candidate import emit_window
+        emit_window(c, orphan_ms)
+    else:
+        c.lda(EAX, PENDING_E); c.cmpr(EAX, EDI); c.branch('0f85', 'window')
+        c.mov(EAX, EBX); c.emit('2b05'); c.imm(data + PENDING_T)
+        c.emit('3d'); c.imm(RETRY_MS); c.branch('0f82', 'out')    # waiting for the asynchronous AI-off
+        c.inc(RETRIES); c.branch('e9', 'release')
+        c.label('window')
+        c.mov(EAX, EBX); c.emit('2b05'); c.imm(data + LAST)
+        c.emit('3d'); c.imm(GAP_MS); c.branch('0f86', 'continuous')
+        c.sta(SINCE, EBX)
+        c.label('continuous'); c.sta(LAST, EBX)
+        c.mov(EAX, EBX); c.emit('2b05'); c.imm(data + SINCE)
+        c.emit('3d'); c.imm(orphan_ms); c.branch('0f82', 'out')
     c.label('release')                                         # native DisableAIControl for the local car
     c.emit('6a006a006a00'); c.mov(ECX, EDI); c.branch('e8', ai.SET_AI)   # F29820(E,0,0,0), RET C
     c.emit('c686'); c.imm(STOP); c.data.append(0)              # == VT+368(0) = 69E2E0(0)
     c.inc(RELEASED); c.sta(PENDING_E, EDI); c.sta(PENDING_T, EBX); c.sta(SINCE, EBX)
     c.branch('e9', 'out')
-    c.label('idle'); c.seti(PENDING_E, 0); c.seti(LAST, 0); c.branch('e9', 'out')
+    c.label('idle'); c.seti(PENDING_E, 0); c.seti(LAST, 0); c.branch('e9', 'invalidate' if continuity else 'out')
     c.label('block'); c.inc(BLOCKED); c.seti(LAST, 0)
+    if continuity:
+        c.label('invalidate'); c.seti(DATA_SIZE, 0)  # clear tracked car on block or idle
     c.label('out'); c.emit('619d'); c.branch('e9', night_frame)
     return c.finish()
 

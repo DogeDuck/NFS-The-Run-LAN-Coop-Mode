@@ -225,8 +225,10 @@ class Placement(unittest.TestCase):
         gc, gd = section(pe, '.gunlk')[0], section(pe, '.gunlkd')[0]
         self.assertEqual(rd(slh.FRAME_SITE, 5), x.rel('e8', slh.FRAME_SITE, gc + gu.ENTRY_SWITCH))
         blob = gu.make_code(gc, gd, self.entry(22)); self.assertEqual(rd(gc, len(blob)), blob)
-        self.assertIn(b'train106', b'train106')                                     # (train106 itself is not installed:)
-        self.assertNotIn('.tr106c', [v['name'] for v in pe.sections])
+        # Scene-load hold replaces both the train106 code and its data section.
+        names = {v['name'] for v in pe.sections}
+        self.assertNotIn('.tr106c', names)
+        self.assertNotIn('.tr106d', names)
         # rewired places -> wrappers; wrappers -> (fix, previous)
         self.assertEqual(dw(f1.SLOT), self.entry(8)); self.assertEqual(dw(jack.FIGURE_SLOT), self.entry(20))    # 25.11.: Y outermost
         self.assertEqual(dw(tk.SLOT), self.entry(2)); self.assertEqual(dw(tk.GATE_SLOT), self.entry(3)); self.assertEqual(dw(cam.SLOT), self.entry(26))

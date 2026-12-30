@@ -112,30 +112,44 @@ try{
     $package=Resolve-UpdateChild $extract $folder
     Assert-UpdatePackage $package $latest.Version
     $target=Resolve-UpdateChild $game $folder
-    $published=Publish-CoopUpdatePackage -GameDirectory $game -SourcePackage $package -Version $latest.Version -CurrentPackageDirectory $CurrentPackageDirectory -VerifyPackage {param($directory) Assert-UpdatePackage $directory $latest.Version}
-    $target=$published.PackageDirectory
+    $sourceHash=(Get-FileHash -LiteralPath (Join-Path $package 'package-manifest.json') -Algorithm SHA256).Hash
+    $verifyPackage={
+        param($directory)
+        Assert-UpdatePackage $directory $latest.Version
+        if((Get-FileHash -LiteralPath (Join-Path $directory 'package-manifest.json') -Algorithm SHA256).Hash -cne $sourceHash){
+            throw 'Package manifest differs / Paketmanifest weicht von der Quelle ab.'
+        }
+    }
     Assert-UpdateGameClosed
     # The existing installer validates native deltas/support files before writing
     # and backs up every changed mod file. Never call a save restore here.
     $pwsh=Join-Path $PSHOME 'pwsh.exe'
-    . (Join-Path $target 'Coop-LanDownload.ps1')
-    $originalArchive=Get-CoopOriginalLanArchive (Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop\LANBase')
+    . (Join-Path $package 'Coop-LanDownload.ps1')
+    $originalArchive=Get-CoopOriginalLanArchive (Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop\LANBase') -GameDirectory $game
     $freshSource=Join-Path $stage 'original-LAN'
     Expand-CoopOriginalLanArchive $originalArchive $freshSource
     $freshArguments=@('-NonInteractive','-FreshBase','-LanPackageDirectory',$freshSource)
-    $preflight=& $pwsh -NoProfile -File (Join-Path $target 'Install-Coop.ps1') -GameDirectory $game -CheckOnly @freshArguments 2>&1
+    $preflight=& $pwsh -NoProfile -File (Join-Path $package 'Install-Coop.ps1') -GameDirectory $game -CheckOnly @freshArguments 2>&1
     $preflightCode=$LASTEXITCODE
     $preflight|Set-Content -LiteralPath (Join-Path $stage 'preflight.txt') -Encoding utf8
-    if($preflightCode -ne 0){throw ('Installer preflight failed: '+($preflight -join ' '))}
+    if($preflightCode -ne 0){throw ('Installer preflight failed / Vorpruefung fehlgeschlagen. '+($preflight -join ' '))}
     $backup=Join-Path $stage 'personal-settings-before';[void][IO.Directory]::CreateDirectory($backup)
     $state=Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop'
     foreach($name in 'launcher.json','language.json','car-preferences.json','garage-selection.json','garage-profiles.json','settings.json'){
         $path=Join-Path $state $name;if(Test-Path -LiteralPath $path -PathType Leaf){Copy-Item -LiteralPath $path -Destination (Join-Path $backup $name)}
     }
     Assert-UpdateGameClosed
-    $log=& $pwsh -NoProfile -File (Join-Path $target 'Install-Coop.ps1') -GameDirectory $game @freshArguments 2>&1
-    $log|Set-Content -LiteralPath (Join-Path $stage 'installer.log') -Encoding utf8
-    if($LASTEXITCODE -ne 0){throw ('Installer failed; backups retained: '+$stage)}
+    $installPackage={
+        param($directory)
+        Assert-UpdateGameClosed
+        $log=& $pwsh -NoProfile -File (Join-Path $directory 'Install-Coop.ps1') -GameDirectory $game @freshArguments 2>&1
+        $code=$LASTEXITCODE
+        try{$log|Set-Content -LiteralPath (Join-Path $stage 'installer.log') -Encoding utf8}
+        catch{Write-Warning ('installer.log - '+$_.Exception.Message)}
+        if($code -ne 0){throw ('Installer failed. Check backups / Installation fehlgeschlagen. Sicherungen pruefen. '+$stage)}
+    }
+    $published=Publish-CoopUpdatePackage -GameDirectory $game -SourcePackage $package -Version $latest.Version -CurrentPackageDirectory $CurrentPackageDirectory -VerifyPackage $verifyPackage -InstallPackage $installPackage
+    $target=$published.PackageDirectory
     Save-UpdateResult @{Status='installed';Version=$latest.Version;PackageDirectory=$target;BackupDirectory=$stage;SaveRestore=$false}
 }catch{
     $message=$_.Exception.Message

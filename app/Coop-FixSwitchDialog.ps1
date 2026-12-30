@@ -7,6 +7,7 @@
 # Einstellungen in launcher.json (FixOff, FixKnown).
 $script:CoopFixSwitchTexts=@{
     en=@{
+        FixSwitchDetails='Details'
         FixSwitches='Experimental fixes …';FixSwitchesTitle='Experimental fixes (this PC)'
         FixSwitchesHint='Ticked = fix active. Applies from the next start. Both players should pick the same game fixes. Server fixes only work through the host.'
         FixSwitchesStatus='On: {0}  ·  Off: {1}';FixSwitchesNone='none';FixSwitchesEmpty='(empty, all on)'
@@ -15,13 +16,14 @@ $script:CoopFixSwitchTexts=@{
         FixSwitchesAllOff='All new fixes off';FixSwitchesRecommended='Recommendation for a first test';FixSwitchesCancel='Cancel'
         FixSwitchOn='active';FixSwitchOff='off';FixSwitchHostOnly='host only'
         FixSwitchNeedsI='off (needs I)';FixSwitchesCoupling='W only works together with the host server fix I: if the host switches I off, the start switches W off here, too.'
-        FixSwitchNeedsG='off (needs G)';FixSwitchesCouplingG5Host='G off: the start switches server fix 5 off, too (in 1.51, 5 puts the host on the hero slot #7, that needs G). Players 3 and 4 then start as without 5.'
+        FixSwitchNeedsG='off (needs G)';FixSwitchesCouplingG5Host='G off: the start switches server fix 5 off, too. Players 3 and 4 then start as without 5.'
         FixSwitchesCouplingG5Guest='G off: if the host has 5 on, your car stands in front of the host hero''s garage exit in 1.51 (rear-end risk). Keep G on, or the host switches G and 5 off.'
         DiagnosticsExport='Export diagnostics for the test …';DiagnosticsExportTitle='Diagnostics export'
         DiagnosticsExportDumps="{0} crash dump(s) found ({1} MB). Add them to the test bundle?`n`nDumps contain game memory (for example player names and IP addresses). Nothing is uploaded; you decide who gets the ZIP."
         DiagnosticsExportDone="Local test bundle created:`n{0}`n`nOpen the folder?";DiagnosticsExportFailed='Diagnostics export failed: {0}';DiagnosticsExportMissing='Coop-FixSwitchExport.ps1 is missing from this package.'
     }
     de=@{
+        FixSwitchDetails='Details'
         FixSwitches='Experimentelle Fixes …';FixSwitchesTitle='Experimentelle Fixes (dieser PC)'
         FixSwitchesHint='Haken = Fix aktiv. Gilt ab dem nächsten Start. Beide Spieler sollten dieselben Spiel-Fixes wählen. Server-Fixes wirken nur über den Host.'
         FixSwitchesStatus='Aktiv: {0}  ·  Aus: {1}';FixSwitchesNone='keine';FixSwitchesEmpty='(leer, alles an)'
@@ -30,16 +32,125 @@ $script:CoopFixSwitchTexts=@{
         FixSwitchesAllOff='Alle neuen Fixes aus';FixSwitchesRecommended='Empfehlung für den ersten Test';FixSwitchesCancel='Abbrechen'
         FixSwitchOn='aktiv';FixSwitchOff='aus';FixSwitchHostOnly='nur Host'
         FixSwitchNeedsI='aus (braucht I)';FixSwitchesCoupling='W wirkt nur zusammen mit dem Host-Server-Fix I: Schaltet der Host I ab, schaltet der Start W hier ebenfalls ab.'
-        FixSwitchNeedsG='aus (braucht G)';FixSwitchesCouplingG5Host='G aus: Der Start schaltet den Server-Fix 5 mit ab (5 setzt den Host in 1.51 auf den Heldenplatz #7, das braucht G). Spieler 3 und 4 starten dann wie ohne 5.'
+        FixSwitchNeedsG='aus (braucht G)';FixSwitchesCouplingG5Host='G aus: Der Start schaltet den Server-Fix 5 mit ab. Spieler 3 und 4 starten dann wie ohne 5.'
         FixSwitchesCouplingG5Guest='G aus: Hat der Host 5 an, steht dein Auto in 1.51 vor der Garagen-Ausfahrt des Host-Helden (Auffahrgefahr). G anlassen oder der Host schaltet G und 5 ab.'
         DiagnosticsExport='Diagnose für den Test exportieren …';DiagnosticsExportTitle='Diagnose-Export'
         DiagnosticsExportDumps="{0} Absturz-Dump(s) gefunden ({1} MB). Mit ins Testpaket legen?`n`nDumps enthalten Speicherinhalte des Spiels (z. B. Spielernamen, IP-Adressen). Nichts wird hochgeladen; du entscheidest, wem du das ZIP gibst."
         DiagnosticsExportDone="Lokales Testpaket erstellt:`n{0}`n`nOrdner öffnen?";DiagnosticsExportFailed='Diagnose-Export fehlgeschlagen: {0}';DiagnosticsExportMissing='Coop-FixSwitchExport.ps1 fehlt im Paket.'
     }
-}
-foreach($fixLanguage in 'en','de'){foreach($fixKey in $script:CoopFixSwitchTexts[$fixLanguage].Keys){$script:CoopStrings[$fixLanguage][$fixKey]=$script:CoopFixSwitchTexts[$fixLanguage][$fixKey]}}
+    ru=@{
+        FixSwitches='Пробные исправления…'
+        FixSwitchesTitle='Пробные исправления на этом ПК'
+        FixSwitchesHint='Отметьте исправления для следующего запуска. Выберите одинаковые настройки игры. Сервер настраивает хост.'
+        FixSwitchesStatus='Вкл. {0} · Выкл. {1}'
+        FixSwitchesNone='нет'
+        FixSwitchesEmpty='(все вкл.)'
+        FixSwitchesHostEnv='THERUN_FIX_OFF · игра {0} · сервер {1}'
+        FixSwitchesGuestEnv='THERUN_FIX_OFF · игра {0} · сервер у хоста'
+        FixSwitchesSolo='В одиночной игре исправления для совместной игры отключены.'
+        FixSwitchesEnvFound='На этом ПК задано THERUN_FIX_OFF={0}. Для указанных здесь кодов действует выбор в лаунчере.'
+        FixSwitchesAllOff='Отключить все новые'
+        FixSwitchesRecommended='Для первого теста'
+        FixSwitchesCancel='Отмена'
+        FixSwitchOn='вкл.'
+        FixSwitchOff='выкл.'
+        FixSwitchHostOnly='только хост'
+        FixSwitchNeedsI='выкл. (нужен I)'
+        FixSwitchNeedsG='выкл. (нужен G)'
+        FixSwitchesCoupling='Для W нужен серверный код I. Если хост отключит I, при запуске W тоже отключится.'
+        FixSwitchesCouplingG5Host='Без G сервер при запуске отключает код 5, связанный со стартом в 1.51. Игроки 3 и 4 стартуют как без 5.'
+        FixSwitchesCouplingG5Guest='Если у хоста включён код 5, без G ваша машина в 1.51 перекроет выезд из гаража. Возможна авария. Включите G или попросите хоста отключить G и 5.'
+        DiagnosticsExport='Экспорт диагностики для теста…'
+        DiagnosticsExportTitle='Экспорт диагностики'
+        DiagnosticsExportDumps='Найдено дампов сбоя — {0} ({1} МБ). Добавить их в архив для теста?
 
-function Get-CoopFixSwitchDescription($Entry){if($script:CoopLanguage -eq 'de'){return [string]$Entry.De};return [string]$Entry.En}
+Дампы содержат данные из памяти игры, включая имена игроков и IP-адреса. Файлы никуда не отправляются. Вы сами решаете, кому передать ZIP.'
+        DiagnosticsExportDone='Архив для теста сохранён на этом ПК.
+{0}
+
+Открыть папку?'
+        DiagnosticsExportFailed='Не удалось экспортировать диагностику. {0}'
+        DiagnosticsExportMissing='В пакете нет файла Coop-FixSwitchExport.ps1.'
+        FixSwitchDetails='Подробности'
+    }
+    es=@{
+        FixSwitches='Correcciones experimentales…'
+        FixSwitchesTitle='Correcciones experimentales en este PC'
+        FixSwitchesHint='Marca las correcciones para el próximo inicio. Elegid las mismas para el juego. El anfitrión elige las del servidor.'
+        FixSwitchesStatus='Sí {0} · No {1}'
+        FixSwitchesNone='ninguna'
+        FixSwitchesEmpty='(todas activas)'
+        FixSwitchesHostEnv='THERUN_FIX_OFF · juego {0} · servidor {1}'
+        FixSwitchesGuestEnv='THERUN_FIX_OFF · juego {0} · servidor a cargo del anfitrión'
+        FixSwitchesSolo='Las correcciones cooperativas no se cargan en solitario.'
+        FixSwitchesEnvFound='Este PC usa THERUN_FIX_OFF={0}. Para los códigos de esta lista se aplica la selección del lanzador.'
+        FixSwitchesAllOff='Desactivar las nuevas'
+        FixSwitchesRecommended='Para la primera prueba'
+        FixSwitchesCancel='Cancelar'
+        FixSwitchOn='activa'
+        FixSwitchOff='inactiva'
+        FixSwitchHostOnly='solo host'
+        FixSwitchNeedsI='requiere I'
+        FixSwitchNeedsG='requiere G'
+        FixSwitchesCoupling='W necesita la corrección I del servidor. Si el anfitrión desactiva I, W también se desactiva al iniciar.'
+        FixSwitchesCouplingG5Host='Sin G, el servidor desactiva 5 al iniciar porque la salida de 1.51 requiere G. Los jugadores 3 y 4 salen como si 5 estuviera desactivada.'
+        FixSwitchesCouplingG5Guest='Sin G, si el anfitrión usa 5, tu coche bloquea la salida del garaje en 1.51. Para evitar choques, activa G o pide al anfitrión que desactive G y 5.'
+        DiagnosticsExport='Exportar diagnóstico de la prueba…'
+        DiagnosticsExportTitle='Exportar diagnóstico'
+        DiagnosticsExportDumps='Se encontraron {0} volcados de errores ({1} MB). ¿Quieres incluirlos en el paquete de prueba?
+
+Contienen datos de la memoria del juego, como nombres de jugadores y direcciones IP. No se sube ningún archivo. Tú decides con quién compartir el ZIP.'
+        DiagnosticsExportDone='Paquete de prueba guardado en este PC.
+{0}
+
+¿Abrir la carpeta?'
+        DiagnosticsExportFailed='Error al exportar el diagnóstico. {0}'
+        DiagnosticsExportMissing='Falta Coop-FixSwitchExport.ps1 en el paquete.'
+        FixSwitchDetails='Detalles'
+    }
+    pt=@{
+        FixSwitches='Correções experimentais…'
+        FixSwitchesTitle='Correções experimentais neste PC'
+        FixSwitchesHint='Marque as correções para a próxima partida. Escolham as mesmas para o jogo. O anfitrião define as do servidor.'
+        FixSwitchesStatus='Sim {0} · Não {1}'
+        FixSwitchesNone='nenhuma'
+        FixSwitchesEmpty='(todas ativas)'
+        FixSwitchesHostEnv='THERUN_FIX_OFF · jogo {0} · servidor {1}'
+        FixSwitchesGuestEnv='THERUN_FIX_OFF · jogo {0} · servidor a cargo do anfitrião'
+        FixSwitchesSolo='As correções cooperativas ficam desativadas no modo solo.'
+        FixSwitchesEnvFound='Este PC usa THERUN_FIX_OFF={0}. Para os códigos desta lista, vale a seleção feita no inicializador.'
+        FixSwitchesAllOff='Desativar as novas'
+        FixSwitchesRecommended='Para o primeiro teste'
+        FixSwitchesCancel='Cancelar'
+        FixSwitchOn='ativa'
+        FixSwitchOff='inativa'
+        FixSwitchHostOnly='só anfitrião'
+        FixSwitchNeedsI='requer I'
+        FixSwitchNeedsG='requer G'
+        FixSwitchesCoupling='W precisa da correção I do servidor. Se o anfitrião desativar I, W também será desativada ao iniciar.'
+        FixSwitchesCouplingG5Host='Sem G, o servidor desativa 5 ao iniciar, pois a largada em 1.51 exige G. Os jogadores 3 e 4 largam como se 5 estivesse desativada.'
+        FixSwitchesCouplingG5Guest='Sem G, se o anfitrião usar 5, seu carro bloqueia a saída da garagem em 1.51. Para evitar colisões, ative G ou peça ao anfitrião para desativar G e 5.'
+        DiagnosticsExport='Exportar diagnóstico do teste…'
+        DiagnosticsExportTitle='Exportar diagnóstico'
+        DiagnosticsExportDumps='Foram encontrados {0} despejos de memória de falhas ({1} MB). Incluir no pacote de teste?
+
+Eles contêm dados da memória do jogo, como nomes dos jogadores e endereços IP. Nenhum arquivo será enviado. Você decide com quem compartilhar o ZIP.'
+        DiagnosticsExportDone='Pacote de teste salvo neste PC.
+{0}
+
+Abrir a pasta?'
+        DiagnosticsExportFailed='Falha ao exportar o diagnóstico. {0}'
+        DiagnosticsExportMissing='O arquivo Coop-FixSwitchExport.ps1 não está no pacote.'
+        FixSwitchDetails='Detalhes'
+    }
+}
+foreach($fixLanguage in $script:CoopFixSwitchTexts.Keys){foreach($fixKey in $script:CoopFixSwitchTexts[$fixLanguage].Keys){$script:CoopStrings[$fixLanguage][$fixKey]=$script:CoopFixSwitchTexts[$fixLanguage][$fixKey]}}
+
+function Get-CoopFixSwitchDescription($Entry){
+    $key=[string]$script:CoopLanguage
+    if($Entry -is [Collections.IDictionary] -and $Entry.Contains($key)){return [string]$Entry[$key]}
+    return [string]$Entry.En
+}
 function Get-CoopFixSwitchListText([string]$Letters){if($Letters){return $Letters};return (Get-CoopText FixSwitchesNone)}
 # 06.12.2026 (FIX-TOOLTIPS-2026-12-06.md): Tooltip je Zeile. Oben die Erklaerung fuer Spieler (HelpDe/HelpEn im Katalog von
 # Coop-FixSwitch.ps1, Texte aus fix_switch_help.py), darunter die volle Zeile als "Details:" (lange Zeilen wie C schneidet der
@@ -48,7 +159,7 @@ function Get-CoopFixSwitchListText([string]$Letters){if($Letters){return $Letter
 # ihnen keine Mausereignisse, dort zeigt der Rollbereich den Tooltip (Update-CoopFixSwitchDisabledTip).
 $script:CoopFixSwitchTipWidth=72
 function Get-CoopFixSwitchHelp($Entry){
-    $key=if($script:CoopLanguage -eq 'de'){'HelpDe'}else{'HelpEn'}
+    $key='Help'+$script:CoopLanguage
     if($Entry -is [Collections.IDictionary] -and $Entry.Contains($key)){return [string]$Entry[$key]}
     return ''
 }
@@ -64,7 +175,7 @@ function Format-CoopFixSwitchWrap([AllowEmptyString()][AllowNull()][string]$Text
 function Get-CoopFixSwitchTooltip($Entry){
     $row=Get-CoopFixSwitchDescription $Entry;$help=Get-CoopFixSwitchHelp $Entry
     if(!$help -or $help -ceq $row){return (Format-CoopFixSwitchWrap ($Entry.Letter+'  –  '+$row))}
-    return (Format-CoopFixSwitchWrap $help)+"`n`n"+(Format-CoopFixSwitchWrap ('Details: '+$row))
+    return (Format-CoopFixSwitchWrap $help)+"`n`n"+(Format-CoopFixSwitchWrap ((Get-CoopText FixSwitchDetails)+' · '+$row))
 }
 # Deaktivierter Haken unter dem Punkt (Koordinaten des Rollbereichs, wie MouseMove sie liefert) -> Buchstabe und Tooltip, sonst $null.
 function Get-CoopFixSwitchDisabledTip($Dialog,[Drawing.Point]$Point){

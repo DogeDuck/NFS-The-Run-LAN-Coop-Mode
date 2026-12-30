@@ -1,3 +1,36 @@
+# v0.7.22-TEST – Garage, Lobby und Zwischensequenzen
+
+**Installiert auf allen PCs dieselbe Version.** Die Spielerzahl zählt den Host mit. Zu zweit wählt ihr **2**.
+
+## Gemeinsam starten
+
+- Die Lobby wartet mindestens 12 Sekunden auf dieselbe vollständige Gruppe und prüft erneut, ob alle noch verbunden sind. So haben die Spiele Zeit zum Starten. Bleibt ein Fenster schwarz, beendet die Sitzung und prüft vor dem erneuten Verbinden die Spielerzahl.
+- Wählt in jeder Garage ein Auto und klickt auf **Fürs nächste Rennen übernehmen**. Lasst die Garagen offen. Nur der Host startet die Etappe oder wählt **Restart Event**. Die Garage kann eine Auswahl nach kurzen Ladepausen erneut bestätigen. Nach längerem Kontaktverlust bitte erneut übernehmen.
+- In 3.3 und 10.5 schützt die Mod neuere Fahrbefehle der Polizei- und Pausen-KI. In 2.2, 3.1 und 3.41 verlängert sie nach bestimmten direkt aufeinanderfolgenden Szenen den Kollisionsschutz. Beim Neustart verwirft sie alte Startpositionen. In 9.1 und 9.3 prüft sie das Tempo bei der Rückgabe der Steuerung.
+
+## Installation und Launcher
+
+- Das Setup sucht die LAN-Dateien zuerst lokal. Beide MIT-Komponenten liegen bei. Wählt bei fehlenden Dateien euer eigenes LAN-v1-Archiv oder den entpackten Ordner. Das Setup nutzt MEGA nur mit eurer ausdrücklichen Zustimmung. Ihr braucht weiterhin das unterstützte Originalspiel.
+- Bei deutscher Windows-Anzeigesprache startet der Launcher auf Deutsch, sonst auf Englisch. Zusätzlich könnt ihr Russisch, Spanisch und brasilianisches Portugiesisch wählen. Die gespeicherte Sprache hat Vorrang.
+- Ihr könnt die Platzierungsliste im HUD ausblenden. Die Lobby zeigt Versionsunterschiede an. Die optionale Sitzungsdiagnose zeigt Verbindungsabbrüche. Der Film-Experience-Mix nutzt den Regler im Spiel.
+
+## Getestet und noch offen
+
+In 3.3 fuhren auf einem PC der Host im McLaren MP4-12C und der Gast im Lamborghini Sesto Elemento. Der Test nutzte dieselben Spielprogramme und dieselbe Garagenlogik. Den neuen Lobby-Countdown haben wir offline geprüft. Der Test auf getrennten PCs und mit drei oder vier echten Spielern steht aus.
+Gastkamera, fehlende Figuren, die Steuerung nach einzelnen Szenen und QTEs können noch Probleme machen. Beim Zug-QTE bewegt jeder den Stick selbst. Fahrt an Tankstellen vorbei und nutzt zum Wechseln die Garage.
+
+## Verkehr für eine Koop-Sitzung
+
+Alle Spieler benötigen dieselbe Mod-Version. Der Host wählt unter **Spielen → Verkehr (Test)** vor dem Start eine Stufe.
+
+- **Unverändert** behält die bisherigen Einstellungen. Das ist bei jedem Launcher-Start die Vorgabe.
+- **Aus** setzt die normale Verkehrsdichte auf null. Missionsfahrzeuge können weiterhin auftauchen.
+- **Wenig**, **Viel** und **Rushhour** setzen drei ansteigende Dichtewerte. Das Fahrzeuglimit bleibt bei diesen Teststufen auf 20. Die Strecke beeinflusst die tatsächliche Anzahl.
+
+Der Launcher setzt die Auswahl nur für die Host-Sitzung. Gäste und Solo erhalten keine neue Vorgabe.
+Die Berechnung wurde offline geprüft. Der Vergleich auf zwei PCs und die Auswirkungen auf einzelne Missionen stehen aus.
+Bei Problemen wieder **Unverändert** wählen.
+
 # v0.7.21-TEST: aufgeräumtes Paket, keine .cmd-Dateien mehr
 
 **Beide Spieler brauchen genau diese Version.** Sonst meldet der Launcher „inkompatibel“.

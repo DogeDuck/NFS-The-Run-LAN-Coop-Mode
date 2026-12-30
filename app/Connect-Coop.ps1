@@ -2,7 +2,7 @@
 # Koop-Launcher: Host oder Beitreten, Name, Host-IP (wird gemerkt), Spielordner, Host-Optionen.
 # Autoauswahl entfaellt hier: das Garage-Fenster oeffnet sich mit dem Spiel.
 # Hintergrundbild (optional, nicht im Paket): %LOCALAPPDATA%\TheRunStoryCoop\launcher-background.jpg|png
-param([switch]$CheckOnly,[switch]$ValidateForm,[switch]$CarChoiceOnly,[string]$Screenshot,[ValidateSet('auto','de','en')][string]$Language='auto',[string]$StateDirectory)
+param([switch]$CheckOnly,[switch]$ValidateForm,[switch]$CarChoiceOnly,[string]$Screenshot,[ValidateSet('auto','de','en','ru','es','pt')][string]$Language='auto',[string]$StateDirectory)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-Language.ps1')
 . (Join-Path $PSScriptRoot 'Coop-MusicMix.ps1')
@@ -48,6 +48,10 @@ $script:PartnerKeyChoices=@('F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','
 
 
 function Read-LauncherState{
+    # Only the setup's Open launcher button overrides a remembered folder.
+    $setupPackage=$env:THERUN_SETUP_PACKAGE
+    $env:THERUN_SETUP_PACKAGE=$null
+    $j=$null
     $s=[ordered]@{Role='Host';Nickname='CoopHost';HostIp='';GameDirectory='';MaxPlayers=2;Difficulty=1;MemeNames=$false;AutoUpdate=$true;ShowServerWindow=$false;MusicMix=$true;MusicMixApplied='';HudAlpha='Original';HudAlphaApplied='';DiagnosticsEnabled=$false;PartnerKey='F6'}
     foreach($key in $script:CoopGraphicsKeys){$s[$key]=$script:CoopGraphicsDefaults[$key]}
     $more=ConvertTo-CoopLauncherSettingsState $null;foreach($key in $more.Keys){$s[$key]=$more[$key]}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
@@ -74,9 +78,13 @@ function Read-LauncherState{
             if([string]$j.PartnerKey -cin $script:PartnerKeyChoices){$s.PartnerKey=[string]$j.PartnerKey}
             $graphics=ConvertTo-CoopGraphicsSettings $j
             foreach($key in $script:CoopGraphicsKeys){$s[$key]=$graphics[$key]}
-            $more=ConvertTo-CoopLauncherSettingsState $j;foreach($key in $more.Keys){$s[$key]=$more[$key]};Merge-CoopPersonalIniDefaults $s $j   # 10.12.2026 (v0.7.20, launcher_settings_edits)
+            $more=ConvertTo-CoopLauncherSettingsState $j;foreach($key in $more.Keys){$s[$key]=$more[$key]}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
         }
-        if(!$s.GameDirectory){$old=Join-Path $stateRoot 'settings.json';if(Test-Path -LiteralPath $old){$s.GameDirectory=(Get-Content -LiteralPath $old -Raw|ConvertFrom-Json).GameDirectory}}
+        $package=[IO.Path]::GetDirectoryName($PSScriptRoot)
+        if($setupPackage -and $setupPackage -ieq $package){
+            $s.GameDirectory=[IO.Path]::GetDirectoryName($package)
+        }elseif(!$s.GameDirectory){$old=Join-Path $stateRoot 'settings.json';if(Test-Path -LiteralPath $old){$s.GameDirectory=(Get-Content -LiteralPath $old -Raw|ConvertFrom-Json).GameDirectory}}
+        Merge-CoopPersonalIniDefaults $s $j
     }catch{}
     return $s
 }
@@ -100,7 +108,7 @@ function Save-LauncherState($s){
     if($script:CoopFixSwitchesEnabled){$s['FixOff']=[string]$script:CoopFixOff;$s['FixKnown']=Get-CoopFixSwitchLetters;$s['FixPreset']=ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff}   # 08.12.: Vorauswahl beim Speichern (FixPreset)
     # Persoenlich: Grafik-Werte fuer die Definitive-Edition-INI.
     if($null -ne $script:Graphics){foreach($key in $script:CoopGraphicsKeys){$s[$key]=[int]$script:Graphics[$key]}}
-    foreach($pair in @(@($assistsBox,'DisablePlayerAssists'),@($photoBox,'AlwaysShowPhotoMode'),@($borderlessBox,'Borderless'))){if($null -ne $pair[0]){$s[$pair[1]]=[bool]$pair[0].Checked}};if($null -ne $script:HostFavorites){$s['HostFavorites']=@($script:HostFavorites)}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
+    foreach($pair in @(@($assistsBox,'DisablePlayerAssists'),@($photoBox,'AlwaysShowPhotoMode'),@($borderlessBox,'Borderless'),@($standingsBox,'HideStandings'))){if($null -ne $pair[0]){$s[$pair[1]]=[bool]$pair[0].Checked}};if($null -ne $script:HostFavorites){$s['HostFavorites']=@($script:HostFavorites)}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
     if(!(Test-Path -LiteralPath $stateRoot)){[void](New-Item -ItemType Directory -Path $stateRoot)}
     Merge-CoopJsonObject $launcherFile $s
 }
@@ -113,7 +121,7 @@ $state=Read-LauncherState
 # Maschinenlesbare Pruefausgaben (Tools/Tests) immer UTF-8, unabhaengig von der Konsolen-Codepage (z.B. cp850).
 function Set-LauncherCheckOutputEncoding{if([Console]::IsOutputRedirected){try{[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)}catch{}}}
 if($CheckOnly){Set-LauncherCheckOutputEncoding}
-if($CheckOnly){[ordered]@{Status='configuration-check-only';Language=$script:CoopLanguage;Fields=@('Host','Guest','Solo','HostIp','Nickname','GameDirectory','MaxPlayers','Difficulty','AutoUpdate','ShowServerWindow','MusicMix','Graphics','Language','HudAlpha','DiagnosticsEnabled','SessionOverview','Repair');Preferences=$state;Port=25200;CarChoiceOnly=[bool]$CarChoiceOnly;DifficultyControlAvailable=$true;StartsGame=$false}|ConvertTo-Json -Depth 5;return}
+if($CheckOnly){[ordered]@{Status='configuration-check-only';Language=$script:CoopLanguage;Fields=@('Host','Guest','Solo','HostIp','Nickname','GameDirectory','MaxPlayers','Difficulty','Traffic','AutoUpdate','ShowServerWindow','MusicMix','Graphics','Language','HudAlpha','DiagnosticsEnabled','SessionOverview','Repair');Preferences=$state;Port=25200;CarChoiceOnly=[bool]$CarChoiceOnly;DifficultyControlAvailable=$true;StartsGame=$false}|ConvertTo-Json -Depth 5;return}
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
 $script:Labels=@{}
@@ -168,8 +176,8 @@ function Set-On($b,[bool]$on){$b.BackColor=if($on){$C.Accent}else{$C.Field};$b.F
 [void](New-Label 'Language' 20 72 190)
 $languageBox=New-Object Windows.Forms.ComboBox;$languageBox.DropDownStyle='DropDownList';$languageBox.Location=New-Object Drawing.Point(230,69);$languageBox.Size=New-Object Drawing.Size(155,28)
 $languageBox.BackColor=$C.Field;$languageBox.ForeColor=$C.Text;$languageBox.FlatStyle='Flat'
-[void]$languageBox.Items.AddRange(@('Deutsch','English'));$card.Controls.Add($languageBox)
-$languageBox.SelectedIndex=if($script:CoopLanguage -eq 'de'){0}else{1}
+[void]$languageBox.Items.AddRange([object[]](Get-CoopUiLanguageNames));$card.Controls.Add($languageBox)
+$languageBox.SelectedIndex=Get-CoopUiLanguageIndex $script:CoopLanguage
 $btnHost=New-FlatButton '' 20 111 115 35
 $btnJoin=New-FlatButton '' 145 111 115 35
 $btnSolo=New-FlatButton '' 270 111 115 35
@@ -198,6 +206,12 @@ $difficultyBox=New-Object Windows.Forms.ComboBox
 $difficultyBox.DropDownStyle='DropDownList';$difficultyBox.Location=New-Object Drawing.Point(130,404);$difficultyBox.Size=New-Object Drawing.Size(255,28)
 $difficultyBox.BackColor=$C.Field;$difficultyBox.ForeColor=$C.Text;$difficultyBox.FlatStyle='Flat';$card.Controls.Add($difficultyBox)
 [void]$difficultyBox.Items.AddRange(@('Easy','Normal','Hard','Extreme'));$difficultyBox.SelectedIndex=[int]$state.Difficulty
+$trafficLabel=New-Label '' 24 369 304 $C.Muted 9
+$trafficLabel.Name='trafficLabel'
+$trafficBox=[Windows.Forms.ComboBox]::new()
+$trafficBox.Name='trafficBox';$trafficBox.DropDownStyle='DropDownList'
+$trafficBox.BackColor=$C.Field;$trafficBox.ForeColor=$C.Text;$trafficBox.FlatStyle='Flat'
+$card.Controls.Add($trafficBox)
 $memeNames.Checked=[bool]$state.MemeNames
 
 $nickname.Text=$state.Nickname;$ip.Text=[string]$state.HostIp;$directory.Text=[string]$state.GameDirectory
@@ -297,8 +311,8 @@ $nickname.Add_TextChanged({if(!$script:UpdatingNickname){$script:AutomaticNickna
 function Update-Role{
     $script:IsHost=($script:Mode -eq 'Host');$solo=($script:Mode -eq 'Solo')
     Set-On $btnHost ($script:Mode -eq 'Host');Set-On $btnJoin ($script:Mode -eq 'Guest');Set-On $btnSolo $solo
-    $ip.Enabled=($script:Mode -eq 'Guest');$lblIp.Enabled=$ip.Enabled;$findHost.Enabled=$ip.Enabled
-    foreach($c in $lblOptions,$lblMax,$maxPlayers,$showServer,$difficulty,$difficultyBox,$memeNames){$c.Visible=$script:IsHost}
+    $ip.Enabled=($script:Mode -eq 'Guest');$lblIp.Enabled=$ip.Enabled;$findHost.Enabled=$ip.Enabled -and !$script:JoinCurrent
+    foreach($c in $lblOptions,$lblMax,$maxPlayers,$showServer,$difficulty,$difficultyBox,$trafficLabel,$trafficBox,$memeNames){$c.Visible=$script:IsHost}
     $nickname.Enabled=!$solo
     if(!$solo -and $script:AutomaticNickname){
         $script:UpdatingNickname=$true
@@ -307,6 +321,16 @@ function Update-Role{
     $start.Text=Get-CoopText $(if($solo){'StartSolo'}elseif($script:IsHost){'StartHost'}else{'StartGuest'})
     $hint.Text=Get-CoopText $(if($solo){'SoloHint'}elseif($script:IsHost){'HostHint'}else{'GuestHint'})
     $difficulty.Text=Get-CoopText Difficulty
+    $trafficIndex=[Math]::Max(0,$trafficBox.SelectedIndex)
+    $trafficBox.Items.Clear()
+    if($script:CoopLanguage -eq 'de'){
+        $trafficLabel.Text='Verkehr (Test)'
+        $trafficBox.Items.AddRange(@('Unverändert','Aus','Wenig','Viel','Rushhour'))
+    }else{
+        $trafficLabel.Text=(@{en='Traffic (test)';ru='Трафик (тест)';es='Tráfico (prueba)';pt='Tráfego (teste)'}[$script:CoopLanguage])
+        $trafficBox.Items.AddRange(@((@{en='Unchanged';ru='Без изменений';es='Sin cambios';pt='Sem alterações'}[$script:CoopLanguage]),(@{en='Off';ru='Выкл.';es='Desactivado';pt='Desativado'}[$script:CoopLanguage]),(@{en='Light';ru='Слабый';es='Ligero';pt='Leve'}[$script:CoopLanguage]),(@{en='Heavy';ru='Плотный';es='Intenso';pt='Intenso'}[$script:CoopLanguage]),(@{en='Rush hour';ru='Час пик';es='Hora punta';pt='Hora do rush'}[$script:CoopLanguage])))
+    }
+    $trafficBox.SelectedIndex=$trafficIndex
     $memeNames.Text=Get-CoopText MemeNames
     Update-CoopFixSwitchSummary
 }
@@ -324,25 +348,14 @@ function Update-Language {
     Update-Role
 }
 $languageBox.Add_SelectedIndexChanged({
-    $script:CoopLanguage=if($languageBox.SelectedIndex -eq 0){'de'}else{'en'}
+    if($languageBox.SelectedIndex -lt 0){return}
+    $script:CoopLanguage=Get-CoopUiLanguageCode $languageBox.SelectedIndex
     Update-Language
     try{Save-CoopLanguage $script:CoopLanguage $stateRoot}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText Title))}
 })
 $btnHost.Add_Click({$script:Mode='Host';Update-Role})
 $btnJoin.Add_Click({$script:Mode='Guest';Update-Role})
 $btnSolo.Add_Click({$script:Mode='Solo';Update-Role})
-$findHost.Add_Click({
-    # LAN/VPN host search (17.11.2026): fills the address only with a host that has the same mod package.
-    try{
-        $form.Cursor='WaitCursor'
-        $hosts=@(Find-CoopHosts -PackageDirectory (Split-Path -Parent $PSScriptRoot))
-        $ok=@($hosts|Where-Object {$_.Compatible})
-        $list={param($items)($items|ForEach-Object{$_.Nickname+' ('+$_.Address+', '+$_.Players+'/'+$_.MaxPlayers+', '+$_.Version+')'}) -join ' | '}
-        if($ok.Count -ge 1){$ip.Text=$ok[0].Address;$script:LastFoundHostName=[string]$ok[0].Nickname;[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostFound -Values @(& $list $ok)),(Get-CoopText FindHost))}
-        elseif($hosts.Count -ge 1){[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostMismatch -Values @(& $list $hosts)),(Get-CoopText FindHost))}
-        else{[void][Windows.Forms.MessageBox]::Show((Get-CoopText FindHostNone),(Get-CoopText FindHost))}
-    }catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText FindHost))}finally{$form.Cursor='Default'}
-})
 $browse.Add_Click({
     $dialog=New-Object Windows.Forms.OpenFileDialog
     try{$dialog.Title=Get-CoopText ChooseExe;$dialog.Filter=Get-CoopText ExeFilter;if($dialog.ShowDialog() -eq 'OK'){$directory.Text=[IO.Path]::GetDirectoryName($dialog.FileName)}}finally{$dialog.Dispose()}
@@ -466,6 +479,7 @@ function Invoke-LauncherPersonalDe([string]$Game){
     if(!$r.Ok -or $r.Skipped.Count){[void][Windows.Forms.MessageBox]::Show((Get-CoopText GraphicsFailed -Values @($(if($r.Error){$r.Error}else{'duplicate keys / doppelte Eintraege: '+($r.Skipped -join ', ')}))),(Get-CoopText Title))}
 }
 $form.Add_FormClosing({
+    Reset-LauncherJoin
     if($ValidateForm -or $CarChoiceOnly){return}
     try{
         Save-CoopLanguage $script:CoopLanguage $stateRoot
@@ -473,6 +487,7 @@ $form.Add_FormClosing({
     }catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText Title))}
 })
 $start.Add_Click({
+    Reset-LauncherJoin
     try{
         if($CarChoiceOnly){[Windows.Forms.MessageBox]::Show((Get-CoopText GarageHint),(Get-CoopText GarageTitle))|Out-Null;$form.Close();return}
         if(!$directory.Text.Trim()){throw (Get-CoopText MissingGame)}
@@ -498,6 +513,7 @@ $start.Add_Click({
             $form.Close();return
         }
         if($nickname.Text -notmatch '^[A-Za-z0-9_-]{1,16}$'){throw (Get-CoopText BadNickname)}
+        Assert-CoopLanName $nickname.Text $script:CoopLanguage
         if(@(Get-Process -Name 'Need For Speed The Run','NFSTR_Server' -ErrorAction SilentlyContinue).Count){throw (Get-CoopText Running)}
         $role=if($script:IsHost){'Host'}else{'Guest'}
         $address=if($script:IsHost){'127.0.0.1'}else{$ip.Text.Trim()}
@@ -509,10 +525,13 @@ $start.Add_Click({
         Save-CoopLanguage $script:CoopLanguage $stateRoot
         Save-LauncherState ([ordered]@{Role=$role;Nickname=$nickname.Text;HostIp=$ip.Text.Trim();GameDirectory=$game;MaxPlayers=[int]$maxPlayers.Value;ShowServerWindow=$showServer.Checked})
         $command='& {0} -Role {1} -GameDirectory {2} -HostAddress {3} -Nickname {4} -MaxPlayers {5} -Language {6}' -f (Quote-CoopLiteral $starter),(Quote-CoopLiteral $role),(Quote-CoopLiteral $game),(Quote-CoopLiteral $address),(Quote-CoopLiteral $nickname.Text),[int]$maxPlayers.Value,(Quote-CoopLiteral $script:CoopLanguage)
-        if($script:IsHost){$command+=' -Difficulty '+[int]$difficultyBox.SelectedIndex}
+        if($script:IsHost){$command+=' -Difficulty '+[int]$difficultyBox.SelectedIndex
+            if($trafficBox.SelectedIndex -gt 0){$command+=' -Traffic '+[int]$trafficBox.SelectedIndex}
+        }
         if($script:IsHost -and $memeNames.Checked){$command+=' -MemeNames'}
         if($script:IsHost -and $showServer.Checked){$command+=' -ShowServerWindow'}
         if($diagnosticsBox.Checked){$command+=' -DiagnosticsEnabled'}
+        if($standingsBox.Checked){$command+=' -HideStandings'}
         if($borderlessBox.Checked){$command+=' -Borderless'}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
         if($script:CoopFixSwitchesEnabled){$command+=' -FixOff '+(Quote-CoopLiteral (ConvertTo-CoopFixOffArgument $script:CoopFixOff))}   # 25.11.: THERUN_FIX_OFF
         if($script:PartnerKey -cin $script:PartnerKeyChoices){$command+=' -PartnerKey '+$script:PartnerKey}
@@ -531,14 +550,23 @@ $sessionButton.Add_Click({
 })
 $repairButton.Add_Click({
  try{
-  if(!$directory.Text.Trim()){throw (Get-CoopText MissingGame)}
+  $repairGame=$directory.Text.Trim().Trim('"')
+  if(!$repairGame){
+   [void][Windows.Forms.MessageBox]::Show((Get-CoopText MissingGame),(Get-CoopText RepairFiles))
+   return
+  }
   $tool=Join-Path $PSScriptRoot 'Repair-Coop.ps1'
-  if(!(Test-Path -LiteralPath $tool)){throw (Get-CoopText MissingStarter)}
+  if(!(Test-Path -LiteralPath $tool -PathType Leaf)){throw 'missing'}
   $form.UseWaitCursor=$true
-  $result=& $tool -GameDirectory $directory.Text.Trim().Trim('"') -PackageDirectory (Split-Path -Parent $PSScriptRoot) -Apply -Language $script:CoopLanguage
+  $result=& $tool -GameDirectory $repairGame -PackageDirectory (Split-Path -Parent $PSScriptRoot) -Apply -Language $script:CoopLanguage
   $form.UseWaitCursor=$false
   Show-CoopRepairResultDialog -Result $result -Owner $form
- }catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText RepairFiles))}finally{$form.UseWaitCursor=$false}
+ }catch{
+  $message=if($script:CoopLanguage -eq 'de'){
+   'Die Reparatur konnte nicht bestätigt werden. Prüfe den Spielordner und das vollständige Modpaket.'
+  }else{(@{en='The repair could not be confirmed. Check the game folder and the complete mod package.';ru='Не удалось подтвердить восстановление. Проверьте папку игры и комплектность мода.';es='No se pudo confirmar la reparación. Comprueba la carpeta del juego y que el paquete del mod esté completo.';pt='Não foi possível confirmar o reparo. Confira a pasta do jogo e se o pacote do mod está completo.'}[$script:CoopLanguage])}
+  [void][Windows.Forms.MessageBox]::Show($message,(Get-CoopText RepairFiles))
+ }finally{$form.UseWaitCursor=$false}
 })
 # 03.12.2026 (L1, ROADMAP-LAUNCHER-GARAGE-2026-12-03.md): Optik als eigener Schritt am Ende. Die Zeilen oben bleiben unveraendert,
 # weil die Bau-Skripte (Partner-Taste, KI-Namen, Test-Fixes) dort Textanker haben; ihre Zusatzknoepfe werden hier mit einsortiert.
@@ -557,7 +585,7 @@ $UiTone=@{Header=[Drawing.Color]::FromArgb(11,11,14);Side=[Drawing.Color]::FromA
           Line=[Drawing.Color]::FromArgb(40,40,46);Hover=[Drawing.Color]::FromArgb(30,30,36)}
 $installedFonts=[Drawing.Text.InstalledFontCollection]::new()
 try{if(@($installedFonts.Families|Where-Object Name -eq 'Segoe MDL2 Assets').Count){$script:LauncherTheme.IconFont=New-Object Drawing.Font('Segoe MDL2 Assets',12)}}finally{$installedFonts.Dispose()}
-foreach($box in @($languageBox,$hudBox,$difficultyBox,(Get-LauncherOptionalControl 'partnerKeyBox'))){if($box){Enable-CoopDarkComboBox $box}}
+foreach($box in @($languageBox,$hudBox,$difficultyBox,$trafficBox,(Get-LauncherOptionalControl 'partnerKeyBox'))){if($box){Enable-CoopDarkComboBox $box}}
 function New-LauncherPanel([Windows.Forms.Control]$Parent,[string]$Name,$Back){
     $p=[Windows.Forms.Panel]::new();$p.Name=$Name;$p.BackColor=$Back;$Parent.Controls.Add($p)
     try{[Windows.Forms.Control].GetProperty('DoubleBuffered',[Reflection.BindingFlags]'NonPublic,Instance').SetValue($p,$true)}catch{}
@@ -622,7 +650,7 @@ $storyLabel=$script:Labels.Story;$titleLabel=@($card.Controls|Where-Object{$_ -i
 foreach($label in @($storyLabel,$titleLabel)){if($label){$banner.Controls.Add($label)}}
 $copyIp=New-FlatButton '' 0 0 84 28;$copyIp.Tag=@{CoopUiText='CopyIp'};$copyIp.Text=Get-CoopUiText CopyIp
 $copyIp.Add_Click({$value=$ip.Text.Trim();if($value){try{[Windows.Forms.Clipboard]::SetText($value)}catch{try{Set-Clipboard -Value $value}catch{}}}})
-$ip.Add_TextChanged({$copyIp.Enabled=$findHost.Enabled -and [bool]$ip.Text.Trim()})
+$ip.Add_TextChanged({$copyIp.Enabled=$ip.Enabled -and [bool]$ip.Text.Trim()})
 function Invoke-LauncherBannerPaint($Panel,$Event){
     $g=$Event.Graphics;$r=$Panel.ClientRectangle;if($r.Width -lt 2 -or $r.Height -lt 2){return}
     if($script:LauncherTheme.BannerImage){$g.DrawImageUnscaled($script:LauncherTheme.BannerImage,0,0)}
@@ -672,7 +700,8 @@ $toolDiagnoseInfo=New-LauncherText $helpPage 'toolDiagnoseInfo' 'TipToolDiagnose
 foreach($label in @($sessionInfo,$repairInfo,$diagnosticsInfo,$exportInfo,$updateStatus)){if($label){$label.TextAlign='MiddleLeft'}}
 # 10.12.2026 (v0.7.20, launcher_settings_edits): persoenliche Kaestchen auf der Einstellungsseite.
 $assistsBox=New-Object Windows.Forms.CheckBox;$photoBox=New-Object Windows.Forms.CheckBox;$borderlessBox=New-Object Windows.Forms.CheckBox
-foreach($box in @(@($assistsBox,'assistsBox','SetAssists','DisablePlayerAssists'),@($photoBox,'photoBox','SetPhoto','AlwaysShowPhotoMode'),@($borderlessBox,'borderlessBox','SetBorderless','Borderless'))){$box[0].Name=$box[1];$box[0].Tag=@{CoopUiText=$box[2]};$box[0].Text=Get-CoopUiText $box[2];$box[0].ForeColor=$C.Text;$box[0].BackColor=[Drawing.Color]::Transparent;$box[0].Checked=[bool]$state[$box[3]];$settingsPage.Controls.Add($box[0])}
+$standingsBox=New-Object Windows.Forms.CheckBox
+foreach($box in @(@($assistsBox,'assistsBox','SetAssists','DisablePlayerAssists'),@($photoBox,'photoBox','SetPhoto','AlwaysShowPhotoMode'),@($borderlessBox,'borderlessBox','SetBorderless','Borderless'),@($standingsBox,'standingsBox','SetStandings','HideStandings'))){$box[0].Name=$box[1];$box[0].Tag=@{CoopUiText=$box[2]};$box[0].Text=Get-CoopUiText $box[2];$box[0].ForeColor=$C.Text;$box[0].BackColor=[Drawing.Color]::Transparent;$box[0].Checked=[bool]$state[$box[3]];$settingsPage.Controls.Add($box[0])}
 # 10.12.2026 (v0.7.20, launcher_settings_edits): Host-Favoriten und Verbindungstest (nur beim Beitreten sichtbar).
 $favoriteBox=New-Object Windows.Forms.ComboBox;$favoriteBox.Name='favoriteBox';$favoriteBox.DropDownStyle='DropDownList';$favoriteBox.FlatStyle='Flat';$favoriteBox.BackColor=$C.Field;$favoriteBox.ForeColor=$C.Text
 $favoriteSave=New-FlatButton '' 0 0 90 28;$favoriteRemove=New-FlatButton '' 0 0 94 28;$connectionTest=New-FlatButton '' 0 0 160 28
@@ -686,7 +715,7 @@ function Update-LauncherFavoriteList([string]$Select=''){
     for($i=0;$i -lt $script:HostFavorites.Count;$i++){if($script:HostFavorites[$i].Ip -eq $Select){$favoriteBox.SelectedIndex=$i}}
 }
 Update-LauncherFavoriteList
-$favoriteBox.Add_SelectedIndexChanged({if($favoriteBox.SelectedIndex -ge 0){$ip.Text=$script:HostFavorites[$favoriteBox.SelectedIndex].Ip}})
+$favoriteBox.Add_SelectedIndexChanged({Reset-LauncherJoin;if($favoriteBox.SelectedIndex -ge 0){$ip.Text=$script:HostFavorites[$favoriteBox.SelectedIndex].Ip}})
 $favoriteSave.Add_Click({
     $address=$ip.Text.Trim()
     if(!(Test-CoopFavoriteIp $address)){[void][Windows.Forms.MessageBox]::Show((Get-CoopUiText ConnBadIp),(Get-CoopUiText FavSave));return}
@@ -697,16 +726,233 @@ $favoriteSave.Add_Click({
     $script:HostFavorites=@(Add-CoopHostFavorite $script:HostFavorites $name $address);Update-LauncherFavoriteList $address
 })
 $favoriteRemove.Add_Click({if($favoriteBox.SelectedIndex -ge 0){$script:HostFavorites=@(Remove-CoopHostFavorite $script:HostFavorites $script:HostFavorites[$favoriteBox.SelectedIndex].Ip);Update-LauncherFavoriteList}})
-$connectionTest.Add_Click({
-    $form.Cursor='WaitCursor'
-    try{$r=Test-CoopHostConnection (Split-Path -Parent $PSScriptRoot) $ip.Text.Trim() $nickname.Text}finally{$form.Cursor='Default'}
-    switch($r.State){
-        'ok'{$connectionResult.ForeColor=[Drawing.Color]::FromArgb(120,220,120);$connectionResult.Text=(Get-CoopUiText ConnOk) -f $r.Players,$r.MaxPlayers}
-        'version'{$connectionResult.ForeColor=[Drawing.Color]::FromArgb(240,200,80);$connectionResult.Text=(Get-CoopUiText ConnVersion) -f $r.HostVersion}
-        'badip'{$connectionResult.ForeColor=[Drawing.Color]::FromArgb(240,110,100);$connectionResult.Text=Get-CoopUiText ConnBadIp}
-        default{$connectionResult.ForeColor=[Drawing.Color]::FromArgb(240,110,100);$connectionResult.Text=Get-CoopUiText ConnUnreachable;[void][Windows.Forms.MessageBox]::Show((Get-CoopUiText ConnHelp),(Get-CoopUiText ConnTest))}
+# Embedded in Connect-Coop.ps1 after its guest controls have been created.
+# Workers receive data only. The form thread owns the timer, picker and all controls.
+$script:JoinApp=$PSScriptRoot
+$script:JoinWorker={
+    param($Directory,$Action,$Address,$Player)
+    $ErrorActionPreference='Stop'
+    . (Join-Path $Directory 'Coop-SessionTools.ps1')
+    . (Join-Path $Directory 'Coop-LauncherSettings.ps1')
+    $package=Split-Path -Parent $Directory
+    if($Action -eq 'Find'){Find-CoopHosts -PackageDirectory $package}
+    else{Test-CoopHostConnection $package $Address $Player}
+}
+$script:JoinRequests=[Collections.ArrayList]::new()
+$script:JoinCurrent=$null
+$script:JoinClosed=$false
+$joinTimer=[Windows.Forms.Timer]::new()
+$joinTimer.Interval=100
+
+function Set-LauncherJoinResult([string]$Text,$Color=$script:C.Muted,[string]$Tip=''){
+    $connectionResult.ForeColor=$Color
+    $connectionResult.Text=$Text
+    $script:LauncherTheme.ToolTip.SetToolTip($connectionResult,$Tip)
+}
+
+function Reset-LauncherJoin {
+    if($script:JoinClosed){return}
+    $old=$script:JoinCurrent
+    $script:JoinCurrent=$null
+    # Invalidate even A -> B -> A. Never wait for blocked I/O here.
+    if($old -and !$old.Task.IsCompleted){
+        try{$old.Stop=$old.Worker.StopAsync($null,$null)}catch{}
+    }
+    $script:LastFoundHostName=''
+    Set-LauncherJoinResult ''
+    $findHost.Enabled=$connectionTest.Enabled=($script:Mode -eq 'Guest')
+}
+
+function Test-LauncherJoinCurrent($Request){
+    return !$script:JoinClosed -and !$form.IsDisposed -and $form.Enabled -and
+        $script:JoinCurrent -eq $Request -and $script:Mode -eq 'Guest' -and
+        $script:LauncherTheme.Active -eq 'play' -and $script:CoopLanguage -ceq $Request.Language -and
+        $ip.Text -ceq $Request.Address -and $nickname.Text -ceq $Request.Player -and
+        $favoriteBox.SelectedIndex -eq $Request.Favorite
+}
+
+function Show-LauncherHostChoice($Choices){
+    $de=$script:CoopLanguage -eq 'de'
+    $dialog=[Windows.Forms.Form]::new()
+    try{
+        $dialog.Text=if($de){'Host auswählen'}else{(@{en='Choose a host';ru='Выберите хост';es='Elige un anfitrión';pt='Escolha o anfitrião'}[$script:CoopLanguage])}
+        $dialog.StartPosition='CenterParent'
+        $dialog.FormBorderStyle='FixedDialog'
+        $dialog.MinimizeBox=$dialog.MaximizeBox=$false
+        $dialog.ShowInTaskbar=$false
+        $dialog.Font=$form.Font
+        $dialog.BackColor=$form.BackColor
+        $dialog.ForeColor=$script:C.Text
+        $dialog.ClientSize=[Drawing.Size]::new(480,240)
+        [void](Set-CoopDarkTitleBar $dialog)
+        $rows=[Windows.Forms.ListBox]::new()
+        $rows.SetBounds(16,16,448,164)
+        $rows.BackColor=$script:C.Field
+        $rows.ForeColor=$script:C.Text
+        $rows.HorizontalScrollbar=$true
+        $dialog.Controls.Add($rows)
+        foreach($choice in $Choices){
+            [void]$rows.Items.Add(('{0}   ·   {1}   ·   {2}/{3}' -f $choice.Nickname,$choice.Address,$choice.Players,$choice.MaxPlayers))
+        }
+        $accept=[Windows.Forms.Button]::new()
+        $accept.SetBounds(204,192,126,32)
+        $accept.Text=if($de){'IP übernehmen'}else{(@{en='Use address';ru='Выбрать IP';es='Usar IP';pt='Usar IP'}[$script:CoopLanguage])}
+        $accept.Enabled=$false
+        $accept.DialogResult='OK'
+        $cancel=[Windows.Forms.Button]::new()
+        $cancel.SetBounds(338,192,126,32)
+        $cancel.Text=if($de){'Abbrechen'}else{(@{en='Cancel';ru='Отмена';es='Cancelar';pt='Cancelar'}[$script:CoopLanguage])}
+        $cancel.DialogResult='Cancel'
+        foreach($button in $accept,$cancel){
+            $button.FlatStyle='Flat'
+            $button.BackColor=$script:C.Field
+            $dialog.Controls.Add($button)
+        }
+        $dialog.AcceptButton=$accept
+        $dialog.CancelButton=$cancel
+        $rows.Add_SelectedIndexChanged({$accept.Enabled=$rows.SelectedIndex -ge 0})
+        if($dialog.ShowDialog($form) -eq 'OK' -and $rows.SelectedIndex -ge 0){
+            return $Choices[$rows.SelectedIndex]
+        }
+    }finally{$dialog.Dispose()}
+}
+
+function Show-LauncherJoinReply($Request,$Replies){
+    $de=$Request.Language -eq 'de'
+    $warn=[Drawing.Color]::FromArgb(240,200,80)
+    $bad=[Drawing.Color]::FromArgb(240,110,100)
+    $good=[Drawing.Color]::FromArgb(120,220,120)
+    $different=if($de){'Anderes Modpaket'}else{(@{en='Different mod package';ru='Другая сборка';es='Paquete distinto';pt='Pacote diferente'}[$Request.Language])}
+    $explain=if($de){'Installiert beide dasselbe Paket. Die Versionsnummer allein reicht nicht.'}else{(@{en='Install the same package on both PCs. Matching version numbers alone are not enough.';ru='Установите один и тот же пакет на оба ПК. Совпадения номеров версий недостаточно.';es='Instala el mismo paquete en ambos PC. No basta con que coincidan las versiones.';pt='Instale o mesmo pacote nos dois PCs. Só ter o mesmo número de versão não basta.'}[$Request.Language])}
+    if($Request.Action -eq 'Find'){
+        $valid=@($Replies|Where-Object {
+            (Test-CoopFavoriteIp $_.Address) -and (Test-CoopLobbyName $_.Nickname) -and
+            $_.MaxPlayers -in 2,3,4 -and $_.Players -ge 1 -and $_.Players -le $_.MaxPlayers
+        })
+        $choices=@($valid|Where-Object {$_.Compatible -is [bool] -and $_.Compatible}|Sort-Object Nickname,Address)
+        if(!$choices.Count){
+            if($valid.Count){Set-LauncherJoinResult $different $warn $explain}
+            else{Set-LauncherJoinResult $(if($de){'Kein Host gefunden'}else{(@{en='No host found';ru='Хост не найден';es='Sin anfitrión';pt='Nenhum anfitrião'}[$Request.Language])}) $warn (Get-CoopText FindHostNone)}
+            return
+        }
+        Set-LauncherJoinResult ''
+        $chosen=Show-LauncherHostChoice $choices
+        if($chosen -and (Test-LauncherJoinCurrent $Request)){
+            # TextChanged clears the previous host name synchronously.
+            $ip.Text=$chosen.Address
+            $script:LastFoundHostName=$chosen.Nickname
+            Set-LauncherJoinResult $chosen.Nickname $good
+        }
+        return
+    }
+    if($Replies.Count -ne 1){throw 'Missing connection result'}
+    $reply=$Replies[0]
+    switch($reply.State){
+        'ok' {Set-LauncherJoinResult ((Get-CoopUiText ConnOk) -f $reply.Players,$reply.MaxPlayers) $good}
+        'version' {
+            $here=if($de){'Dieser PC'}else{(@{en='This PC';ru='Этот ПК';es='Este PC';pt='Este PC'}[$Request.Language])}
+            $details=$here+'   '+$reply.LocalTag+[Environment]::NewLine+'Host   '+$reply.RemoteTag
+            Set-LauncherJoinResult $different $warn ($details+[Environment]::NewLine+$explain)
+        }
+        'badname' {
+            try { Assert-CoopLanName $Request.Player $Request.Language }
+            catch {
+                Set-LauncherJoinResult $(if($de){'DICE- entfernen'}else{(@{en='Remove DICE-';ru='Уберите DICE-';es='Quita DICE-';pt='Remova DICE-'}[$Request.Language])}) $bad $_.Exception.Message
+                return
+            }
+            Set-LauncherJoinResult $(if($de){'Name ungültig'}else{(@{en='Invalid name';ru='Неверное имя';es='Nombre no válido';pt='Nome inválido'}[$Request.Language])}) $bad (Get-CoopText BadNickname $Request.Language)
+        }
+        'invalid' {
+            if($de){Set-LauncherJoinResult 'Antwort ungültig' $warn 'Vergleiche die IP mit der Anzeige beim Host und versuche es erneut.'}
+            else{Set-LauncherJoinResult (@{en='Invalid reply';ru='Ошибка ответа';es='Respuesta no válida';pt='Resposta inválida'}[$Request.Language]) $warn (@{en='Check the IP against the address shown on the host PC and try again.';ru='Сверьте IP-адрес с тем, который виден у хоста, и повторите попытку.';es='Compara la IP con la que aparece en el PC del anfitrión y vuelve a intentarlo.';pt='Compare o IP com o endereço exibido no PC do anfitrião e tente novamente.'}[$Request.Language])}
+        }
+        'badip' {Set-LauncherJoinResult (Get-CoopUiText ConnBadIp) $bad}
+        default {Set-LauncherJoinResult (Get-CoopUiText ConnUnreachable) $bad (Get-CoopUiText ConnHelp)}
+    }
+}
+
+function Show-LauncherJoinFailure {
+    Set-LauncherJoinResult $(if($script:CoopLanguage -eq 'de'){'Anfrage fehlgeschlagen'}else{(@{en='Request failed';ru='Сбой запроса';es='Falló la solicitud';pt='Falha na solicitação'}[$script:CoopLanguage])}) $script:C.Accent
+}
+
+function Start-LauncherJoin([ValidateSet('Find','Test')]$Action){
+    if($script:JoinClosed -or $script:JoinCurrent -or $script:Mode -ne 'Guest' -or $ValidateForm -or $CarChoiceOnly){return}
+    $de=$script:CoopLanguage -eq 'de'
+    if($Action -eq 'Test' -and !(Test-CoopFavoriteIp $ip.Text.Trim())){
+        Set-LauncherJoinResult (Get-CoopUiText ConnBadIp) $script:C.Accent
+        return
+    }
+    $request=@{Action=$Action;Address=$ip.Text;Player=$nickname.Text;Language=$script:CoopLanguage;Favorite=$favoriteBox.SelectedIndex}
+    try{
+        $request.Worker=[PowerShell]::Create()
+        # Open the worker-owned local runspace before InvokeAsync can race with form closure.
+        if($request.Worker.Runspace.RunspaceStateInfo.State -ne 'Opened'){throw 'Join worker unavailable'}
+        [void]$request.Worker.AddScript($script:JoinWorker.ToString()).AddArgument($script:JoinApp).AddArgument($Action).AddArgument($request.Address.Trim()).AddArgument($request.Player)
+        $request.Task=$request.Worker.InvokeAsync()
+        [void]$script:JoinRequests.Add($request)
+        $script:JoinCurrent=$request
+        $findHost.Enabled=$connectionTest.Enabled=$false
+        if($Action -eq 'Find'){Set-LauncherJoinResult $(if($de){'Suche im LAN/VPN …'}else{(@{en='Searching LAN/VPN …';ru='Поиск в LAN/VPN…';es='Buscando en LAN/VPN…';pt='Buscando na LAN/VPN…'}[$script:CoopLanguage])})}
+        else{Set-LauncherJoinResult $(if($de){'Prüfe Verbindung …'}else{(@{en='Testing connection …';ru='Проверка связи…';es='Probando conexión…';pt='Testando conexão…'}[$script:CoopLanguage])})}
+        $joinTimer.Start()
+    }catch{
+        $script:JoinRequests.Remove($request)
+        if($request.Worker){$request.Worker.Dispose()}
+        $script:JoinCurrent=$null
+        $findHost.Enabled=$connectionTest.Enabled=$true
+        Show-LauncherJoinFailure
+    }
+}
+
+function Update-LauncherJoin {
+    if($script:JoinClosed){return}
+    foreach($request in $script:JoinRequests.ToArray()){
+        if(!$request.Task.IsCompleted -or ($request.Stop -and !$request.Stop.IsCompleted)){continue}
+        $script:JoinRequests.Remove($request)
+        if(!$script:JoinRequests.Count){$joinTimer.Stop()}
+        # Rethrowing a stopped pipeline via GetResult also stops the UI callback.
+        $failed=$request.Task.IsCanceled -or $request.Task.IsFaulted -or $request.Worker.HadErrors
+        $null=$request.Task.Exception
+        if(!$failed){$replies=@($request.Task.Result)}
+        $request.Worker.Dispose()
+        if($script:JoinCurrent -ne $request){continue}
+        if(!(Test-LauncherJoinCurrent $request)){Reset-LauncherJoin;continue}
+        try{
+            if($failed){Show-LauncherJoinFailure}
+            else{Show-LauncherJoinReply $request $replies}
+        }catch{Show-LauncherJoinFailure}
+        finally{
+            if($script:JoinCurrent -eq $request){
+                $script:JoinCurrent=$null
+                $findHost.Enabled=$connectionTest.Enabled=($script:Mode -eq 'Guest')
+            }
+        }
+    }
+}
+
+function Close-LauncherJoin {
+    if($script:JoinClosed){return}
+    $script:JoinClosed=$true
+    $script:JoinCurrent=$null
+    $joinTimer.Stop()
+    $joinTimer.Dispose()
+    foreach($request in $script:JoinRequests){
+        $request.Worker.Dispose()
+    }
+    $script:JoinRequests.Clear()
+}
+
+$joinTimer.Add_Tick({Update-LauncherJoin})
+$findHost.Add_Click({Start-LauncherJoin Find})
+$connectionTest.Add_Click({Start-LauncherJoin Test})
+$ip.Add_TextChanged({
+    Reset-LauncherJoin
+    if($favoriteBox.SelectedIndex -ge 0 -and $script:HostFavorites[$favoriteBox.SelectedIndex].Ip -ne $ip.Text.Trim()){
+        $favoriteBox.SelectedIndex=-1
     }
 })
+$nickname.Add_TextChanged({Reset-LauncherJoin})
+$form.Add_FormClosed({Close-LauncherJoin})
 # 10.12.2026 (v0.7.20, launcher_settings_edits): Sitzungsstatistik auf der Hilfe-Seite.
 $statsButton=New-FlatButton '' 0 0 280 32;$statsButton.Name='statsButton';$statsButton.Tag=@{CoopUiText='StatsButton'};$statsButton.Text=Get-CoopUiText 'StatsButton';$statsButton.FlatAppearance.BorderColor=$C.Edge;$helpPage.Controls.Add($statsButton)
 $statsInfo=New-LauncherText $helpPage 'statsInfo' 'StatsInfo' $C.Muted 9;$statsInfo.TextAlign='MiddleLeft'
@@ -748,13 +994,13 @@ foreach($pair in @(@($btnHost,'btnHost'),@($btnJoin,'btnJoin'),@($btnSolo,'btnSo
                    @((Get-LauncherOptionalControl 'partnerWindowButton'),'partnerWindowButton'),@((Get-LauncherOptionalControl 'partnerKeyLabel'),'partnerKeyLabel'),
                    @((Get-LauncherOptionalControl 'partnerKeyBox'),'partnerKeyBox'))){if($pair[0]){$pair[0].Name=$pair[1]}}
 foreach($pair in $script:LauncherTheme.Headers.GetEnumerator()){$pair.Value.Name=$pair.Key}
-$script:LauncherHostOnly=@(@($lblOptions,$lblMax,$maxPlayers,$showServer,$difficulty,$difficultyBox,(Get-LauncherOptionalControl 'memeNames'))|Where-Object{$_})
+$script:LauncherHostOnly=@(@($lblOptions,$lblMax,$maxPlayers,$showServer,$difficulty,$difficultyBox,$trafficLabel,$trafficBox,(Get-LauncherOptionalControl 'memeNames'))|Where-Object{$_})
 # Modus: Segmentknoepfe mit passendem Rand, Kopieren nur mit Host-IP, Hinweis direkt unter den sichtbaren Feldern.
 $script:LauncherUpdateRoleBase=${function:Update-Role}
 function Update-Role{
     & $script:LauncherUpdateRoleBase
     foreach($pair in @(@($btnHost,'Host'),@($btnJoin,'Guest'),@($btnSolo,'Solo'))){$pair[0].FlatAppearance.BorderColor=if($script:Mode -eq $pair[1]){$C.Accent}else{$C.Edge}}
-    $copyIp.Enabled=$findHost.Enabled -and [bool]$ip.Text.Trim()
+    $copyIp.Enabled=$ip.Enabled -and [bool]$ip.Text.Trim()
     $hint.Top=if($script:IsHost){$script:LauncherTheme.HintHostTop}else{$lblOptions.Top}
 }
 # 10.12.2026 (v0.7.20, launcher_settings_edits): Favoriten und Verbindungstest nur beim Beitreten, Hinweis darunter.
@@ -767,7 +1013,7 @@ function Set-LauncherGuestToolBounds{
     if($guest){$hint.Top=330}
 }
 $script:LauncherSettingsRoleBase=${function:Update-Role}
-function Update-Role{& $script:LauncherSettingsRoleBase;Set-LauncherGuestToolBounds}
+function Update-Role{if($script:Mode -ne 'Guest'){Reset-LauncherJoin};& $script:LauncherSettingsRoleBase;$connectionTest.Enabled=$findHost.Enabled;Set-LauncherGuestToolBounds;$standingsBox.Enabled=($script:Mode -ne 'Solo')}
 function Invoke-LauncherNavPaint($Button,$Event){
     # Seitenleiste: aktiver Punkt dunkelorange mit orangem Text und Akzentbalken, Symbol aus Segoe MDL2 Assets (sonst nur Text).
     $t=$Button.Tag;$g=$Event.Graphics;$w=$Button.Width;$h=$Button.Height
@@ -785,6 +1031,7 @@ function Invoke-LauncherNavPaint($Button,$Event){
 function Show-LauncherPage([string]$Key,[switch]$Focus){
     $pages=$script:LauncherTheme.Pages
     if(!$pages.Contains($Key) -or !$pages[$Key].Available){$Key='play'}
+    if($Key -ne 'play' -and $script:JoinCurrent){Reset-LauncherJoin}
     $script:LauncherTheme.Active=$Key
     foreach($page in $pages.Values){$on=($page.Key -eq $Key);$page.Panel.Visible=$on;$page.Nav.Tag.Active=$on;$page.Nav.Invalidate()}
     # Fokus weg vom Navigationsknopf, damit Enter weiter startet (Knopf mit Fokus wuerde sonst selbst ausgeloest).
@@ -809,7 +1056,8 @@ function Update-LauncherLayout{
     $lblOptions.SetBounds(24,266,$inner,20)
     $lblMax.SetBounds(24,296,140,22);$maxPlayers.SetBounds(168,293,64,26);$difficulty.SetBounds(352,296,120,22);$difficultyBox.SetBounds(476,292,240,28)
     $showServer.SetBounds(24,330,304,26);$meme=Get-LauncherOptionalControl 'memeNames';if($meme){$meme.SetBounds(352,330,364,26)}
-    $script:LauncherTheme.HintHostTop=368;$hint.SetBounds(24,$(if($script:IsHost){368}else{266}),$inner,52)
+    $trafficLabel.SetBounds(24,369,304,22);$trafficBox.SetBounds(352,365,364,28)
+    $script:LauncherTheme.HintHostTop=403;$hint.SetBounds(24,$(if($script:IsHost){403}else{266}),$inner,52)
     Set-LauncherGuestToolBounds   # 10.12.2026 (v0.7.20, launcher_settings_edits)
     $need=$hint.Top+52
     # Einstellungen: zwei Spalten
@@ -825,6 +1073,7 @@ function Update-LauncherLayout{
         @{Height=62;Items=@(@{Control=$hudLabel;W=205;H=22},@{Control=$hudBox;Y=28;W=205;H=28},@{Control=$hudPreview;X=213;W=115;H=62})},
         @{Height=32;Items=@(@{Control=$graphicsButton})},
         @{Height=26;Items=@(@{Control=$musicMix})},
+        @{Height=26;Items=@(@{Control=$standingsBox})},
         @{Height=26;Items=@(@{Control=$assistsBox})},
         @{Height=26;Items=@(@{Control=$photoBox})},
         @{Height=26;Items=@(@{Control=$borderlessBox})})}) 388 328 66))
@@ -876,7 +1125,7 @@ foreach($pair in @(@($nickname,'TipNickname'),@($ip,'TipHostIp'),@($findHost,'Ti
                    @($showServer,'TipShowServer'),@($difficultyBox,'TipDifficulty'),@($diagnosticsBox,'TipDiagnostics'),@($musicMix,'TipMusicMix'),@($hudBox,'TipHud'),
                    @($sessionButton,'TipSession'),@($repairButton,'TipRepair'),@($start,'TipEscape'))){$script:LauncherTheme.Tips[$pair[0]]=$pair[1]}
 foreach($pair in @(@($toolFirewallButton,'TipToolFirewall'),@($toolStopButton,'TipToolStop'),@($toolRemoveButton,'TipToolRemove'),@($toolDiagnoseButton,'TipToolDiagnose'))){$script:LauncherTheme.Tips[$pair[0]]=$pair[1]}
-foreach($pair in @(@($assistsBox,'TipAssists'),@($photoBox,'TipPhoto'),@($borderlessBox,'TipBorderless'),@($favoriteBox,'TipFavorites'),@($favoriteSave,'TipFavSave'),@($favoriteRemove,'TipFavRemove'),@($connectionTest,'TipConnTest'),@($statsButton,'TipStats'))){$script:LauncherTheme.Tips[$pair[0]]=$pair[1]}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
+foreach($pair in @(@($assistsBox,'TipAssists'),@($photoBox,'TipPhoto'),@($borderlessBox,'TipBorderless'),@($standingsBox,'TipStandings'),@($favoriteBox,'TipFavorites'),@($favoriteSave,'TipFavSave'),@($favoriteRemove,'TipFavRemove'),@($connectionTest,'TipConnTest'),@($statsButton,'TipStats'))){$script:LauncherTheme.Tips[$pair[0]]=$pair[1]}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
 function Update-LauncherTheme{
     Update-CoopUiTexts $form $script:LauncherTheme.ToolTip $script:LauncherTheme.Tips
     $headerTitle.Text=(Get-CoopUiText HeaderBrand)+'  ·  v'+$packageVersion
@@ -888,7 +1137,7 @@ function Update-LauncherTheme{
 }
 # Sprachwechsel (Knopf und ValidateForm) zieht die Optik-Texte mit: Update-Language wird erweitert, nicht veraendert.
 $script:LauncherUpdateLanguageBase=${function:Update-Language}
-function Update-Language{& $script:LauncherUpdateLanguageBase;Update-LauncherTheme}
+function Update-Language{Reset-LauncherJoin;& $script:LauncherUpdateLanguageBase;Update-LauncherTheme}
 $form.KeyPreview=$true
 $form.Add_KeyDown({param($s,$e)if($e.KeyCode -eq [Windows.Forms.Keys]::Escape){$e.Handled=$true;$e.SuppressKeyPress=$true;$form.Close()}})
 $form.Add_Shown({if($nickname.Enabled){[void]$nickname.Focus()}else{[void]$start.Focus()}})
@@ -930,10 +1179,10 @@ function Get-LauncherLayoutIssues([string]$Prefix){
     return $found
 }
 function Get-LauncherThemeState{
-    # Prueft DE und EN in allen drei Modi (auch Steuerelemente auf nicht sichtbaren Seiten) und stellt danach alles zurueck.
+    # Prueft alle Sprachen in allen drei Modi (auch Steuerelemente auf nicht sichtbaren Seiten) und stellt danach alles zurueck.
     $issues=@{Overlaps=@();Outside=@();Clipped=@()};$language=$script:CoopLanguage;$mode=$script:Mode;$active=$script:LauncherTheme.Active
     try{
-        foreach($code in 'de','en'){
+        foreach($code in 'de','en','ru','es','pt'){
             $script:CoopLanguage=$code;Update-Language
             foreach($role in 'Host','Guest','Solo'){
                 $script:Mode=$role;Update-Role
@@ -943,7 +1192,7 @@ function Get-LauncherThemeState{
         }
     }finally{$script:CoopLanguage=$language;$script:Mode=$mode;Update-Language;Show-LauncherPage $active}
     $pages=$script:LauncherTheme.Pages;$available=@($pages.Values|Where-Object{$_.Available})
-    $navTexts=[ordered]@{};foreach($code in 'de','en'){$navTexts[$code]=@($available|ForEach-Object{Get-CoopUiText $_.Nav.Tag.CoopUiText $code})}
+    $navTexts=[ordered]@{};foreach($code in 'de','en','ru','es','pt'){$navTexts[$code]=@($available|ForEach-Object{Get-CoopUiText $_.Nav.Tag.CoopUiText $code})}
     $placed=[ordered]@{};foreach($page in $available){$placed[$page.Key]=@($page.Panel.Controls|Where-Object{$_.Name}|ForEach-Object{$_.Name})}
     $containers=@($headerBar,$sideBar,$statusBar)+@($pages.Values|ForEach-Object{$_.Panel})
     $inside=@($pages.Values|Where-Object{$_.Panel.Top -lt $headerBar.Bottom -or $_.Panel.Bottom -gt $statusBar.Top -or $_.Panel.Left -lt $sideBar.Right -or $_.Panel.Right -gt $form.ClientSize.Width}).Count -eq 0 -and $statusBar.Bottom -le $form.ClientSize.Height
@@ -959,7 +1208,7 @@ try{
     if($ValidateForm){
         Set-LauncherCheckOutputEncoding
         $languageStates=[ordered]@{};$originalLanguage=$script:CoopLanguage
-        foreach($languageCode in 'de','en'){
+        foreach($languageCode in 'de','en','ru','es','pt'){
             $script:CoopLanguage=$languageCode;Update-Language
             $languageStates[$languageCode]=[ordered]@{Title=$form.Text;Host=$btnHost.Text;Guest=$btnJoin.Text;Solo=$btnSolo.Text;Nickname=$script:Labels.Nickname.Text;GameDirectory=$script:Labels.GameDirectory.Text;ShowServer=$showServer.Text;MusicMix=$musicMix.Text;Graphics=$graphicsButton.Text;GraphicsTitle=(Get-CoopText GraphicsTitle);Session=$sessionButton.Text;Repair=$repairButton.Text;Diagnostics=$diagnosticsBox.Text}
         }
@@ -967,7 +1216,7 @@ try{
         $roleStates=[ordered]@{};$originalMode=$script:Mode
         foreach($role in 'Host','Guest','Solo'){
             $script:Mode=$role;Update-Role
-            $roleStates[$role]=[ordered]@{StartText=$start.Text;IpEnabled=$ip.Enabled;NicknameEnabled=$nickname.Enabled;HostOptionsAvailable=$script:IsHost;Hint=$hint.Text;Difficulty=$difficulty.Text}
+            $roleStates[$role]=[ordered]@{StartText=$start.Text;IpEnabled=$ip.Enabled;NicknameEnabled=$nickname.Enabled;HostOptionsAvailable=$script:IsHost;TrafficOptions=@($trafficBox.Items);TrafficIndex=$trafficBox.SelectedIndex;Hint=$hint.Text;Difficulty=$difficulty.Text}
         }
         $script:Mode=$originalMode;Update-Role
         [ordered]@{Status='form-constructed';Language=$script:CoopLanguage;SelectedLanguage=$languageBox.Text;LanguageStates=$languageStates;Controls=$card.Controls.Count;HostSelected=$script:IsHost;Background=[bool]$form.BackgroundImage;Roles=$roleStates;DifficultyIndex=$difficultyBox.SelectedIndex;DifficultyOptions=@($difficultyBox.Items);AutoUpdate=$autoUpdates.Checked;MusicMix=$musicMix.Checked;PartnerKey=$script:PartnerKey;PartnerKeyOptions=@($partnerKeyBox.Items);PartnerKeyLabel=$partnerKeyLabel.Text;PartnerWindow=$partnerWindowButton.Text;FixSwitches=(Get-CoopFixSwitchFormState);Graphics=$script:Graphics;GraphicsDialog=$(try{$probe=New-GraphicsDialog 144;[ordered]@{Boxes=$probe.Boxes.Count;Selected=[ordered]@{FPSLimit=$probe.Boxes.FPSLimit.Text;ForceFov=$probe.Boxes.ForceFov.Text};Hint=$probe.Hint.Text;VsyncHint=$probe.VsyncHint.Text}}finally{if($probe){$probe.Form.Dispose()}});UpdateWorkerStarted=($null -ne $script:UpdateProcess);LauncherExtras=(Get-CoopLauncherExtrasState $headerTitle @($toolFirewallButton,$toolStopButton,$toolRemoveButton,$toolDiagnoseButton) $script:LauncherTheme.Tips);DiagnoseMenu=@(Get-CoopDiagnoseMenuState $toolDiagnoseMenu);LauncherSettings=(Get-CoopLauncherSettingsUiState @($assistsBox,$photoBox,$borderlessBox) $script:LauncherTheme.Tips $favoriteBox);LauncherTheme=(Get-LauncherThemeState);StartsGame=$false}|ConvertTo-Json -Depth 5
@@ -977,4 +1226,4 @@ try{
             [void](Save-CoopFormSnapshot $form $Screenshot)
         }
     }else{$form.ShowDialog()|Out-Null}
-}finally{if($form.BackgroundImage){$form.BackgroundImage.Dispose()};$form.Dispose()}
+}finally{Close-LauncherJoin;if($form.BackgroundImage){$form.BackgroundImage.Dispose()};$form.Dispose()}

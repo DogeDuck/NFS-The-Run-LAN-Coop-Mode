@@ -656,7 +656,7 @@ def _unique_labels(c):
     c.label = label
 
 
-def s2(base, data, init):
+def s2(base, data, init, spacing=None):
     """'call S2' in place of 'mov eax,[2880A0C]': eax = real pointer or substitute; all else unchanged.
     In the 13.41 tunnel phase (code 7, not 9) S2 always answers 'no scene': intro_catchup never evaluates the tunnel.
     The catch-up of an OUT car is S2's own (review fixes 26.11. nachts): target = the leader fixed at the phase start,
@@ -781,8 +781,12 @@ def s2(base, data, init):
     x.ldi(0, EDI, FWD); x.mov(1, 4); x.dot(0, 1); x.cmp(0, ZEROF); c.branch('0f83', 'r_face')
     for off in (0, 0x20): x.ld(0, MATRIX + off); x.ra('0f57', 0, SIGN); x.st(MATRIX + off, 0)
     c.label('r_face')
-    x.rr('f30f2a', 0, EAX); x.ra('f30f59', 0, GAPF); x.bcast(0); x.mul(0, 4)
-    x.ldi(1, EDI, POS); x.sub(1, 0); x.st(MATRIX + 0x30, 1)
+    if spacing is None:
+        x.rr('f30f2a', 0, EAX); x.ra('f30f59', 0, GAPF); x.bcast(0); x.mul(0, 4)
+        x.ldi(1, EDI, POS); x.sub(1, 0); x.st(MATRIX + 0x30, 1)
+    else:  # Unicorn candidate only, original block still the default
+        c.branch('e8', spacing)
+        c.test(EAX); c.branch('0f84', 'r_skip')
     c.emit('8b05'); c.imm(data + ONEF); c.emit('a3'); c.imm(data + MATRIX + 0x3C)
     c.emit('6a00' '6a01'); c.emit('68'); c.imm(data + ZEROV); c.emit('68'); c.imm(data + VELOUT)
     c.emit('68'); c.imm(data + MATRIX)

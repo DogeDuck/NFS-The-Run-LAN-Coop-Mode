@@ -2,7 +2,7 @@
 # B2 Partner-Anzeige (Claude 17.11.2026): kleines Fenster, immer im Vordergrund, nimmt dem Spiel nie den Fokus.
 # Zeigt Abstand und Richtung zu jedem Mitspieler. Liest nur (Coop-PartnerCore.ps1), schreibt nichts ins Spiel.
 # Sichtbar nur, wenn das Spiel im Fenster- oder Rahmenlos-Modus laeuft. -SelfTest baut nur das Fenster.
-param([switch]$SelfTest,[string]$Screenshot,[int]$GamePid=0,[ValidateSet('auto','de','en')][string]$Language='auto',
+param([switch]$SelfTest,[string]$Screenshot,[int]$GamePid=0,[ValidateSet('auto','de','en','ru','es','pt')][string]$Language='auto',
       [ValidateRange(100,2000)][int]$IntervalMs=250)
 $ErrorActionPreference='Stop'
 trap{
@@ -13,6 +13,51 @@ trap{
 . (Join-Path $PSScriptRoot 'Coop-PartnerCore.ps1')
 $script:CoopLanguage=Get-CoopLanguage $Language
 $script:PartnerTexts=@{
+    ru=@{
+        Title='Кооператив – Напарник'
+        Searching='Поиск игры…'
+        Choose='Открыто несколько игр. Выберите одну выше.'
+        NoAccess='Нет доступа к игре. Запустите с теми же правами.'
+        NoSession='Ожидание сеанса…'
+        NoCar='Вашей машины нет в кадре (меню или ролик).'
+        NoPartner='Машина напарника не найдена.'
+        Sectors=@('впереди','впереди справа','справа','сзади справа','сзади','сзади слева','слева','впереди слева')
+        Higher='на {0:N0} м выше'
+        Lower='на {0:N0} м ниже'
+        Player='Игрок {0}'
+        Game='PID {0} · {1}'
+        Hint='Только чтение · окно или режим без рамки'
+    }
+    es=@{
+        Title='Cooperativo – Compañero'
+        Searching='Buscando el juego…'
+        Choose='Hay varias partidas. Elige una arriba.'
+        NoAccess='No se puede leer el juego. Usa los mismos permisos.'
+        NoSession='Esperando la sesión…'
+        NoCar='Sin coche propio (menú o escena).'
+        NoPartner='No se encontró el coche de tu compañero.'
+        Sectors=@('delante','delante a la derecha','derecha','detrás a la derecha','detrás','detrás a la izquierda','izquierda','delante a la izquierda')
+        Higher='{0:N0} m más arriba'
+        Lower='{0:N0} m más abajo'
+        Player='Jugador {0}'
+        Game='PID {0} · {1}'
+        Hint='Solo lectura · ventana o sin bordes'
+    }
+    pt=@{
+        Title='Coop – Parceiro'
+        Searching='Procurando o jogo…'
+        Choose='Várias partidas abertas. Escolha uma acima.'
+        NoAccess='Sem acesso ao jogo. Use as mesmas permissões.'
+        NoSession='Aguardando a sessão…'
+        NoCar='Sem carro próprio (menu ou cena).'
+        NoPartner='Carro do parceiro não encontrado.'
+        Sectors=@('à frente','à frente à direita','à direita','atrás à direita','atrás','atrás à esquerda','à esquerda','à frente à esquerda')
+        Higher='{0:N0} m acima'
+        Lower='{0:N0} m abaixo'
+        Player='Jogador {0}'
+        Game='PID {0} · {1}'
+        Hint='Somente leitura · janela ou sem bordas'
+    }
     de=@{Title='Koop – Partner';Searching='Spiel wird gesucht …';Choose='Mehrere Spiele offen – oben eins wählen.';NoAccess='Kein Lesezugriff auf das Spiel (gleiche Rechte wie das Spiel nötig).'
         NoSession='Warte auf die Koop-Sitzung …';NoCar='Kein eigenes Auto (Menü oder Zwischensequenz).';NoPartner='Kein Partner-Auto gefunden.'
         Sectors=@('vorne','vorne rechts','rechts','hinten rechts','hinten','hinten links','links','vorne links')
@@ -23,7 +68,7 @@ $script:PartnerTexts=@{
         Higher='{0:N0} m higher';Lower='{0:N0} m lower';Player='Player {0}';Game='PID {0} · {1}';Hint='Read-only · game in windowed or borderless mode'}
 }
 $T=$script:PartnerTexts[$script:CoopLanguage]
-$culture=[Globalization.CultureInfo]::GetCultureInfo($(if($script:CoopLanguage -eq 'de'){'de-DE'}else{'en-US'}))
+$culture=[Globalization.CultureInfo]::GetCultureInfo((@{de='de-DE';en='en-US';ru='ru-RU';es='es-ES';pt='pt-BR'}[$script:CoopLanguage]))
 
 function Format-PartnerDistance([double]$Meters){
     if($Meters -lt 1000){return [string]::Format($culture,'{0:N0} m',$Meters)}

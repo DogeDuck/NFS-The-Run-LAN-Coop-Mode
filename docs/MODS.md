@@ -5,16 +5,16 @@ or source file is not an announcement that its development candidate is released
 
 | Mod / tool | Purpose | Where to find it |
 |---|---|---|
-| Guided Setup.exe | Automatic verified LAN base, PowerShell7, fresh mod installation, settings/save preservation | [Recommended download](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.21-TEST/TheRun-Coop-v0.7.21-TEST-Setup.exe) |
+| Guided Setup.exe | Local LAN file check, optional MEGA download with explicit permission, PowerShell 7, fresh mod installation, settings/save preservation | [Recommended download](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.exe) |
 | Story Co-op native patches | NPCs, team results, Battle phases, story roles and starts | Package folder `patches/`; the source code is not part of the player package |
-| Bilingual launcher | Host/Join/Solo, difficulty, graphics, updates | `Connect-Coop.ps1`, language guides |
+| Multilingual launcher | Host/Join/Solo, difficulty, graphics, updates | `Connect-Coop.ps1`, language guides |
 | Garage | Own-player car selection and host relay | `app\Garage-Fenster.ps1`, `app\Garage-Core.ps1`, GARAGE-DE/EN.md |
 | Film Experience slider mix | The only supported audio mix; no global music boost, no songs included | Included: `addons/audio-slider/`; in-game Film Experience slider |
 | Speedometer background | Original/Dim/Clear texture-alpha patch | `addons/hudalpha/` in the package; included since 0.7.9 |
-| QTE local-actor / host milestones | Experimental story actor selection and two10.4 milestones | Development documentation; not a complete QTE sync guarantee |
-| Installer and runtime hardening | Portable PowerShell7, verified staging, safe cleanup and preflight | Included in0.7.9; guided fresh Setup.exe |
-| Garage favorites / presets | Personal favorites and named car/pack/paint combinations | Included in0.7.9 |
-| Session / diagnostics / repair | Version check, launcher peers and opt-in bounded local logs | Included in0.7.9; no automatic log upload |
+| QTE local-actor / host milestones | Experimental story actor selection and two 10.4 milestones | Development documentation; not a complete QTE sync guarantee |
+| Installer and runtime hardening | Portable PowerShell 7, verified staging, safe cleanup and preflight | Included in 0.7.9; guided fresh Setup.exe |
+| Garage favorites / presets | Personal favorites and named car/pack/paint combinations | Included in 0.7.9 |
+| Session / diagnostics / repair | Version check, launcher peers and opt-in bounded local logs | Included in 0.7.9; no automatic log upload |
 
 ## Music versions
 

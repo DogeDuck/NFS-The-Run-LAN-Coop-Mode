@@ -43,10 +43,12 @@ def story_guard(c,fail,guids=(GUID,)):
     c.label('allowed')
 
 
-def selector_code(base,stats,guids=(GUID,),reserve_authored_slots=False):
+def selector_code(base,stats,guids=(GUID,),reserve_authored_slots=False,*,scene_grid=None):
     c=Code(base)
     c.emit('9c60')
     absolute(c,'c705',stats+ENABLED);c.emit('00000000')
+    if scene_grid is not None:
+        scene_grid.begin(c,stats)
     story_guard(c,'native',guids)
     # EAX=current challenge asset; EBX is the original native racer manager.
     absolute(c,'3b1d',0x28E5C90);c.branch('0f85','native')
@@ -76,6 +78,10 @@ def selector_code(base,stats,guids=(GUID,),reserve_authored_slots=False):
     c.label('keep_sources')
     absolute(c,'8935',stats+SETTINGS)
     absolute(c,'8915',stats+ANCHOR)
+    if scene_grid is not None:
+        if not reserve_authored_slots:
+            raise ValueError('Scene grid needs reserved roster slots')
+        scene_grid.prefer(c,stats)
     if reserve_authored_slots:
         # Second human only: start the native free-slot search behind the
         # authored solo roster (native total +5C8). Slots 1..total-1 then stay
@@ -93,6 +99,8 @@ def selector_code(base,stats,guids=(GUID,),reserve_authored_slots=False):
         c.emit('89d0')
         absolute(c,'ff05',stats+RESERVED)
         c.label('keep_slot')
+    if scene_grid is not None:
+        c.label('use_scene_slot')
     # Replace only the preferred argument; native free-slot selection still runs.
     c.emit('89442428')
     absolute(c,'c705',stats+ENABLED);c.emit('01000000')
@@ -108,6 +116,8 @@ def selector_code(base,stats,guids=(GUID,),reserve_authored_slots=False):
     c.emit('8b4e282b4e24c1e90239c8');c.branch('0f83','done')
     c.emit('8b4e248b148185d2');c.branch('0f84','done')
     c.emit('8b4c244883f903');c.branch('0f87','done')
+    if scene_grid is not None:
+        scene_grid.rank(c,stats)
     absolute(c,'89148d',stats+SOURCES)
     absolute(c,'c7048d',stats+ARMS);c.emit('01000000')
     absolute(c,'ff05',stats+SELECT_COUNT)

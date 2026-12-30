@@ -1,6 +1,6 @@
 <div align="center">
 
-![The Run Story Co-op — cover artwork](docs/showcase/cover-coop.png)
+![Both players at the finish in 3.3, McLaren and Lamborghini](docs/showcase/finish-0722.jpg)
 
 # The Run · Story Co-op
 
@@ -8,9 +8,9 @@
 
 Play Need for Speed: The Run's story together over LAN or VPN, with a shared launcher, personal garage and optional visual and audio extras.
 
-**[Download Setup.exe · v0.7.21-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.21-TEST/TheRun-Coop-v0.7.21-TEST-Setup.exe)**
+**[Download Setup.exe · v0.7.22-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.exe)**
 
-[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.21-TEST/TheRun-Coop-v0.7.21-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.21-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
+[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.22-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
 
 </div>
 
@@ -18,11 +18,11 @@ Play Need for Speed: The Run's story together over LAN or VPN, with a shared lau
 
 ## Start your run
 
-1. Run **Setup.exe** and choose your game folder. You need the PC game **v1.1.0.0**. Setup prepares the verified LAN base and PowerShell 7 when needed, backs up files it changes and preserves your save.
+1. Run **Setup.exe** and choose your game folder. You need the PC game **v1.1.0.0**. Setup checks local LAN files first. If it needs more files, select your own LAN v1 archive or folder. MEGA is optional.
 2. Open **The Run Co-op**. Choose **Host**, **Join** or **Solo**. For internet play, connect everyone to the same [Radmin VPN network](docs/RADMIN-EN.md).
 3. The host chooses the **actual number of players joining**: select **2 for two people**. All selected players are required. Guests enter the host's IPv4 address or use **Find host**.
-4. Once everyone is ready, the host starts the session in the **lobby window**. Only the host selects **THE RUN → Continue** in the game.
-5. Choose your own car in the **garage** and keep that window open. Avoid the game's gas-station car selector.
+4. After the lobby countdown, the host starts the session. Only the host selects **THE RUN → Continue** in the game.
+5. Choose your own car in the **garage**, apply it before the race and keep that window open. Avoid the game's gas-station car selector.
 
 **Install from the release download above, not Code → Download ZIP.** Updates are available through the launcher.
 
@@ -30,11 +30,11 @@ Play Need for Speed: The Run's story together over LAN or VPN, with a shared lau
 
 ![The v0.7.21 launcher in English](docs/showcase/launcher-current.png)
 
-Host / Join / Solo, remembered connection settings, host difficulty, player count, German / English, updates, repair and optional diagnostics in one place.
+Host / Join / Solo, remembered connection settings, host difficulty, player count, five language options, updates, repair and optional diagnostics in one place.
 
 ![The v0.7.21 garage in English](docs/showcase/garage-current.png)
 
-Pick your own car, style pack and paint. Save favorites and vehicle presets for later races. These are actual v0.7.21 interface captures without a connected game; the cover above is artwork.
+Pick your own car, style pack and paint. Save favorites and vehicle presets for later races. The interface previews show v0.7.21 before connecting. The finish image shows both players in our latest local test.
 
 ## What's included
 
@@ -44,7 +44,7 @@ Pick your own car, style pack and paint. Save favorites and vehicle presets for 
 | **Garage** | Personal car selection, style packs, paint choices, favorites and presets. [Garage guide](docs/GARAGE-EN.md) |
 | **Solo with extras** | Launch single player with the mod's supported extras from the same launcher. |
 | **Film Experience mix** | Music / car balance through the in-game slider. The old fixed +25 dB patch is retired. |
-| **HUD choices** | Original, dim or removed speedometer backgrounds. QTE prompts remain visible. |
+| **HUD choices** | Original, dim or removed speedometer backgrounds and optional standings. QTE prompts remain visible. |
 | **Session tools** | Partner window, session information, optional local diagnostics and file repair. [Session guide](docs/SESSION-EN.md) |
 
 ### Choose your HUD
@@ -55,11 +55,13 @@ Pick your own car, style pack and paint. Save favorites and vehicle presets for 
 
 [All mods and extras](docs/MODS.md) · [Add-ons](docs/ADDONS.md) · [Updates and difficulty](docs/UPDATES-DIFFICULTY.md)
 
-## What's new in 0.7.21?
+## What's new in 0.7.22?
 
-**A cleaner package, with gameplay unchanged from 0.7.18.** App files now live in `app/`, guides in `docs/`, licenses in `licenses/` and diagnostic tools in `diagnostics/`. Build and test files are left out of the player download, old `.cmd` starters are gone, and the launcher provides the diagnostic buttons. Updates switch your shortcuts to the new starter.
+- **Two drivers, two cars.** The garage can reconfirm your choice across brief loading gaps. In our local run of 3.3, the host started in a McLaren MP4-12C and the guest in a Lamborghini Sesto Elemento.
+- **Starting together.** The lobby waits at least 12 seconds for a stable group before the host can start. New checks help protect steering, speed and collision recovery around selected cutscenes and restarts.
+- **More control.** The host can try different traffic levels for one session. Players can hide the standings. Traffic synchronization on separate PCs still needs testing.
 
-The update from 0.7.20 and a host start were tested on one PC on **14 December 2026**. A two-player session on 0.7.21, a fresh installation with its new Setup.exe and undoing that installation have **not** yet been verified.
+We tested the game builds and garage on **one PC with two clients**. The public lobby countdown was tested offline. [Full patch notes](docs/PATCH-NOTES-EN.md)
 
 ### Known issues
 
@@ -72,9 +74,9 @@ The update from 0.7.20 and a host start were tested on one PC on **14 December 2
 
 ## Auf Deutsch
 
-Gemeinsam durch die Story: mit Launcher, eigener Garage, Musik-Reglermix und wählbarem Tacho-Hintergrund. **0.7.21 räumt das Paket auf; der Gameplay-Stand bleibt 0.7.18.** Cutscenes und QTEs sind weiterhin nicht durchgehend zuverlässig.
+In **0.7.22-TEST** haben wir die Fahrzeugauswahl beim Laden, den gemeinsamen Start und den Kollisionsschutz nach einzelnen Szenen überarbeitet. Der Host kann den Verkehr pro Sitzung einstellen. Cutscenes und QTEs funktionieren weiterhin nicht durchgehend zuverlässig.
 
-**Setup.exe herunterladen**, Spielordner wählen und über **The Run Co-op** starten. Bei zwei Personen **2 erwartete Spieler** auswählen. Der Host startet über das Lobby-Fenster und bedient anschließend das Story-Menü; Gäste warten. Die Garage bleibt während des Spiels offen.
+**Setup.exe herunterladen**, Spielordner wählen und über **The Run Co-op** starten. Bei zwei Personen **2 erwartete Spieler** auswählen. Der Host startet nach dem Countdown in der Lobby. Wählt in beiden Garagen ein Auto, bestätigt die Wahl und lasst die Garagen offen. Nur der Host startet die Etappe.
 
 [Deutsche Anleitung](README-DE.md) · [Garage](docs/GARAGE-DE.md) · [Radmin / Verbindung](docs/RADMIN-DE.md) · [Patchnotes](docs/PATCH-NOTES-DE.md)
 

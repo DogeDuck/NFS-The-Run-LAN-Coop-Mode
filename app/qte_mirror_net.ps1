@@ -69,25 +69,27 @@ $end=(Get-Date).AddSeconds($Seconds);$count=0
 try{
     if($Mode -eq 'Host'){
         $targets=@($Peers|ForEach-Object{New-Object Net.IPEndPoint([Net.IPAddress]::Parse($_),$Port)})
-        $lastSeq=-1;$nextDiscovery=[datetime]::MinValue
+        $sendErrors=0;$lastSeq=-1;$nextDiscovery=[datetime]::MinValue
+        if($SessionFile -and $Peers.Count -eq 0){
+            . (Join-Path $PSScriptRoot 'Coop-Lobby.ps1')
+            $qteRoute=@{}
+        }
         Write-Output "Host-Spiegel aktiv: $($Peers -join ', ') Port $Port"
         while((Get-Date) -lt $end -and (Test-QteGameRunning)){
             if($SessionFile -and $Peers.Count -eq 0 -and [datetime]::UtcNow -ge $nextDiscovery){
-             # 08.12.2026 (LAUFZEIT-PRUEFUNG-2026-12-08.md Nr. 2): die neue Liste entsteht in $fresh und ersetzt $targets erst
-             # nach einem vollstaendig gelungenen Lesen. Schlaegt es fehl (Datei wird gerade ersetzt, gesperrt, noch nicht da),
-             # bleibt die alte Zielliste. Vorher war sie dann 1 s leer und ein QTE-Druck in dieser Zeit ging an niemanden.
              $nextDiscovery=[datetime]::UtcNow.AddSeconds(1)
-             try{$status=Get-Content -LiteralPath (Join-Path (Split-Path $SessionFile) 'session-status.json') -Raw|ConvertFrom-Json;$fresh=@()
-              foreach($address in @($status.Players|Where-Object Role -eq 'Guest'|Select-Object -ExpandProperty Address -Unique)){
-               $ip=$null;if([Net.IPAddress]::TryParse($address,[ref]$ip) -and $ip.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork -and $ip.GetAddressBytes()[0] -lt 224 -and !$ip.Equals([Net.IPAddress]::Any)){$fresh+= [Net.IPEndPoint]::new($ip,$Port)}
-              }
-              $targets=$fresh
-             }catch{}
+             $targets=@(Get-CoopQteTargets $qteRoute $SessionFile $record $Port)
             }
             $b=Read-Block 0x40 8;$mask=[BitConverter]::ToUInt32($b,0);$seq=[BitConverter]::ToUInt32($b,4)
             if($seq -ne $lastSeq){
                 $pkt=[byte[]](0x54,0x52,0x51,0x4D,1)+[BitConverter]::GetBytes([uint32]$seq)+[BitConverter]::GetBytes([uint32]$mask)
-                foreach($t in $targets){[void]$udp.Send($pkt,$pkt.Length,$t)};$lastSeq=$seq;$count++
+                foreach($t in $targets){
+                    try{[void]$udp.Send($pkt,$pkt.Length,$t)}
+                    catch{
+                        if($_.Exception.GetBaseException() -isnot [Net.Sockets.SocketException]){throw}
+                        $sendErrors++
+                    }
+                };$lastSeq=$seq;$count++
             }
             # 08.12.2026: die 10 ms bleiben bewusst fest. Eine laengere Wartezeit im Leerlauf wuerde den ersten Druck nach
             # einer Pause spaeter senden (der Stub mischt nur Masken < 300 ms ein); die CPU-Ersparnis waere klein.
@@ -116,5 +118,6 @@ try{
 }finally{
     $udp.Close();[TRQ.Native]::CloseHandle($handle)|Out-Null;[TRQ.Native]::CloseHandle($alive)|Out-Null
     if($writeErrors){Write-Output "Schreibfehler: $writeErrors"}
+    if($Mode -eq 'Host' -and $sendErrors){Write-Output "QTE send errors / Sendefehler: $sendErrors"}
     Write-Output "Beendet, Masken: $count"
 }

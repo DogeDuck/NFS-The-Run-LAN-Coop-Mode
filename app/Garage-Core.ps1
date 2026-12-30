@@ -86,7 +86,7 @@ function Save-GarageLastSelection([string]$CarId,[string]$Pack,[int]$N){
 # Der Server holt das Spielerauto in 13EAF90: ohne Debug-Liste gilt [Spieler + [2731FE4] + E0].
 # Aufrufer 13CDBB0/13D6320 (Fahrzeug-Spawn). Pro Spieler, bleibt bis die Story ein neues setzt.
 # Nur auf dem PC, auf dem NFSTR_Server.exe laeuft (Host). Die 4 Byte schreibt nur Garage-ServerWrite.ps1.
-$script:GarageServerBuilds=@('57479C86820F9159CCFCB5218D054AAC667267BCFD35869FDF7C5B0F06353E75')
+$script:GarageServerBuilds=@('74CD742C85AA64C44E435407008680FC36E4FA8C6DFFDC953FB98E29E1A88DEC')
 $script:GarageServerGetter='a130638e028b50042b10740c8b0050e84c199cff83c404c38b81e0000000c3'
 $script:GarageServerShaCache=@{}
 
@@ -131,43 +131,93 @@ function Close-GarageServer($Server){
     if($Server -and $Server.Handle -ne [IntPtr]::Zero){[void][CoopGarage.Native]::CloseHandle($Server.Handle);$Server.Handle=[IntPtr]::Zero}
 }
 
+# The LAN name is a NUL-terminated ASCII string behind player+10.
+# Read through the first terminator only. Do not repair or truncate names.
+function Read-GarageByte($Handle,[int64]$Address){
+    $b=New-Object byte[] 1;$n=[IntPtr]::Zero
+    if(![CoopGarage.Native]::ReadProcessMemory($Handle,[IntPtr]$Address,$b,1,[ref]$n) -or $n.ToInt64() -ne 1){
+        throw ('Speicher nicht lesbar bei 0x{0:X8}.' -f $Address)
+    }
+    return $b[0]
+}
+
+function Test-GarageLanName($Name){
+    return $Name -is [string] -and $Name -cmatch '\A[A-Za-z0-9_-]{1,16}\z' -and $Name -inotmatch '^DICE-'
+}
+
+function Read-GarageName($Handle,[int64]$Player){
+    $ptr=[int64](Read-GarageU32 $Handle ($Player+0x10))
+    if(!$ptr){return $null}
+    $name=''
+    for($i=0;$i -le 16;$i++){
+        $b=Read-GarageByte $Handle ($ptr+$i)
+        if(!$b){
+            if((Test-GarageLanName $name) -and (Read-GarageU32 $Handle ($Player+0x10)) -eq $ptr){return $name}
+            return $null
+        }
+        if($b -gt 127){return $null}
+        $name+=[char]$b
+    }
+    return $null
+}
+
+function Get-GarageRoster($Handle,[int64]$Table,[int]$IdOffset,[int]$Capacity=8){
+    $rows=@{};$seen=@{}
+    for($i=0;$i -lt [Math]::Min(8,$Capacity);$i++){
+        $p=[int64](Read-GarageU32 $Handle ($Table+4*$i))
+        if(!$p){continue}
+        if($IdOffset -eq 0x334 -and (Read-GarageU32 $Handle $p) -ne 0x254F020){continue}
+        if((Read-GarageByte $Handle ($p+0x260)) -ne 0){continue}
+        $name=Read-GarageName $Handle $p
+        if(!$name){continue}
+        if($seen.ContainsKey($name)){$rows.Remove($seen[$name]);continue}
+        $seen[$name]=$i
+        if((Read-GarageU32 $Handle ($p+$IdOffset)) -ne $i -or (Read-GarageU32 $Handle ($Table+4*$i)) -ne $p){continue}
+        $rows[$i]=[pscustomobject]@{Slot=$i;Player=$p;Name=$name}
+    }
+    return $rows
+}
+
 function Get-GarageServerPlayers($Server,$Catalog){
     $mgr=Read-GarageU32 $Server.Handle 0x28A3220
     if(!$mgr){return @()}
     $arr=Read-GarageU32 $Server.Handle ($mgr+0xA4)
     if(!$arr){return @()}
-    $out=@()
-    for($i=0;$i -lt 8;$i++){
-        $p=Read-GarageU32 $Server.Handle ($arr+4*$i)
-        if(!$p){continue}
-        $flag=New-Object byte[] 1;$fn=[IntPtr]::Zero
-        if(![CoopGarage.Native]::ReadProcessMemory($Server.Handle,[IntPtr]([int64]$p+0x260),$flag,1,[ref]$fn) -or $flag[0] -ne 0){continue}   # nur Menschen (Player+260 == 0)
-        $addr=[int64]$p+$Server.Offset+0xE0
-        try{$k=Read-GarageU32 $Server.Handle $addr}catch{continue}
-        if($k -eq 0){continue}
+    $rows=Get-GarageRoster $Server.Handle $arr 0x2E4
+    foreach($row in $rows.Values){
+        $addr=$row.Player+$Server.Offset+0xE0
+        $k=Read-GarageU32 $Server.Handle $addr
         $name=if($Catalog.Keys.ContainsKey([uint32]$k)){$Catalog.Keys[[uint32]$k].DatabaseEntry}else{'0x{0:X8}' -f $k}
-        $out+=[pscustomobject]@{Slot=$i;Player=[int64]$p;Address=$addr;Key=[uint32]$k;Current=$name}
+        [pscustomobject]@{Slot=$row.Slot;Player=$row.Player;Name=$row.Name;Address=$addr;Key=[uint32]$k;Current=$name}
     }
-    return $out
 }
 
-# ---------------- Eigenes Auto: Spieler-Nummer + Weiterleitung Gast -> Host ----------------
-$script:GarageRelayPort=25211
-
-function Get-GarageClientPlayerId([int]$ProcessId){
-    # Lokaler Spieler des EIGENEN Spiels: [[[2888F78]+BC]+334] (wie coop_diagnostics).
+# The local player must also be the same object in the client's indexed table.
+function Get-GarageClientIdentity([int]$ProcessId){
     $p=Get-Process -Id $ProcessId -ErrorAction Stop
     if($p.ProcessName -ne $script:GarageProcessName){throw 'Das ist kein The-Run-Prozess.'}
     $h=[CoopGarage.Native]::OpenProcess(0x0410,$false,$ProcessId)
     if($h -eq [IntPtr]::Zero){throw 'Kein Zugriff auf das Spiel.'}
-    try{
-        $mgr=Read-GarageU32 $h 0x2888F78; if(!$mgr){return $null}
-        $pl=Read-GarageU32 $h ($mgr+0xBC); if(!$pl){return $null}
-        $id=Read-GarageU32 $h ($pl+0x334)
-        if($id -gt 63){return $null}
-        return [int]$id
-    }catch{return $null}finally{[void][CoopGarage.Native]::CloseHandle($h)}
+    try{return Read-GarageClientIdentity $h}catch{return $null}finally{[void][CoopGarage.Native]::CloseHandle($h)}
 }
+
+function Read-GarageClientIdentity($Handle){
+    $mgr=Read-GarageU32 $Handle 0x2888F78
+    if(!$mgr){return $null}
+    $capacity=Read-GarageU32 $Handle ($mgr+8)
+    if(!$capacity -or $capacity -gt 64){return $null}
+    $pl=Read-GarageU32 $Handle ($mgr+0xBC)
+    $table=Read-GarageU32 $Handle ($mgr+0xC0)
+    if(!$pl -or !$table){return $null}
+    $id=Read-GarageU32 $Handle ($pl+0x334)
+    if($id -ge 8 -or $id -ge $capacity){return $null}
+    $rows=Get-GarageRoster $Handle $table 0x334 $capacity
+    if($rows[[int]$id].Player -ne $pl -or (Read-GarageU32 $Handle 0x2888F78) -ne $mgr -or
+       (Read-GarageU32 $Handle ($mgr+0xBC)) -ne $pl -or (Read-GarageU32 $Handle ($mgr+0xC0)) -ne $table){return $null}
+    return [pscustomobject]@{Slot=[int]$id;Rows=$rows}
+}
+
+$script:GarageRelayPort=25211
 
 function Get-GarageClientServerIp([int]$ProcessId){
     $cmd=(Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId").CommandLine
@@ -175,14 +225,14 @@ function Get-GarageClientServerIp([int]$ProcessId){
     return $null
 }
 
-function Send-GarageRelayRequest([string]$HostIp,[int]$Slot,[uint32]$Key,[int]$Port=25211){
+function Send-GarageRelayRequest([string]$HostIp,[int]$Slot,[uint32]$Key,[string]$Name,[string]$Session,[int]$Port=25211){
     $tcp=New-Object Net.Sockets.TcpClient
     try{
         $task=$tcp.ConnectAsync($HostIp,$Port)
         if(!$task.Wait(2000) -or !$tcp.Connected){throw 'Host-Garage nicht erreichbar (Fenster beim Host offen? Firewall TCP 25211?).'}
         $tcp.ReceiveTimeout=3000
         $s=$tcp.GetStream();$w=New-Object IO.StreamWriter($s);$r=New-Object IO.StreamReader($s)
-        $w.WriteLine((@{v=1;slot=$Slot;key=$Key}|ConvertTo-Json -Compress));$w.Flush()
+        $w.WriteLine((@{v=2;slot=$Slot;key=$Key;name=$Name;session=$Session}|ConvertTo-Json -Compress));$w.Flush()
         $answer=$r.ReadLine()
         if($answer -ne 'OK'){throw ('Host lehnt ab: '+$answer)}
     }finally{$tcp.Dispose()}
@@ -194,28 +244,33 @@ function Start-GarageRelayListener([int]$Port=25211){
     return $l
 }
 
+function Invoke-GarageRelayLine([string]$Line,[int]$OwnSlot,[string]$Address,[scriptblock]$Apply){
+    if(!$Line -or $Line.Length -gt 200){return 'ungueltig'}
+    try{$req=ConvertFrom-Json -InputObject $Line -AsHashtable -Depth 3 -ErrorAction Stop}catch{return 'ungueltig'}
+    if($req -isnot [System.Collections.IDictionary]){return 'ungueltig'}
+    if(($req.v -isnot [long] -and $req.v -isnot [int]) -or $req.v -ne 2){return 'Garage-Version passt nicht.'}
+    foreach($n in @($req.slot,$req.key)){if($n -isnot [long] -and $n -isnot [int]){return 'ungueltig'}}
+    if($req.Count -ne 5 -or $req.key -lt 0 -or $req.key -ge [uint32]::MaxValue -or
+       !(Test-GarageLanName $req.name) -or $req.session -isnot [string] -or
+       $req.session -cnotmatch '\A[a-f0-9]{32}\z'){return 'ungueltig'}
+    if(!$Address -or $OwnSlot -lt 0 -or $OwnSlot -ge 8 -or $req.slot -eq $OwnSlot -or $req.slot -lt 0 -or $req.slot -ge 8){
+        return 'fremder Slot'
+    }
+    return (& $Apply ([int]$req.slot) ([uint32]$req.key) $req $Address)
+}
+
 function Receive-GarageRelayRequests($Listener,[int]$OwnSlot,[scriptblock]$Apply){
-    # Nicht blockierend: verarbeitet wartende Anfragen. Der eigene (Host-)Slot ist von aussen gesperrt.
-    $done=@()
-    while($Listener.Pending()){
-        # Apply runs in PowerShell's dynamic scope. Do not name this $c: the GUI
-        # palette $C would then resolve to this TcpClient inside Set-Status.
+    # One request per connection. Never take the source address from the request.
+    for($pending=0;$pending -lt 3 -and $Listener.Pending();$pending++){
         $relayClient=$Listener.AcceptTcpClient()
         try{
             $relayClient.ReceiveTimeout=2000
             $s=$relayClient.GetStream();$r=New-Object IO.StreamReader($s);$w=New-Object IO.StreamWriter($s)
-            $line=$r.ReadLine()
-            if(!$line -or $line.Length -gt 200){$w.WriteLine('ungueltig');$w.Flush();continue}
-            $req=$line|ConvertFrom-Json
-            if($req.v -ne 1 -or $req.slot -isnot [long] -and $req.slot -isnot [int]){$w.WriteLine('ungueltig');$w.Flush();continue}
-            $slot=[int]$req.slot
-            if($slot -eq $OwnSlot -or $slot -lt 0 -or $slot -gt 63){$w.WriteLine('fremder Slot');$w.Flush();continue}
-            $msg=& $Apply $slot ([uint32]$req.key)
+            $msg=Invoke-GarageRelayLine $r.ReadLine() $OwnSlot $relayClient.Client.RemoteEndPoint.Address.ToString() $Apply
             $w.WriteLine($msg);$w.Flush()
-            $done+=$slot
         }catch{}finally{$relayClient.Dispose()}
     }
-    return $done
+    return $pending
 }
 
 # ---------------- Vorschaubilder aus dem NFS-Wiki (vom Nutzer selbst gespeichert) ----------------

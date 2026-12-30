@@ -55,7 +55,7 @@ def always(_f, _k): return False
 
 
 def sim(img, cars, seconds=40, paused=always, arm=None, snap_intro=None, slow=None, env=ENV, guid=G1341, keep=False,
-        setup=None):
+        setup=None, snap_once=False):
     """cars: [(route s, speed m/s)], slot = index = client. paused(f, k): client k in the pause menu in frame f (its car
     drives on at its speed: pause AI). arm: car that stands during the race-intro-like hide (frames ARM_F ..), so
     intro_catchup puts it behind the scene car at the hide end and arms its snapback check. snap_intro: frames after an
@@ -113,6 +113,8 @@ def sim(img, cars, seconds=40, paused=always, arm=None, snap_intro=None, slow=No
                 s[car] = to
                 if by == 'intro' and snap_intro is not None:
                     delayed.append((f + 1 + snap_intro, car, snap_s[car] + v[car] * (snap_intro + 1) * DT / 1000.0))
+                    if snap_once:
+                        snap_intro = None
             seen[k] = len(c.teleports)
     stats = [dict(c7=c.c7_stats(), intro=c.intro_stats(), guard=c.guard_stats(), armed=c.armed()) for c in cl]
     return (events, stats, cl, s) if keep else (events, stats)

@@ -13,6 +13,7 @@ function Get-CoopRetiredPackagePlan {
  if(!(Test-Path -LiteralPath (Join-Path $active 'package-manifest.json') -PathType Leaf)){throw 'Active package missing / Aktives Paket fehlt.'}
  $activeManifest=Get-Content -LiteralPath (Join-Path $active 'package-manifest.json') -Raw|ConvertFrom-Json
  if([IO.Path]::GetFileName($active) -cne ('TheRun-Coop-v'+[string]$activeManifest.version)){throw 'Active package identity differs / Identitaet des aktiven Pakets weicht ab.'}
+ if($activeManifest.private_offline_candidate -isnot [bool] -or $activeManifest.private_offline_candidate -or [string]$activeManifest.version -cnotmatch '^\d+\.\d+\.\d+-TEST$'){return}
  $activeVersion=Get-CoopCleanupVersion ([string]$activeManifest.version)
  if($game -match '(?i)(^|\\)THERUNBACKUP(\\|$)'){throw 'Protected backup / Geschuetzte Sicherung.'}
  foreach($folder in @(Get-ChildItem -LiteralPath $game -Directory -Force)){
@@ -23,7 +24,8 @@ function Get-CoopRetiredPackagePlan {
    $manifestPath=Join-Path $folder.FullName 'package-manifest.json'
    $manifest=Get-Content -LiteralPath $manifestPath -Raw|ConvertFrom-Json
    if($folder.Name -cne ('TheRun-Coop-v'+[string]$manifest.version)){throw 'version/name mismatch'}
-   if((Get-CoopCleanupVersion ([string]$manifest.version)) -gt $activeVersion){throw 'newer package version'}
+   if([string]$manifest.version -cnotmatch '^\d+\.\d+(?:\.\d+)?-TEST\z' -or
+      $manifest.private_offline_candidate -or (Get-CoopCleanupVersion ([string]$manifest.version)) -ge $activeVersion){throw 'newer package version'}
    $allowed=New-Object 'System.Collections.Generic.Dictionary[string,string]' ([StringComparer]::OrdinalIgnoreCase)
    foreach($entry in @($manifest.files)){
     $name=[string]$entry.path;$hash=[string]$entry.sha256

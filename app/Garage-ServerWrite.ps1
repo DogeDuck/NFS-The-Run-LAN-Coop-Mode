@@ -32,8 +32,26 @@ function Close-GarageServerSession{
     if($script:GarageServerSession){Close-GarageServer $script:GarageServerSession;$script:GarageServerSession=$null}
 }
 
+function Confirm-GaragePlayer($Server,$Player){
+    # Verify ownership immediately before the existing old-key check and four-byte write.
+    $mgr=Read-GarageU32 $Server.Handle 0x28A3220
+    if(!$mgr -or !$Player.Key -or $Player.Slot -lt 0 -or $Player.Slot -ge 8){return $false}
+    $arr=Read-GarageU32 $Server.Handle ($mgr+0xA4)
+    if(!$arr){return $false}
+    $ptr=[int64](Read-GarageU32 $Server.Handle ($arr+4*$Player.Slot))
+    return $ptr -and $ptr -eq $Player.Player -and $Player.Address -eq $ptr+$Server.Offset+0xE0 -and
+        (Read-GarageU32 $Server.Handle 0x2731FE4) -eq $Server.Offset -and
+        (Read-GarageU32 $Server.Handle ($ptr+0x2E4)) -eq $Player.Slot -and
+        (Read-GarageByte $Server.Handle ($ptr+0x260)) -eq 0 -and
+        (Read-GarageName $Server.Handle $ptr) -ceq $Player.Name -and
+        (Read-GarageU32 $Server.Handle 0x28A3220) -eq $mgr -and
+        (Read-GarageU32 $Server.Handle ($mgr+0xA4)) -eq $arr -and
+        (Read-GarageU32 $Server.Handle ($arr+4*$Player.Slot)) -eq $ptr
+}
+
 function Set-GarageServerPlayerCar($Server,$Player,[uint32]$Key,$Catalog){
     if(!$Catalog.Keys.ContainsKey($Key)){throw 'Kennung steht nicht im Garage-Katalog.'}
+    if(!(Confirm-GaragePlayer $Server $Player)){throw 'fremder Slot'}
     $now=Read-GarageU32 $Server.Handle $Player.Address
     if($now -ne $Player.Key){throw 'Spieler-Auto hat sich inzwischen geaendert; bitte neu suchen.'}
     $buf=[BitConverter]::GetBytes($Key);$n=[IntPtr]::Zero
@@ -43,17 +61,17 @@ function Set-GarageServerPlayerCar($Server,$Player,[uint32]$Key,$Catalog){
     return $now
 }
 
-function Sync-GarageServerDesired($Server,[hashtable]$Desired,$Catalog){
-    # Setzt die gemerkte Wahl erneut, wenn Retry/Checkpoint den Wert zurueckgesetzt hat.
-    $changed=@()
-    foreach($pl in Get-GarageServerPlayers $Server $Catalog){
-        if(!$Desired.ContainsKey($pl.Slot)){continue}
-        $want=[uint32]$Desired[$pl.Slot]
-        if($pl.Key -eq $want){continue}
+function Sync-GarageServerDesired($Server,[hashtable]$Desired,$Catalog,[hashtable]$Owners){
+    $players=@(Get-GarageServerPlayers $Server $Catalog)
+    Update-GarageServerRoster $players
+    foreach($slot in @($Owners.Keys)){
+        $pl=@($players|Where-Object Slot -eq $slot)[0]
+        if(!$pl -or $pl.Name -cne $Owners[$slot].Name){Remove-GarageChoice $slot;continue}
+        $want=[uint32]$Desired[$slot]
+        if(!$pl.Key -or $pl.Key -eq $want){continue}
         [void](Set-GarageServerPlayerCar $Server $pl $want $Catalog)
-        $changed+=$pl.Slot
+        $slot
     }
-    return $changed
 }
 
 # ---------------- 29.11.2026 spaet: Seitenweg fuer Server-Code F (garage_server_shm_adapter, GARAGE-SERVER-VERDRAHTUNG-2026-11-29.md) ----------------
@@ -83,7 +101,7 @@ function Open-GarageServerPage([string]$Name){
         $view=$map.CreateViewAccessor(0,4096,$access)
         $magic=$view.ReadUInt32(0);$version=$view.ReadUInt32(4)
         $foreign=if($magic -eq 0){$version -gt 1}else{$magic -ne $script:GarageSrvMagic -or $version -ne 1}
-        if($foreign){$view.Dispose();$map.Dispose();return (& $failed 'foreign-page' '')}   # nichts geschrieben
+        if($foreign -or $view.ReadUInt32(0x1C) -notin @(0,$PID)){$view.Dispose();$map.Dispose();return (& $failed 'foreign-page' '')}   # nichts geschrieben
         if($magic -eq 0){$view.Write(4,[uint32]1);$view.Write(0,$script:GarageSrvMagic)}
         $view.Write(0x1C,[uint32]$PID)
         return [pscustomobject]@{Map=$map;View=$view;Name=$Name;Seq=[uint32]0;Reason='';Error=''}
@@ -94,7 +112,7 @@ function Open-GarageServerPage([string]$Name){
 }
 function Close-GarageServerPage($Page){
     if(!$Page){return}
-    if($Page.View){$Page.View.Dispose();$Page.View=$null}
+    if($Page.View){if($Page.View.ReadUInt32(0x1C) -eq $PID){$Page.View.Write(0x1C,[uint32]0)};$Page.View.Dispose();$Page.View=$null}
     if($Page.Map){$Page.Map.Dispose();$Page.Map=$null}
 }
 
@@ -140,6 +158,30 @@ function Set-GarageServerWish($Page,[int]$Slot,[uint32]$Key,$Catalog){
     $v.Write($at+12,$Page.Seq)
     $v.Write($at,$script:GarageSrvHold)
 }
+function Test-GarageOwnedWish($Page,[int]$ServerPid,[int]$Slot,$Sequence,[uint32]$Key){
+    if(!$Page.View -or !$ServerPid -or $Page.View.ReadUInt32(8) -ne $ServerPid -or $null -eq $Sequence -or $Slot -lt 0 -or $Slot -ge $script:GarageSrvSlots){return $false}
+    $v=$Page.View;$at=$script:GarageSrvWish+0x10*$Slot
+    return $v.ReadUInt32(0) -eq $script:GarageSrvMagic -and $v.ReadUInt32(4) -eq 1 -and $v.ReadUInt32(0x1C) -eq $PID -and
+        $v.ReadUInt32($at) -eq $script:GarageSrvHold -and $v.ReadUInt32($at+4) -eq $Key -and
+        $v.ReadUInt32($at+8) -eq ([uint32]::MaxValue-$Key) -and $v.ReadUInt32($at+12) -eq $Sequence
+}
+
+function Set-GarageOwnedWish($Shm,[int]$ServerPid,[int]$Slot,[uint32]$Key,$Catalog,$Old,$Previous){
+    $page=$Shm.Page;$view=$page.View
+    if($Shm.Mode -ne 'shm' -or !$view -or !$ServerPid -or $view.ReadUInt32(8) -ne $ServerPid -or
+       $view.ReadUInt32(0x18) -eq 0 -or $view.ReadUInt32(0x1C) -ne $PID -or
+       $view.ReadUInt32(0) -ne $script:GarageSrvMagic -or $view.ReadUInt32(4) -ne 1 -or
+       $Slot -lt 0 -or $Slot -ge $script:GarageSrvSlots){throw 'fremder Slot'}
+    $at=$script:GarageSrvSlot+0x20*$Slot
+    if($view.ReadUInt32($at) -ne 1 -or $view.ReadUInt32($at+4) -ne 1){
+        throw ('Spieler {0} ist gerade nicht im Rennen.' -f $Slot)
+    }
+    if($view.ReadUInt32($script:GarageSrvWish+0x10*$Slot) -and
+       !(Test-GarageOwnedWish $page $Old.Server $Slot $Old.PageSeq $Previous)){throw 'fremder Slot'}
+    Set-GarageServerWish $page $Slot $Key $Catalog
+    return $page.Seq
+}
+
 function Clear-GarageServerWish($Page,[int]$Slot){
     if(!$Page -or !$Page.View -or $Slot -lt 0 -or $Slot -ge $script:GarageSrvSlots){return}
     $Page.View.Write($script:GarageSrvWish+0x10*$Slot,[uint32]0)

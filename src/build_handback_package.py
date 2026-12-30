@@ -111,13 +111,24 @@ PUBLIC_SWITCH_RELEASES = {
                         same_images_as='0.7.18-TEST', live_tested_as=None),
     # 12.12. (docs/superpowers/specs/2026-12-12-paket-aufraeumen-design.md): tidy package (folders app, docs, licenses,
     # diagnostics; no .cmd files, no build/test code, no internal notes), every function stays
-    # (RELEASE-NOTES-0.7.21-TEST-DE/EN.md). Game images as 0.7.18-TEST. Pin images/experiment when it is published.
+    # (RELEASE-NOTES-0.7.21-TEST-DE/EN.md). Game images as 0.7.18-TEST.
+    # Published 14.12. (setup c92db3e8, setup zip 340af4ce, zip 08b712f2, mirror commit bd60c17). The build used
+    # PREVIOUS_EXPERIMENT cf59dba1/79b74f3e as its '-exp0715-upgrade' source.
     # 14.12.: live-tested before the release on one PC: real update 0.7.20 -> 0.7.21 through the installed 0.7.20 updater,
     # launcher/garage/diagnostics menu, host start with lobby, server and driving. Not tested: two players, a fresh
     # install through the new setup, "Undo last installation".
-    '0.7.21-TEST': dict(published=None, images=None, experiment=None, same_images_as='0.7.18-TEST',
+    '0.7.21-TEST': dict(published='2026-12-14',
+                        images={'client': 'eb6bbf64767adea4ef1ee14ba9a8d8f928b9813b67ef0df50c22cbb33d27d51c',
+                                'server': '57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75'},
+                        experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
+                                    'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'},
+                        same_images_as='0.7.18-TEST',
                         live_tested_as='0.7.21-TEST, 2026-12-14, update from 0.7.20-TEST with its updater, then host alone '
                                        'on one PC (lobby, server, driving); no two-player session'),
+    '0.7.22-TEST': dict(published=None, images=None, experiment=None,
+                        same_images_as='0.7.22 pre-release gameplay (7eec862c / 74cd742c)',
+                        live_tested_as='2026-12-30, same game builds and car selection with two clients on one PC, '
+                                       'different cars confirmed in 3.3. Public lobby timer tested offline.'),
 }
 # 06.12.: the releases published before the setup brought the LAN base (05.12.); a rebuild of them stays as published.
 # 0.7.17-TEST and every later release are published WITH it, so the published flag alone must not drop the bundle.
@@ -438,6 +449,9 @@ def final_images(before_client, before_server):
         client, xc = x.client(client); server, xs = x.server(server)
         client, fc, server, fs = fixes_151_on_switch_images(client, server)
         cr, sr = dict(cr, experiment=xc, fixes_151=fc), dict(sr, experiment=xs, fixes_151=fs)
+    if VERSION == '0.7.22-TEST':
+        import public_0722_images
+        return public_0722_images.final_images(client, cr, server, sr)
     return client, cr, server, sr
 
 
@@ -1038,6 +1052,24 @@ PUBLIC_DOC_TEXTS = {
                    'Funktionen bleiben. Am Spiel gilt der Stand von v0.7.18-TEST. Offen sind unter anderem die Scheinwerfer des Hosts\n'
                    'beim Gast, kurze Hänger im Vollbild und das Intro von 1.51 beim Gast. Details stehen in den Release-Notes.\n\n'
                    'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.22-TEST': dict(
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Wählt in jeder Garage ein Auto und bestätigt die Wahl vor dem Rennen. Lasst die Garagen offen. '
+                   'Die Lobby wartet vor dem Start mindestens 12 Sekunden auf dieselbe Gruppe. '
+                   'Der Host kann unter **Spielen** den Verkehr pro Sitzung einstellen. **Unver\u00e4ndert** beh\u00e4lt die '
+                   'bisherigen Werte. Die Funktion ist bisher nur offline gepr\u00fcft. Siehe **PATCH-NOTES-DE.md**.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'Choose and apply a car in each garage before the race. Keep the garages open. '
+                   'The lobby waits for the same group for at least 12 seconds before enabling Start. '
+                   'Hosts can set traffic for one session under **Play**. **Unchanged** keeps your existing settings. '
+                   'Traffic has only been checked offline. See **PATCH-NOTES-EN.md**.\n\n')},
+        blurb=('> **v{v}.** Car choices survive brief loading gaps. New cutscene safeguards, lobby countdown and optional host traffic. Multiplayer traffic sync still needs testing.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                    'In v{v} hält die Garage die Auswahl über kurze Ladepausen hinweg. Hinzu kommen Schutz nach '
+                   'Zwischensequenzen und ein Countdown in der Lobby. Der Host kann den Verkehr für eine Sitzung '
+                   'einstellen. Die Synchronisierung des Verkehrs im Koop '
+                   'ist noch offen. Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
 }
 
 
@@ -1309,6 +1341,9 @@ def direct_update_sources():
         images = {kind: images[kind] for kind in ('client', 'server')}
         if any(images == seen for _, seen in sources): continue
         sources.append((suffix, images))
+    if VERSION == '0.7.22-TEST':
+        import public_0722_images
+        return public_0722_images.verify_sources(sources)
     return sources
 
 
@@ -1325,7 +1360,11 @@ def previous_experiment(kind):
     return previous_image(kind, PREVIOUS_EXPERIMENT[kind])
 
 
-def main():
+def main(*, private_combined=False, private_recovery=False):
+    if private_combined and private_recovery:
+        raise ValueError('Choose exactly one private experiment')
+    if (private_combined or private_recovery) and (PUBLIC or not EXPERIMENT or VERSION != '0.7.22-EXPERIMENT'):
+        raise ValueError('Combined replay is restricted to the private experiment')
     manifest = load(SOURCE / 'package-manifest.json'); verify_manifest(SOURCE, manifest)
     assert_free()                                # DEST and (v0.7.21) the classic check copy: missing or empty
     if RELEASE is not None:                      # 03.12.: docs of a public switch release complete before the long image build
@@ -1361,6 +1400,12 @@ def main():
     if SWITCHES:                                 # 02.12.: package feature for the edit modules below (final manifest: further down)
         staged = load(DEST / 'package-manifest.json')
         if staged.get('version') != VERSION: raise ValueError('staged package-manifest.json without the package version')
+        if private_recovery:
+            staged['race_recovery'] = manifest['race_recovery'] = True
+            staged['setup_preflight'] = manifest['setup_preflight'] = True
+            staged['private_start_guards'] = manifest['private_start_guards'] = True
+            staged['private_revision'] = manifest['private_revision'] = 'R10c'
+            staged['standalone_setup_guides'] = manifest['standalone_setup_guides'] = True
         staged['fix_switches'] = True; write(DEST / 'package-manifest.json', staged)
         if PUBLIC:                               # 02.12.: inherited internal notes get a history line (public release only)
             for name in INTERNAL_NOTES:
@@ -1411,6 +1456,8 @@ def main():
                       same_images_as=RELEASE['same_images_as'], live_tested_as=RELEASE['live_tested_as'],
                       release_notes='placeholder: ' + ','.join(placeholders) if placeholders else
                                     ('draft: ' if drafts else '') + 'RELEASE-NOTES-%s-DE/EN.md' % VERSION)
+    if private_recovery:
+        report['private_revision'] = manifest['private_revision']
     write(DEST / 'OFFLINE-STATUS.json', report)
     write(DEST / 'GAMEPLAY-STATUS.json', dict(version=VERSION, gameplay_verified=False, installed=False, published=False,
           open=['live test of car handback (10.5)', 'guest teleport reception', 'camera/Jack', 'real 3-4PC session']))
@@ -1453,7 +1500,14 @@ def main():
         # 05.12.: S1-neu (host on #2) in the experiment, the shared client pair of the three 05.12. client fixes
         if EXPERIMENT:
             import client_pair_0512 as p5, experiment_switches as xsw
-            if s1.built_target_slot(server) != xsw.S1_TARGET_SLOT or p5.check(client) != 'wired':
+            check_wiring = p5.check
+            if private_combined:
+                from build_spacing_experiment import verify_combined
+                check_wiring = verify_combined
+            if private_recovery:
+                from recovery_nine_release import verify_recovery
+                check_wiring = lambda image: verify_recovery(image, server)
+            if s1.built_target_slot(server) != xsw.S1_TARGET_SLOT or check_wiring(client) != 'wired':
                 raise ValueError('experiment without S1-neu (13D6446) or the 05.12. client pair (.p0512c)')
     if generated is not None:                    # 08.12. (v0.7.19): what Install-Coop.ps1 creates in the package folder
         manifest.update(generated=generated)     # (cleanup of old versions and the updater's package check accept it)

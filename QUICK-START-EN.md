@@ -17,10 +17,10 @@ This is a **test build**: expect bugs, and back up your save before you play.
    *Or use the ZIP from nfsmods or Nexus: extract the whole ZIP and run the **Setup.exe** inside.
    (ZIPs of v0.7.20-TEST and older have no Setup.exe: run `Install.cmd` there instead.)*
 2. Run it and select your **game folder** (the folder with `Need For Speed The Run.exe`).
-3. Wait until it says it is finished. The setup checks your game files, backs up everything it changes and
-   installs the LAN base and the mod. Your save is backed up and never overwritten.
-   If PowerShell 7 is missing, the setup installs it for you.
-4. You now have a **"The Run Co-op"** shortcut on your desktop. That is the launcher.
+3. Setup checks local LAN files first. It includes the two MIT components. If prompted, select your LAN v1
+   archive or its extracted folder. MEGA is optional and requires your consent.
+4. Wait for setup to finish. It checks files, backs up changes, keeps your save and provides PowerShell 7
+   when needed. Open **The Run Co-op** from the Start menu or your desktop shortcut.
 
 Windows may warn you because the setup is not signed. The full source code is on GitHub.
 
@@ -29,14 +29,14 @@ Windows may warn you because the setup is not signed. The full source code is on
 1. **Internet only:** everyone opens Radmin VPN. The host creates a network, everyone else joins it
    (same network name and password).
 2. Everyone opens the **launcher** and enters a player name.
-3. **Host:** choose **Host**, then click **Start as host**.
+3. **Host:** choose **Host** and set the exact group size, including yourself (**2** for two people). Click **Start as host**.
 4. **Guests:** choose **Join**, enter the host's **IPv4 address from Radmin** (without a port) or click
    **Find host**, then click **Connect**.
-5. **Host:** select the actual number of people joining (2 for two people). All selected players are required.
-   Once everyone is ready, start the session using the **lobby window**.
-6. **Only the host** chooses **THE RUN → Continue** in the game. Guests just wait.
-7. A **garage window** opens with the game. Pick your car there and keep the window open, so your car stays
-   selected. Don't change cars at gas stations.
+5. **Host:** wait for the full group and the 12-second countdown in the **lobby window**.
+   Start the session once all players have confirmed. If a window stays black, check the player count and reconnect.
+6. In each **garage**, choose a car and apply it for the next race. Leave all garages open.
+7. **Only the host** chooses **THE RUN → Continue** or starts a stage. To try new cars in the same race,
+   confirm both choices and let the host select **Restart Event**. Avoid gas stations.
 
 Keep the launcher open until the game ends.
 

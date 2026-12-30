@@ -1,7 +1,7 @@
 {
-  "version": "0.7.21-TEST",
-  "client_sha256": "eb6bbf64767adea4ef1ee14ba9a8d8f928b9813b67ef0df50c22cbb33d27d51c",
-  "server_sha256": "57479c86820f9159ccfcb5218d054aac667267bcfd35869fdf7c5b0f06353e75",
+  "version": "0.7.22-TEST",
+  "client_sha256": "7eec862c7f932e3935b04f444b542fd84bcb332d030d0ae3d366dc349c50f29b",
+  "server_sha256": "74cd742c85aa64c44e435407008680fc36e4fa8c6dffdc953fb98e29e1a88dec",
   "client": {
     "post_finish_stop": {
       "code": "0x2ba4000",
@@ -661,7 +661,8 @@
         "size": "0xac4",
         "counter": "0x2ba34e8"
       }
-    }
+    },
+    "recovery": "0.7.22-TEST / cutscene handoff, police control, landing speed, repeat protection, QTE delivery and team time"
   },
   "server": {
     "code": "0x2b9a000",
@@ -1134,7 +1135,11 @@
         "code": "0x2b82000",
         "changed": "0x2b82014..0x2b8201b"
       }
-    }
+    },
+    "desert_hills": true,
+    "protect_overflow": true,
+    "approach": true,
+    "gas_intro": true
   },
   "installed": false,
   "published": false,
@@ -1143,7 +1148,7 @@
   "fix_switches": true,
   "private": false,
   "never_publish": false,
-  "same_images_as": "0.7.18-TEST",
-  "live_tested_as": "0.7.21-TEST, 2026-12-14, update from 0.7.20-TEST with its updater, then host alone on one PC (lobby, server, driving); no two-player session",
-  "release_notes": "RELEASE-NOTES-0.7.21-TEST-DE/EN.md"
+  "same_images_as": "0.7.22 pre-release gameplay (7eec862c / 74cd742c)",
+  "live_tested_as": "2026-12-30, same game builds and car selection with two clients on one PC, different cars confirmed in 3.3. Public lobby timer tested offline.",
+  "release_notes": "RELEASE-NOTES-0.7.22-TEST-DE/EN.md"
 }

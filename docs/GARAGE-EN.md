@@ -3,10 +3,10 @@
 [Deutsch](GARAGE-DE.md) · [Installation and start](../README-EN.md)
 
 1. The garage opens automatically when you start co-op. To open it manually, use **Open garage** on the launcher page **Garage**.
-2. Choose English/Deutsch at the top right. Language stays personal and is also used the next time you open the launcher.
+2. Choose your language at the top right.
 3. Load a race. The header shows your own player number and Host/Guest role. Keep both garage windows open: the host receives guest car selections over TCP 25211.
-4. Search for a car and select it on the left, then choose a pack and variant/paint. Paints appear as colour fields (base paint from the game data, without vinyls); hover for the name and colour value, variants without a known colour stay numbers. Click **Apply for the next race**. The car appears at the next vehicle spawn/stage start or Retry, not immediately during a race. The host garage keeps that selection while its window stays open.
-5. **Story car** lets the story choose the host's own car again. Returning a guest to story-controlled car selection is not implemented yet; guests can select another car instead.
+4. Select a car, pack and paint in each garage. Host and guest each choose a car and both click **Apply for the next race**. Keep both garage windows open. If you have changed cars several times, the host starts a normal stage or selects **Restart Event**.
+5. Select **Story car** to return to the story’s car choice at the next vehicle spawn.
 
 Prefer changing cars between missions. Gas station car selection is still faulty; avoid it. The garage does not edit game saves, INI files or executables. It sets the verified car selection for the individual player on the running server.
 

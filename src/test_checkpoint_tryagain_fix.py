@@ -116,13 +116,21 @@ class ServerPoll:
         head = mgr + 0x30; nodes = [HEAP + 0x2000 + 0x40 * i for i in range(len(acked))]
         for n, (pid, state) in zip(nodes, acked):
             e.w(n + 0xC, '<II', pid, state)
-        if len(nodes) == 1:
-            e.w(nodes[0], '<III', 0, 0, head); e.w(head, '<III', nodes[0], nodes[0], nodes[0])
-        elif len(nodes) == 2:                       # Wurzel n0, rechtes Kind n1 (Reihenfolge n0, n1)
-            e.w(nodes[0], '<III', nodes[1], 0, head); e.w(nodes[1], '<III', 0, 0, nodes[0])
-            e.w(head, '<III', nodes[1], nodes[0], nodes[0])
-        else:
-            raise ValueError('1 oder 2 Clients')
+        if not 1 <= len(nodes) <= 4:
+            raise ValueError('1 bis 4 Clients')
+
+        def link(lo, hi, parent):
+            if lo >= hi:
+                return 0
+            mid = (lo + hi - 1) // 2
+            node = nodes[mid]
+            right = link(mid + 1, hi, node)
+            left = link(lo, mid, node)
+            e.w(node, '<III', right, left, parent)
+            return node
+
+        root = link(0, len(nodes), head)
+        e.w(head, '<III', nodes[-1], nodes[0], root)
         e.w(mgr + 0x58C, '<II', HEAP + 0x3000, HEAP + 0x3000)                          # niemand ausgenommen
         ptrs = []
         for i, (state, want) in enumerate(racers):

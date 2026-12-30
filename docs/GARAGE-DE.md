@@ -3,10 +3,10 @@
 [English](GARAGE-EN.md) · [Start und Installation](../README-DE.md)
 
 1. Das Garage-Fenster öffnet sich beim Koop-Start automatisch. Manuell: im Launcher auf der Seite **Garage** der Knopf **Garage öffnen**.
-2. Deutsch/English oben rechts wählen. Die Sprache bleibt persönlich und gilt auch für den Launcher beim nächsten Öffnen.
+2. Wähle oben rechts deine Sprache.
 3. Ein Rennen laden. Die Kopfzeile zeigt deine eigene Spieler-Nummer und Host/Gast. Beide Garage-Fenster offen lassen: Der Host nimmt Gast-Auswahlen über TCP 25211 entgegen.
-4. Auto suchen und links auswählen, dann Paket und Variante/Lack. Die Lacke erscheinen als Farbfelder (Grundlack laut Spieldaten, ohne Folierung); Name und Farbwert stehen im Tooltip, Varianten ohne bekannte Farbe als Zahl. **Fürs nächste Rennen übernehmen** klicken. Das Auto kommt beim nächsten Fahrzeug-Spawn/Etappenstart oder Retry, nicht sofort mitten im Rennen. Die Auswahl wird gehalten, solange die Host-Garage offen bleibt.
-5. **Story-Auto** beendet beim Host das Halten des eigenen Autos. Beim Gast ist diese Rückgabe noch nicht implementiert; dort ein anderes Auto wählen.
+4. Wählt Auto, Paket und Lack in der jeweiligen Garage. Host und Gast wählen jeweils ihr Auto und klicken beide auf **Fürs nächste Rennen übernehmen**. Lasst beide Garage-Fenster offen. Wenn ihr die Auswahl mehrfach geändert habt, startet der Host eine normale Etappe oder wählt **Restart Event**.
+5. Mit **Story-Auto** kehrst du zur Fahrzeugwahl der Story zurück. Die Änderung gilt beim nächsten Fahrzeugstart.
 
 Wähle am besten zwischen Missionen. Gas stations/Tankstellen sind weiterhin fehlerhaft und sollen gemieden werden. Die Garage verändert keine Spielstands-, INI- oder EXE-Datei; sie setzt die geprüfte Autoauswahl für den jeweiligen Spieler am laufenden Server.
 

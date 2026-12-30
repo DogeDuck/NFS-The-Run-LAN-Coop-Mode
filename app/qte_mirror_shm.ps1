@@ -155,21 +155,27 @@ $end=(Get-Date).AddSeconds($Seconds);$count=0
 try{
     if($Mode -eq 'Host'){
         $targets=@($Peers|ForEach-Object{New-Object Net.IPEndPoint([Net.IPAddress]::Parse($_),$Port)})
-        $lastSeq=-1;$nextDiscovery=[datetime]::MinValue
+        $sendErrors=0;$lastSeq=-1;$nextDiscovery=[datetime]::MinValue
+        if($SessionFile -and $Peers.Count -eq 0){
+            . (Join-Path $PSScriptRoot 'Coop-Lobby.ps1')
+            $qteRoute=@{}
+        }
         Write-Output "Host-Spiegel (Seite) aktiv: $($Peers -join ', ') Port $Port"
         while((Get-Date) -lt $end -and !$proc.HasExited){
             if($SessionFile -and $Peers.Count -eq 0 -and [datetime]::UtcNow -ge $nextDiscovery){
-             $nextDiscovery=[datetime]::UtcNow.AddSeconds(1);$targets=@()
-             try{$status=Get-Content -LiteralPath (Join-Path (Split-Path $SessionFile) 'session-status.json') -Raw|ConvertFrom-Json
-              foreach($address in @($status.Players|Where-Object Role -eq 'Guest'|Select-Object -ExpandProperty Address -Unique)){
-               $ip=$null;if([Net.IPAddress]::TryParse($address,[ref]$ip) -and $ip.AddressFamily -eq [Net.Sockets.AddressFamily]::InterNetwork -and $ip.GetAddressBytes()[0] -lt 224 -and !$ip.Equals([Net.IPAddress]::Any)){$targets+= [Net.IPEndPoint]::new($ip,$Port)}
-              }
-             }catch{}
+             $nextDiscovery=[datetime]::UtcNow.AddSeconds(1)
+             $targets=@(Get-CoopQteTargets $qteRoute $SessionFile $record $Port)
             }
             $mask,$seq=Read-QteSend $shm
             if($seq -ne $lastSeq){
                 $pkt=[byte[]](0x54,0x52,0x51,0x4D,1)+[BitConverter]::GetBytes([uint32]$seq)+[BitConverter]::GetBytes([uint32]$mask)
-                foreach($t in $targets){[void]$udp.Send($pkt,$pkt.Length,$t)};$lastSeq=$seq;$count++
+                foreach($t in $targets){
+                    try{[void]$udp.Send($pkt,$pkt.Length,$t)}
+                    catch{
+                        if($_.Exception.GetBaseException() -isnot [Net.Sockets.SocketException]){throw}
+                        $sendErrors++
+                    }
+                };$lastSeq=$seq;$count++
             }
             Start-Sleep -Milliseconds 10
         }
@@ -192,5 +198,6 @@ try{
 }finally{
     $udp.Close();Close-QteShm $shm
     Write-QteShmLog ('qte-mirror game={0} mode=shm ended role={1} masks={2}' -f $ProcessId,$Mode,$count)
+    if($Mode -eq 'Host' -and $sendErrors){Write-Output "QTE send errors / Sendefehler: $sendErrors"}
     Write-Output "Beendet, Masken: $count"
 }

@@ -178,7 +178,11 @@ def _rows(c, stats, counter):
     c.emit('8b%02x' % (0x05 | counter << 3)); c.data += struct.pack('<I', stats + NROWS)
 
 
-def make_evsync_code(c, stats):
+# Only used with the isolated train_retry test variant. Two reserved dwords per row.
+R_TRAIN_RETRY, R_PENDING_CHAL = 0x98, 0x9C
+
+
+def make_evsync_code(c, stats, *, train_retry=False):
     c.emit('9c60'); c.emit('89ce')                                  # esi = entity
     c.emit('8b442428817804'); c.data += struct.pack('<I', CLIENT_EVENT); c.branch('0f85', 'e_native')
     c.emit('8b561085d2'); c.branch('0f84', 'e_native')              # edx = data
@@ -194,7 +198,20 @@ def make_evsync_code(c, stats):
     _a(c, 'f605', stats + MODE); c.emit('%02x' % OPTIN); c.branch('0f84', 'e_native')
     c.label('e_rowhold')
     _lan(c, 'e_native')
-    _r(c, '83bd', R_PENDING_E, '00'); c.branch('0f85', 'e_native')  # one held report per row
+    _r(c, '83bd', R_PENDING_E, '00')
+    if train_retry:
+        c.branch('0f84', 'e_first')
+        _r(c, '83bd', R_TRAIN_RETRY, '00'); c.branch('0f84', 'e_native')
+        # Preserve the first deadline on duplicates. Different instance takes over.
+        _r(c, '39b5', R_PENDING_E); c.branch('0f85', 'e_replace')
+        _challenge(c, 'e_retry_'); c.emit('85c0'); c.branch('0f84', 'e_swallow')
+        _r(c, '83bd', R_PENDING_CHAL, '00'); c.branch('0f84', 'e_swallow')
+        _r(c, '3985', R_PENDING_CHAL); c.branch('0f84', 'e_swallow')
+        c.label('e_replace')
+        _r(c, 'c785', R_PENDING_E, '00000000'); _r(c, 'ff85', R_DROPPED)
+        c.label('e_first')
+    else:
+        c.branch('0f85', 'e_native')  # one held report per row
     _r(c, 'f685', R_FLAGS, '%02x' % ROW_CHAL); c.branch('0f84', 'e_chal_ok')
     _a(c, 'a1', CHALLENGE); c.emit('85c0'); c.branch('0f84', 'e_wrong')
     c.emit('8b401085c0'); c.branch('0f84', 'e_wrong')
@@ -204,11 +221,17 @@ def make_evsync_code(c, stats):
     _sub_ready(c, 'e_sr_', 'e_hold')
     c.branch('e9', 'e_native')
     c.label('e_hold')
+    if train_retry:
+        _r(c, '83bd', R_TRAIN_RETRY, '00'); c.branch('0f84', 'e_save')
+        _r(c, 'c785', R_PENDING_CHAL, '00000000')
+        _challenge(c, 'e_train_'); c.emit('85c0'); c.branch('0f84', 'e_save')
+        c.branch('e8', 'train_bind')
+        c.label('e_save')
     _r(c, '89b5', R_PENDING_E); _r(c, '899d', R_PENDING_TICK)
     _r(c, 'c785', R_INIT_AFTER_HOLD); c.data += struct.pack('<I', 0)
     _r(c, 'ff85', R_HELD)
     c.emit('89e8'); _a(c, '2d', stats); _a(c, 'a3', stats + LAST_ROW)   # row offset of the last hold
-    c.emit('619dc20400')
+    c.label('e_swallow'); c.emit('619dc20400')
     c.label('e_native')
     c.emit('619d'); c.branch('e9', EVSYNC_NATIVE)
 
@@ -267,7 +290,7 @@ def make_instance_code(c, stats):
     _capture_code(c, stats, 'i_', R_INSTANCED, R_T_INSTANCE, INSTANCE_NATIVE)
 
 
-def make_frame_code(c, stats):
+def make_frame_code(c, stats, *, train_retry=False):
     c.emit('9c60')
     _a(c, 'ff05', stats + FRAMES)
     _rows(c, stats, EBX)
@@ -275,6 +298,11 @@ def make_frame_code(c, stats):
     _r(c, '8bb5', R_PENDING_E); c.emit('85f6'); c.branch('0f84', 'f_next')
     c.emit('53')                                                     # keep the row counter
     _tick(c); c.emit('89c3'); _r(c, '2b85', R_PENDING_TICK); c.emit('89c7')   # ebx = now, edi = elapsed
+    if train_retry:
+        _r(c, '83bd', R_PENDING_CHAL, '00'); c.branch('0f84', 'f_epoch_ok')
+        _challenge(c, 'f_train_'); c.emit('85c0'); c.branch('0f84', 'f_epoch_ok')
+        _r(c, '3985', R_PENDING_CHAL); c.branch('0f85', 'f_drop')
+        c.label('f_epoch_ok')
     _sub_ready(c, 'f_sr_', 'f_wait')
     _r(c, 'ff85', R_REL_LOADED); c.branch('e9', 'f_release')
     c.label('f_wait')
@@ -308,18 +336,34 @@ def make_frame_code(c, stats):
     c.emit('619d'); c.branch('e9', FRAME_TARGET)
 
 
-def make_code(base, stats):
+def _train_bind(c):
+    # Bind only if 10.6 has started. Previous chapter data may still be current.
+    # Shared helper in the unused tail of the instance entry, outside the E1 hot path.
+    c.label('train_bind')
+    c.emit('83e810')
+    emit_readable(c, c.base, GUID_SPAN, 'train_done')
+    c.emit('565789c68d7d206a0459fcf3a75f5e')  # compare 4 dwords [eax] vs row+20h, preserve esi and edi
+    c.branch('0f85', 'train_done')
+    c.emit('83c010'); _r(c, '8985', R_PENDING_CHAL)
+    c.label('train_done'); c.emit('c3')
+
+
+def make_code(base, stats, *, train_retry=False):
     c = Code(base)
     for offset, maker in ((ENTRY_EVSYNC, make_evsync_code), (ENTRY_SUB, make_sub_code),
                           (ENTRY_STREAMED, make_streamed_code), (ENTRY_FRAME, make_frame_code),
                           (ENTRY_INSTANCE, make_instance_code), (ENTRY_READABLE, lambda c, _s: readable_code(c))):
         if len(c.data) > offset: raise ValueError('entry %x overlaps' % offset)
         c.data += b'\xcc' * (offset - len(c.data))
-        maker(c, stats)
+        if maker in (make_evsync_code, make_frame_code):
+            maker(c, stats, train_retry=train_retry)
+        else:
+            maker(c, stats)
+            if train_retry and maker is make_instance_code: _train_bind(c)
     return c.finish()
 
 
-def stats_init(rows=None, mode=HOLD, hold_ms=HOLD_MS, drop_ms=DROP_MS):
+def stats_init(rows=None, mode=HOLD, hold_ms=HOLD_MS, drop_ms=DROP_MS, *, train_retry=False):
     rows = table.rows() if rows is None else rows
     if not 0 < len(rows) <= MAX_ROWS: raise ValueError('1..%d rows' % MAX_ROWS)
     d = bytearray(ROWS_OFF + ROW_SIZE * MAX_ROWS)
@@ -327,6 +371,8 @@ def stats_init(rows=None, mode=HOLD, hold_ms=HOLD_MS, drop_ms=DROP_MS):
     struct.pack_into('<2I', d, HOLD_LIMIT, hold_ms, drop_ms)
     for i, r in enumerate(rows):
         o = ROWS_OFF + i * ROW_SIZE
+        if train_retry and r['sync'] == table.rows(['10.6'])[0]['sync']:
+            struct.pack_into('<I', d, o + R_TRAIN_RETRY, 1)
         d[o + R_SYNC:o + R_SYNC + 16] = r['sync'].bytes_le
         d[o + R_SUB:o + R_SUB + 16] = r['sub'].bytes_le
         d[o + R_CHAL:o + R_CHAL + 16] = r['challenge'].bytes_le
@@ -343,8 +389,8 @@ def check(read):
     return _check_sites(read)
 
 
-def patch_client(raw, rows=None, mode=HOLD):
-    """Appends .slhldc/.slhldd; points the four slots and the frame CALL at the stubs."""
+def patch_client(raw, rows=None, mode=HOLD, *, train_retry=False):
+    """Appends .slhldc/.slhldd. train_retry is an offline-only candidate, disabled by default."""
     from patch_cutscene_ai import append_sections
     from pe_image_readonly import PE32
     pe = PE32(bytes(raw))
@@ -353,13 +399,15 @@ def patch_client(raw, rows=None, mode=HOLD):
     rows = table.rows() if rows is None else rows
 
     def factory(code_va, data_va):
-        return make_code(code_va, data_va or code_va + 0x10000)
-    out, code_va, data_va = append_sections(bytes(raw), factory, stats_init(rows, mode), b'.slhldc', b'.slhldd')
+        return make_code(code_va, data_va or code_va + 0x10000, train_retry=train_retry)
+    out, code_va, data_va = append_sections(bytes(raw), factory, stats_init(rows, mode, train_retry=train_retry), b'.slhldc', b'.slhldd')
     view = PE32(bytes(out))
     for slot, entry in ((EVSYNC_SLOT, ENTRY_EVSYNC), (SUB_SLOT, ENTRY_SUB), (STREAMED_SLOT, ENTRY_STREAMED),
                         (INSTANCE_SLOT, ENTRY_INSTANCE)):
         off = view.offset(slot, 4); out[off:off + 4] = struct.pack('<I', code_va + entry)
     off = view.offset(FRAME_SITE, 5)
     out[off:off + 5] = b'\xe8' + struct.pack('<i', code_va + ENTRY_FRAME - FRAME_SITE - 5)
-    return bytes(out), dict(code=hex(code_va), stats=hex(data_va), mode=mode, gameplay_verified=False,
-                            rows=[(r['name'], r['bundle'], r['flags']) for r in rows])
+    info = dict(code=hex(code_va), stats=hex(data_va), mode=mode, gameplay_verified=False,
+                rows=[(r['name'], r['bundle'], r['flags']) for r in rows])
+    if train_retry: info['train_retry'] = True
+    return bytes(out), info

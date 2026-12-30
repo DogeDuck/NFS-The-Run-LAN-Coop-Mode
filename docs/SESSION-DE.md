@@ -11,11 +11,11 @@ und den Diagnosezustand. Sie ist keine Anzeige der tatsächlichen Rennplatzierun
 Das native Spielerlimit für drei/vier PCs ist noch nicht vollständig im Spiel
 bestätigt. Bitte keine vier lokalen Spielinstanzen zum Testen starten.
 
+Wähle als Host die tatsächliche Spielerzahl inklusive dir selbst, also **2** für zwei Personen. Starte die Sitzung in der Lobby erst, wenn die vollständige Besetzung **12 Sekunden** lang gleich geblieben ist. Nur der Host wählt **THE RUN → Fortsetzen**.
+
 ## Garage
 
-Das Garage-Fenster öffnet sich mit dem jeweiligen Koop-Client. Jeder wählt sein
-eigenes Auto; das Host-Fenster vermittelt die Gast-Auswahl. Beide Fenster offen
-lassen, damit die Wahl beim nächsten Rennen und nach Retry gehalten wird.
+Host und Gast wählen jeweils ihr Auto und klicken beide auf **Fürs nächste Rennen übernehmen**. Lasst beide Garage-Fenster offen. Wenn ihr die Auswahl mehrfach geändert habt, startet der Host eine normale Etappe oder wählt **Restart Event**.
 
 **Favorit** merkt ein Auto. **Nur Favoriten** filtert die Liste. Ein benanntes
 **Fahrzeugset** merkt Auto, Style-Pack und Lackvariante. **Set laden** wählt diese
@@ -33,7 +33,7 @@ JSONL-Dateien nach:
 
 Erfasst werden ungefähr alle fünf Sekunden Version, Rolle, CPU-Zeit, RAM und der
 Launcher-Verbindungsstatus, beim Beenden möglichst auch der Prozess-Endcode.
-Die Dateien rotieren: höchstens drei Dateien zu ungefähr2MB. Es werden keine
+Die Dateien rotieren: höchstens drei Dateien zu ungefähr 2 MB. Es werden keine
 Speicher-Hooks, Frida-Sonden, Eingaben, Videos oder automatischen Uploads gestartet.
 Die tatsächlich entstehende Laufzeitlast ist noch nicht im Spiel gemessen.
 
@@ -60,7 +60,7 @@ Updates werden vor dem Wechsel vollständig geprüft. Vorhandene persönliche
 INIs, Grafik-/Musik-/HUD-Auswahl, Garage-Profile und unbekannte Einstellungsfelder
 bleiben erhalten. Alte Paketordner werden erst nach bestätigter Installation
 bereinigt; eigene oder veränderte Dateien verhindern ihre automatische Löschung.
-Fehlendes PowerShell7 wird aus der offiziellen Microsoft-Veröffentlichung mit
+Fehlendes PowerShell 7 wird aus der offiziellen Microsoft-Veröffentlichung mit
 Prüfsumme und Signaturprüfung pro Benutzer bereitgestellt.
 
 Dieser Entwicklungsstand wurde offline geprüft. Der Gesamtkandidat und die

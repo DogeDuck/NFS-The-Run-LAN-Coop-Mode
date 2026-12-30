@@ -94,7 +94,7 @@ def player(c, index_reg, fail):
     c.cmpm(ESI, 0, ai.VEHICLE_VT); c.branch('0f85', fail)
 
 
-def make_code(base, data, next_frame, night=NIGHT_DATA, pause_data=PAUSE_DATA, skip_151=False):
+def make_code(base, data, next_frame, night=NIGHT_DATA, pause_data=PAUSE_DATA, skip_151=False, spacing=None, retry_limit=None, rollback_check=None, early=False):
     """skip_151 (06.12.2026, live 14:48:56 / 14:53:24): in 1.51 the experiment's G1 already puts every car on its lane at
     the intro end; a catch-up teleport on top (plus the snapback retry) moved the car again, the game then rewound it
     to the checkpoint (reason 0) and the server's 1.51 mode left it black. With skip_151 a scene end in the 1.51
@@ -129,12 +129,17 @@ def make_code(base, data, next_frame, night=NIGHT_DATA, pause_data=PAUSE_DATA, s
     c.cmpi(RETRY_ARMED, 1); c.branch('0f85', 'sm')
     scene_branch(c, night, 'sm', 'retry_go')                         # wait while a scene / input lock lasts
     c.label('retry_go')
-    c.lda(EAX, LAST_TICK); c.emit('2b05'); c.imm(data + RETRY_TICK); c.emit('3d'); c.imm(RETRY_MS); c.branch('0f82', 'sm')
+    c.lda(EAX, LAST_TICK); c.emit('2b05'); c.imm(data + RETRY_TICK)
+    if rollback_check is None:
+        c.emit('3d'); c.imm(RETRY_MS)
+    else:
+        c.branch('e8', rollback_check)  # same length, CF means defer or cancel
+    c.branch('0f82', 'sm')
     c.seti(RETRY_ARMED, 0)
     c.emit('57'); c.emit('56'); c.lda(EBX, RETRY_SLOT); c.emit('53'); c.emit('6a00')   # same stack layout as the scan
     player(c, EBX, 'retry_none')                                     # esi = scene car V
     c.ld(EAX, ESP, 8); dist2(c, ESI, 0x10A0, EAX, 0x10A0)
-    c.emit('0f2f05'); c.imm(data + CONST); c.branch('0f82', 'retry_none')        # stayed with the scene car
+    c.emit('0f2f05'); c.imm(data + CONST if retry_limit is None else retry_limit); c.branch('0f82', 'retry_none')        # stayed with the scene car
     c.inc(SNAP_RETRIES); c.seti(RETRY_GUARD, 1); c.branch('e9', 'rule_ok')
     c.label('retry_none'); c.emit('83c410')
     c.label('sm')
@@ -225,6 +230,11 @@ def make_code(base, data, next_frame, night=NIGHT_DATA, pause_data=PAUSE_DATA, s
     c.emit('0f59c8'); c.emit('0f1015'); c.imm(data + MATRIX + 0x30)             # xmm2 = position
     c.emit('0f5cd1'); c.emit('0f1115'); c.imm(data + MATRIX + 0x30)
     c.emit('c705'); c.imm(data + MATRIX + 0x3C); c.data += struct.pack('<f', 1.0)
+    if spacing is not None:  # offline candidate, no change to default code or data
+        c.branch('e8', spacing)
+        c.test(EAX); c.branch('0f85', 'free_space')
+        c.emit('83c404'); c.seti(RETRY_GUARD, 0); c.branch('e9', 'scan_done')
+        c.label('free_space')
     # velocity = (A - B) * 1000 / (tA - tB), w = 0
     slot_addr()
     c.ld(EAX, EDI, 0x1C); c.emit('2b472c'); c.test(EAX); c.branch('0f84', 'zero_vel')
@@ -238,6 +248,12 @@ def make_code(base, data, next_frame, night=NIGHT_DATA, pause_data=PAUSE_DATA, s
     c.ld(ECX, ESP, 0x20); c.branch('e8', TELEPORT)                                 # ecx = local E (5 args + d2/idx/V)
     c.inc(TELEPORTS)
     c.cmpi(RETRY_GUARD, 1); c.branch('0f84', 'no_arm')
+    if rollback_check is not None:
+        c.ld(EAX, ESP, 8)
+        c.sta(DATA_SIZE + 4, EAX)  # local V
+        c.sta(DATA_SIZE + 8, ESI)  # scene V
+        if early:
+            c.seti(DATA_SIZE + 12, 0)
     c.seti(RETRY_ARMED, 1); c.sta(RETRY_SLOT, EBX); c.lda(EAX, LAST_TICK); c.sta(RETRY_TICK, EAX)
     c.branch('e9', 'scan_done')
     c.label('no_arm'); c.seti(RETRY_GUARD, 0); c.branch('e9', 'scan_done')

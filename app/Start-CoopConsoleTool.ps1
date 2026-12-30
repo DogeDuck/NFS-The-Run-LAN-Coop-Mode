@@ -9,7 +9,7 @@
 # Windows PowerShell 5.1 and PowerShell 7; needs neither PowerShell 7 nor Python.
 param(
  [ValidateSet('Stop','Restore','DiagnoseRecord','DiagnoseMark','DiagnoseExport','CrashCapture','CrashExport')][string]$Tool,
- [ValidateSet('de','en')][string]$Language='de',
+ [ValidateSet('de','en','ru','es','pt')][string]$Language='de',
  [switch]$NoWait,
  [switch]$List
 )
@@ -27,8 +27,26 @@ if($List){
  exit 0
 }
 $texts=@{
- de=@{Usage='Aufruf: Start-CoopConsoleTool.ps1 -Tool <{0}> [-Language de|en]';Missing='Das Werkzeug {0} fehlt in diesem Paket. Bitte das Setup erneut ausführen.';Failed='Fehler:';Enter='Zum Schließen Enter drücken'}
- en=@{Usage='Usage: Start-CoopConsoleTool.ps1 -Tool <{0}> [-Language de|en]';Missing='The tool {0} is missing in this package. Please run the setup again.';Failed='Error:';Enter='Press Enter to close'}
+    ru=@{
+        Usage='Синтаксис: Start-CoopConsoleTool.ps1 -Tool <{0}> [-Language de|en|ru|es|pt]'
+        Missing='В пакете нет инструмента {0}. Повторите установку.'
+        Failed='Ошибка:'
+        Enter='Нажмите Enter, чтобы закрыть'
+    }
+    es=@{
+        Usage='Uso: Start-CoopConsoleTool.ps1 -Tool <{0}> [-Language de|en|ru|es|pt]'
+        Missing='Falta la herramienta {0} en el paquete. Ejecuta el instalador de nuevo.'
+        Failed='Error:'
+        Enter='Pulsa Intro para cerrar'
+    }
+    pt=@{
+        Usage='Uso: Start-CoopConsoleTool.ps1 -Tool <{0}> [-Language de|en|ru|es|pt]'
+        Missing='A ferramenta {0} não está no pacote. Execute o instalador novamente.'
+        Failed='Erro:'
+        Enter='Pressione Enter para fechar'
+    }
+ de=@{Usage='Aufruf: Start-CoopConsoleTool.ps1 -Tool <{0}> [-Language de|en|ru|es|pt]';Missing='Das Werkzeug {0} fehlt in diesem Paket. Bitte das Setup erneut ausführen.';Failed='Fehler:';Enter='Zum Schließen Enter drücken'}
+ en=@{Usage='Usage: Start-CoopConsoleTool.ps1 -Tool <{0}> [-Language de|en|ru|es|pt]';Missing='The tool {0} is missing in this package. Please run the setup again.';Failed='Error:';Enter='Press Enter to close'}
 }[$Language]
 if(!$Tool){Write-Host ($texts.Usage -f ($tools.Keys -join '|'));exit 2}
 try{$Host.UI.RawUI.WindowTitle='The Run Co-op - '+$Tool}catch{}

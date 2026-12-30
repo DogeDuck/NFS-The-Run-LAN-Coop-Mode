@@ -15,14 +15,14 @@ function Test-CoopHostPortFree {
 function Test-CoopLaunchReadiness {
  param([Parameter(Mandatory)][string]$GameDirectory,[Parameter(Mandatory)][string]$PackageDirectory,[ValidateSet('Host','Guest','Solo')][string]$Role='Host',[string]$HostAddress='127.0.0.1',[string]$Language='en')
  $messages=@{
-  game=@('Spielordner oder Spiel-EXE fehlt.','Game folder or game executable is missing.')
-  running=@('Bitte das laufende Spiel und den Server zuerst schliessen.','Close the running game and server first.')
-  ip=@('Bitte eine gueltige IPv4-Adresse des Hosts eingeben.','Enter a valid host IPv4 address.')
-  package=@('Das Modpaket ist unvollstaendig. Bitte das vollstaendige Paket verwenden.','The mod package is incomplete. Use the complete package.')
-  version=@('Andere Modversion erkannt. Bitte den aktuellen Launcher oder das passende Paket verwenden.','Different mod version detected. Use the current launcher or matching package.')
-  port=@('UDP-Port 25200 ist bereits belegt oder nicht verfuegbar.','UDP port 25200 is already in use or unavailable.')
+  game=@('Spielordner oder Spiel-EXE fehlt.','Game folder or game executable is missing.','Не найдена папка игры или её исполняемый файл.','Falta la carpeta o el ejecutable del juego.','A pasta ou o executável do jogo não foi encontrado.')
+  running=@('Bitte das laufende Spiel und den Server zuerst schliessen.','Close the running game and server first.','Сначала закройте игру и сервер.','Cierra el juego y el servidor antes de continuar.','Feche o jogo e o servidor antes de continuar.')
+  ip=@('Bitte eine gueltige IPv4-Adresse des Hosts eingeben.','Enter a valid host IPv4 address.','Укажите верный IPv4-адрес хоста.','Introduce una dirección IPv4 válida del anfitrión.','Digite um endereço IPv4 válido do anfitrião.')
+  package=@('Das Modpaket ist unvollstaendig. Bitte das vollstaendige Paket verwenden.','The mod package is incomplete. Use the complete package.','Установлены не все файлы мода. Используйте полный пакет.','El paquete del mod está incompleto. Usa el paquete completo.','O pacote do mod está incompleto. Use o pacote completo.')
+  version=@('Andere Modversion erkannt. Bitte den aktuellen Launcher oder das passende Paket verwenden.','Different mod version detected. Use the current launcher or matching package.','Версии мода не совпадают. Используйте актуальный лаунчер или подходящий пакет.','Se detectó otra versión del mod. Usa el lanzador actual o el paquete correspondiente.','Foi detectada outra versão do mod. Use o inicializador atual ou o pacote correspondente.')
+  port=@('UDP-Port 25200 ist bereits belegt oder nicht verfuegbar.','UDP port 25200 is already in use or unavailable.','UDP-порт 25200 уже занят или недоступен.','El puerto UDP 25200 está ocupado o no está disponible.','A porta UDP 25200 está ocupada ou indisponível.')
  }
- $index=if($Language -like 'de*'){0}else{1}
+ $index=if($Language -like 'de*'){0}elseif($Language -in @('ru','es','pt')){(@{ru=2;es=3;pt=4})[$Language]}else{1}
  $resolved=$null;$code='ready';$detail=$null
  try{
   $resolved=[IO.Path]::GetFullPath($GameDirectory.Trim('"')).TrimEnd('\')

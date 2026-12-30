@@ -1,3 +1,36 @@
+# v0.7.22-TEST – Garage, lobby and cutscenes
+
+**Use the same version on every PC.** Pick the exact number of players, including the host. For two people, select **2**.
+
+## Start together
+
+- The lobby now waits for the full group to stay connected for at least 12 seconds and checks for fresh confirmations. This gives the games time to start. If a window stays black, close the session and check the player count before reconnecting.
+- Each player picks a car in their garage and clicks **Apply for the next race**. Leave the garages open. Only the host starts a stage or selects **Restart Event**. The garage can reconfirm a choice after a short loading gap. If a connection drops for too long, apply the choice again.
+- Cutscene changes protect newer police and pause controls in 3.3 and 10.5, extend collision protection after certain back-to-back scenes in 2.2, 3.1 and 3.41, clear stale starting positions on retry and check handoff speed in 9.1 and 9.3.
+
+## Setup and launcher
+
+- Setup checks local LAN files first. The two MIT components are included. For missing files, select your LAN v1 archive or folder. MEGA requires an explicit opt-in. You still need your own supported game.
+- German Windows display language selects German on first start. Other systems default to English. You can also select Russian, Spanish or Brazilian Portuguese. Saved preferences take priority.
+- Hide the standings in the HUD, check version mismatches in the lobby and see interruptions in the optional session diagnostics. The Film Experience mix uses the in-game slider.
+
+## Test coverage and limits
+
+We confirmed a McLaren MP4-12C on the host and a Lamborghini Sesto Elemento on the guest in 3.3 with two local clients using the same game builds and garage logic. The public lobby countdown was tested offline. Separate PCs and three or four live players still need testing.
+Guest cameras, missing characters, control after some scenes and QTEs can still cause problems. Each player must move their own stick in the train QTE. Avoid gas stations and change cars in the garage.
+
+## Traffic for a co-op session
+
+Everyone needs the same mod version. Before starting, the host can choose **Play → Traffic (test)**.
+
+- **Unchanged** keeps your existing settings. Each launcher start defaults to this option.
+- **Off** sets the normal traffic density to zero. Scripted vehicles may still appear.
+- **Light**, **Heavy** and **Rush hour** use increasing density values. These presets set the vehicle limit to 20. The actual number depends on the route.
+
+The choice applies only to the host session. Joining players and Solo get no new override.
+The calculation was checked offline. Two-PC synchronization and individual missions still need testing.
+Select **Unchanged** if you encounter problems.
+
 # v0.7.21-TEST: tidy package, no more .cmd files
 
 **Both players need exactly this version.** Otherwise the launcher reports "incompatible".
