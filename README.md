@@ -1,6 +1,9 @@
 <div align="center">
 
-![Both players at the finish in 3.3, McLaren and Lamborghini](docs/showcase/finish-0722.jpg)
+[![Watch the Stage 3.3 co-op race on YouTube — McLaren and Lamborghini at the finish](docs/showcase/finish-0722.jpg)](https://www.youtube.com/watch?v=EXEYiyDLvJo)
+
+**[▶ Watch the co-op showcase on YouTube · Stage 3.3 · 1:58](https://www.youtube.com/watch?v=EXEYiyDLvJo)**<br>
+McLaren MP4-12C (host, left) · Lamborghini Sesto Elemento (guest, right)
 
 # The Run · Story Co-op
 
