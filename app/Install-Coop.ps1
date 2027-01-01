@@ -13,7 +13,7 @@ $deltas=@(foreach($entry in $deltas){
     if(!$FreshBase -and (Test-Path -LiteralPath $current)){
         $hash=Get-CoopFileHash $current
         $stem=if($entry.FileName -eq 'NFSTR_Server.exe'){'server'}else{'client'}
-        foreach($suffix in @('-upgrade','-research-upgrade','-v0_3-upgrade','-v0_4-upgrade','-v0_5-upgrade','-v0_6-upgrade','-v0_7_1-upgrade','-v0_7_2-upgrade','-v0_7_3-upgrade','-v0_7_3-marcus-upgrade','-v0_7_7-upgrade','-r2-upgrade','-native-r3-upgrade','-night-upgrade','-meme-upgrade','-handback-upgrade','-v0_7_21-upgrade','-v0_7_17-upgrade','-v0_7_16-upgrade','-v0_7_15-upgrade','-exp0715-upgrade')){
+        foreach($suffix in @('-upgrade','-research-upgrade','-v0_3-upgrade','-v0_4-upgrade','-v0_5-upgrade','-v0_6-upgrade','-v0_7_1-upgrade','-v0_7_2-upgrade','-v0_7_3-upgrade','-v0_7_3-marcus-upgrade','-v0_7_7-upgrade','-r2-upgrade','-native-r3-upgrade','-night-upgrade','-meme-upgrade','-handback-upgrade','-v0_7_22-upgrade','-v0_7_21-upgrade','-v0_7_17-upgrade','-v0_7_16-upgrade','-v0_7_15-upgrade','-exp0715-upgrade','-r12b-upgrade')){
             $candidate=Join-Path (Split-Path -Parent $PSScriptRoot) ("patches\"+$stem+$suffix+'.json')
             if(Test-Path -LiteralPath $candidate){
                 $upgrade=Get-Content -LiteralPath $candidate -Raw|ConvertFrom-Json
@@ -91,7 +91,7 @@ foreach($relative in @('Scripts\NFSTR_LANOnlineHelper.ini','Scripts\NFSTR_Defini
   $bytes=[IO.File]::ReadAllBytes($existing)
   $iniBefore[$relative]=Get-CoopHash $bytes
   if($FreshBase -and $relative -eq 'Scripts\NFSTR_LANOnlineHelper.ini'){continue}
-  $staged[$relative]=$bytes
+  $staged.Remove($relative)
  }
 }
 $settingsData=[ordered]@{}
@@ -113,6 +113,11 @@ foreach($name in @('launcher.json','settings.json')){
   }
  }
 }
+$sameGame=$settingsData.GameDirectory -is [string] -and $settingsData.GameDirectory -ceq $game
+if($settingsBefore -and !$sameGame){
+ $settingsPath=Join-Path $script:CoopStateRoot 'settings.json'
+ if([IO.File]::GetAttributes($settingsPath) -band [IO.FileAttributes]::ReadOnly){throw ("COOP_SETTINGS_READONLY: "+$settingsPath)}
+}
 $specialK=Join-Path $game 'd3d11.dll'
 $removeSpecialK=$false
 if(Test-Path -LiteralPath $specialK){
@@ -125,15 +130,39 @@ $changes=@(foreach($relative in $staged.Keys|Sort-Object){
     if($FreshBase -or !(Test-Path -LiteralPath $target) -or (Get-CoopFileHash $target) -ne $after){[ordered]@{RelativePath=$relative;AfterSha256=$after;AfterExists=$true}}
 })
 if($removeSpecialK){$changes += [ordered]@{RelativePath='d3d11.dll';AfterSha256=$null;AfterExists=$false}}
+# Recheck the committed pair and the generated starter at the actual target.
+function Assert-CoopInstalledPair([string]$Game,[string]$Directory){
+ $index=Get-Content -LiteralPath (Join-Path $Directory 'package-manifest.json') -Raw -Encoding utf8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
+ $items=@($index.files|Where-Object {$_.path -ceq 'app/TheRunCoop-Starter.exe.payload'})
+ if($items.Count -ne 1){throw 'Starter missing from manifest.'}
+ $expected=@{
+  (Join-Path $Directory 'TheRunCoop-Starter.exe')=$items[0].sha256
+  (Join-Path $Game 'Need For Speed The Run.exe')=$index.client_sha256
+  (Join-Path $Game 'NFSTR_Server.exe')=$index.server_sha256
+ }
+ foreach($target in $expected.Keys){
+  $file=Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+  if(!$file -or $file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+     $expected[$target] -isnot [string] -or $expected[$target] -notmatch '^[0-9a-f]{64}\z' -or
+     (Get-FileHash -LiteralPath $target -Algorithm SHA256 -ErrorAction Stop).Hash -ine $expected[$target]){
+   throw ('Starter missing or installed file differs. '+[IO.Path]::GetFileName($target))
+  }
+ }
+}
 $ownPackage=Split-Path -Parent $PSScriptRoot
+$requireStarter=$false
 if([IO.Path]::GetDirectoryName($ownPackage) -ieq [IO.Path]::GetFullPath($game).TrimEnd('\')){
  . (Join-Path $PSScriptRoot 'Coop-PackageFolder.ps1')
+ # Preflight remains read-only. Deployment must have a usable starter before the first binary write.
+ $requireStarter=$true
  [void](Install-CoopStarterExe -PackageDirectory $ownPackage -CheckOnly:$CheckOnly)
+ if(!$CheckOnly -and !(Install-CoopStarterExe -PackageDirectory $ownPackage -CheckOnly)){throw 'Starter missing.'}
 }
 if($CheckOnly){[ordered]@{Status='verified';GameDirectory=$game;Changes=$changes;ContainsGameExecutables=$false}|ConvertTo-Json -Depth 5;return}
 . (Join-Path $PSScriptRoot 'Coop-PowerShellRuntime.ps1')
 [void](Resolve-CoopPowerShell7)
 function Invoke-CoopInstallMusic {
+ if($requireStarter){Assert-CoopInstalledPair $game $ownPackage}
  & $music -GamePath $game -Mode $installMusicMode
 }
 function Write-CoopInstallFile([string]$Path,[byte[]]$Bytes,[string]$Expected,[string]$Previous){
@@ -216,6 +245,10 @@ $applied=[Collections.Generic.List[object]]::new()
 function Save-CoopInstallState([string]$Name,[string]$Text,[byte[]]$Previous){
  [void][IO.Directory]::CreateDirectory($script:CoopStateRoot)
  $path=Join-Path $script:CoopStateRoot $Name
+ if($Name -eq 'settings.json' -and $sameGame){
+  Assert-CoopInstallFile $path (Get-CoopHash $Previous)
+  return
+ }
  if($Name -eq 'last-install.txt' -and (Test-Path -LiteralPath $path)){$Previous=[IO.File]::ReadAllBytes($path)}
  $bytes=[Text.UTF8Encoding]::new($false).GetBytes($Text)
  $record=@{Path=$path;Metadata=$true;Bytes=$Previous;Expected=(Get-CoopHash $bytes)}
@@ -225,8 +258,8 @@ function Save-CoopInstallState([string]$Name,[string]$Text,[byte[]]$Previous){
  Assert-CoopInstallFile $path $record.Expected
 }
 # As in Save-CoopSettings, merge GameDirectory with all existing properties.
-$settingsData.GameDirectory=$game
-$settingsText=$settingsData|ConvertTo-Json -Depth 100 -WarningAction Stop
+# Settings for this directory need only be verified, never reserialized.
+$settingsText=if(!$sameGame){$settingsData.GameDirectory=$game;$settingsData|ConvertTo-Json -Depth 100 -WarningAction Stop}
 if(!$changes.Count){
  try{
   Save-CoopInstallState 'settings.json' $settingsText $settingsBefore
@@ -262,7 +295,7 @@ foreach($entry in $changes){
         if((Get-CoopFileHash $copy) -ne $entry.BeforeSha256){throw 'Could not verify the backup of the original files.'}
     }
 }
-$manifest=[ordered]@{Version='0.7.22-TEST';GameDirectory=$game;BackupDirectory=$backup;Timestamp=(Get-Date).ToString('o');Status='backed-up';Files=$changes}
+$manifest=[ordered]@{Version='0.7.23-TEST';GameDirectory=$game;BackupDirectory=$backup;Timestamp=(Get-Date).ToString('o');Status='backed-up';Files=$changes}
 $manifestPath=Join-Path $backup 'install-manifest.json'
 $manifest|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $manifestPath -Encoding utf8
 try{

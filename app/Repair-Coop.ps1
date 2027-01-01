@@ -49,7 +49,36 @@ function Assert-CoopRepairIndex {
  }
 }
 
+# One writer per local game directory across launcher, updater and setup.
+function Enter-CoopGameWrite([string]$GameDirectory) {
+ $path=[IO.Path]::GetFullPath($GameDirectory.Trim().Trim('"')).TrimEnd('\').ToUpperInvariant()
+ $sha=[Security.Cryptography.SHA256]::Create()
+ try{$id=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($path))).Replace('-','')}
+ finally{$sha.Dispose()}
+ # Fail immediately if another writer is active. Reclaim an abandoned mutex.
+ $mutex=[Threading.Mutex]::new($false,'Local\TheRunCoop-Write-'+$id)
+ $locked=$false
+ try{
+  try{$locked=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$locked=$true}
+  if(!$locked){throw 'COOP_WRITE_BUSY'}
+  return $mutex
+ }finally{if(!$locked){$mutex.Dispose()}}
+}
+function Exit-CoopGameWrite($Lock){
+ if($null -ne $Lock){try{$Lock.ReleaseMutex()}finally{$Lock.Dispose()}}
+}
 function Get-CoopRepairReport {
+ param([string]$GameDirectory,[string]$PackageDirectory,[switch]$Apply)
+ if(!$Apply){return Get-CoopLockedRepairReport $GameDirectory $PackageDirectory}
+ try{$lock=Enter-CoopGameWrite $GameDirectory}
+ catch{
+  if($_.Exception.Message -eq 'COOP_WRITE_BUSY'){return New-CoopRepairReport failed busy}
+  return New-CoopRepairReport failed game
+ }
+ try{return Get-CoopLockedRepairReport $GameDirectory $PackageDirectory -Apply}
+ finally{Exit-CoopGameWrite $lock}
+}
+function Get-CoopLockedRepairReport {
  param([string]$GameDirectory,[string]$PackageDirectory,[switch]$Apply)
  $ErrorActionPreference='Stop'
  try{

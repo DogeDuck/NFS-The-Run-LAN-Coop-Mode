@@ -12,6 +12,26 @@ function Test-CoopHostPortFree {
  }catch{return $false}finally{$socket.Dispose()}
 }
 
+# Read-only exception for exactly the marked solo base from THIS package.
+# Start-Coop restores the EXE before Test-CoopReady. No changes here.
+function Test-CoopInterruptedSolo([string]$Client,[string]$Package,[string]$Expected,[string]$Actual){
+ try{
+  $marker=$Client+'.solo-session.json'
+  $file=Get-Item -LiteralPath $marker -Force -ErrorAction Stop
+  if($file.PSIsContainer -or $file.Length -gt 8192 -or $file.LinkType -or
+      ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)){return $false}
+  $record=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($marker)) -NoEnumerate -Depth 4 -ErrorAction Stop
+  $patch=Get-Content -LiteralPath (Join-Path $Package 'patches\client.json') -Raw -Encoding utf8 -ErrorAction Stop|ConvertFrom-Json -Depth 8 -NoEnumerate -ErrorAction Stop
+  return ($record -is [pscustomobject] -and $patch -is [pscustomobject] -and
+          $patch.FileName -ceq 'Need For Speed The Run.exe' -and
+          $patch.OriginalSha256 -is [string] -and $patch.OriginalSha256 -ieq $Actual -and
+          $patch.PatchedSha256 -is [string] -and $patch.PatchedSha256 -ieq $Expected -and
+          $record.CoopSha256 -is [string] -and $record.CoopSha256 -ieq $Expected -and
+          $record.BaseSha256 -is [string] -and $record.BaseSha256 -ieq $Actual -and
+          ($record.ProcessId -is [int] -or $record.ProcessId -is [long]) -and $record.ProcessId -gt 0)
+ }catch{return $false}
+}
+
 function Test-CoopLaunchReadiness {
  param([Parameter(Mandatory)][string]$GameDirectory,[Parameter(Mandatory)][string]$PackageDirectory,[ValidateSet('Host','Guest','Solo')][string]$Role='Host',[string]$HostAddress='127.0.0.1',[string]$Language='en')
  $messages=@{
@@ -48,7 +68,12 @@ function Test-CoopLaunchReadiness {
     if($expected[$relative] -notmatch '^[0-9a-fA-F]{64}$'){throw 'package'}
     $path=[IO.Path]::GetFullPath((Join-Path $resolved $relative))
     if(!$path.StartsWith($resolved+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'package'}
-    if(!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ine $expected[$relative]){$code='version';$detail=$relative;break}
+    if(!(Test-Path -LiteralPath $path -PathType Leaf)){$code='version';$detail=$relative;break}
+    $actual=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+    if($actual -ine $expected[$relative]){
+     if($relative -ceq 'Need For Speed The Run.exe' -and (Test-CoopInterruptedSolo $path $PackageDirectory $expected[$relative] $actual)){continue}
+     $code='version';$detail=$relative;break
+    }
    }
   }catch{$code='package'}
  }

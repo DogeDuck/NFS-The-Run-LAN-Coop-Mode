@@ -1,7 +1,45 @@
 ﻿param([Parameter(Mandatory)][string]$RequestPath)
 $ErrorActionPreference='Stop'
 $request=Get-Content -LiteralPath $RequestPath -Raw -Encoding UTF8|ConvertFrom-Json
+# One writer per local game directory across launcher, updater and setup.
+function Enter-CoopGameWrite([string]$GameDirectory) {
+ $path=[IO.Path]::GetFullPath($GameDirectory.Trim().Trim('"')).TrimEnd('\').ToUpperInvariant()
+ $sha=[Security.Cryptography.SHA256]::Create()
+ try{$id=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($path))).Replace('-','')}
+ finally{$sha.Dispose()}
+ # Fail immediately if another writer is active. Reclaim an abandoned mutex.
+ $mutex=[Threading.Mutex]::new($false,'Local\TheRunCoop-Write-'+$id)
+ $locked=$false
+ try{
+  try{$locked=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$locked=$true}
+  if(!$locked){throw 'COOP_WRITE_BUSY'}
+  return $mutex
+ }finally{if(!$locked){$mutex.Dispose()}}
+}
+function Exit-CoopGameWrite($Lock){
+ if($null -ne $Lock){try{$Lock.ReleaseMutex()}finally{$Lock.Dispose()}}
+}
+# Recheck the committed pair and the generated starter at the actual target.
+function Assert-CoopInstalledPair([string]$Game,[string]$Directory){
+ $index=Get-Content -LiteralPath (Join-Path $Directory 'package-manifest.json') -Raw -Encoding utf8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
+ $items=@($index.files|Where-Object {$_.path -ceq 'app/TheRunCoop-Starter.exe.payload'})
+ if($items.Count -ne 1){throw 'Starter missing from manifest.'}
+ $expected=@{
+  (Join-Path $Directory 'TheRunCoop-Starter.exe')=$items[0].sha256
+  (Join-Path $Game 'Need For Speed The Run.exe')=$index.client_sha256
+  (Join-Path $Game 'NFSTR_Server.exe')=$index.server_sha256
+ }
+ foreach($target in $expected.Keys){
+  $file=Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+  if(!$file -or $file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+     $expected[$target] -isnot [string] -or $expected[$target] -notmatch '^[0-9a-f]{64}\z' -or
+     (Get-FileHash -LiteralPath $target -Algorithm SHA256 -ErrorAction Stop).Hash -ine $expected[$target]){
+   throw ('Starter missing or installed file differs. '+[IO.Path]::GetFileName($target))
+  }
+ }
+}
 $result=[string]$request.ResultPath
+$writeLock=$null
 try{
  if($PSVersionTable.PSVersion.Major -lt 7){
   . (Join-Path $PSScriptRoot 'Coop-PowerShellRuntime.ps1')
@@ -86,8 +124,10 @@ try{
   catch{Write-Warning ('install.txt: '+$_.Exception.Message)}
   if($code -ne 0){throw ("Installer ($code) "+$plain)}
  }
+ $writeLock=Enter-CoopGameWrite $game
  $published=Publish-CoopUpdatePackage -GameDirectory $game -SourcePackage (Split-Path -Parent $PSScriptRoot) -Version $manifest.version -CurrentPackageDirectory (Join-Path ([IO.Path]::GetDirectoryName($result)) 'not-active') -VerifyPackage {param($directory) [void](Assert-CoopRepairPackage $directory)} -InstallPackage $installPackage
  $package=$published.PackageDirectory
+ Assert-CoopInstalledPair $game $package
  foreach($file in $saveBackup.Files){if(!(Test-Path -LiteralPath $file.Path) -or (Get-FileHash -LiteralPath $file.Path).Hash -ne $file.Sha256){throw 'Save changed; backup retained. No save restored.'}}
  # 05.12.: the staged LAN base of this run (own GUID folder in the setup session) is no longer needed
  if($integrated -and (Split-Path -Leaf $integrated.Directory) -like 'lan-base-*' -and (Test-Path -LiteralPath $integrated.Directory -PathType Container)){Remove-Item -LiteralPath $integrated.Directory -Recurse -Force -ErrorAction SilentlyContinue}
@@ -114,4 +154,4 @@ try{
  $parent=[IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($result));[void][IO.Directory]::CreateDirectory($parent)
  [IO.File]::WriteAllText($result,($data|ConvertTo-Json),[Text.UTF8Encoding]::new($false))
  exit 1
-}
+}finally{Exit-CoopGameWrite $writeLock}

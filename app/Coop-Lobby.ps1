@@ -4,10 +4,156 @@ function Test-CoopLobbyName($Name){
  return $Name -is [string] -and $Name -cmatch '\A[A-Za-z0-9_-]{1,16}\z' -and $Name -inotmatch '^DICE-'
 }
 
+# Shared by the lobby, launcher and garage. Display data never authorizes a start.
+function Get-CoopDashText([string]$Key,[string]$Language=$script:CoopLanguage){
+    $index=switch($Language){'de'{0} 'ru'{2} 'es'{3} 'pt'{4} default{1}}
+    $strings=@{
+        contact=@('KONTAKT','CONTACT','СВЯЗЬ','CONTACTO','CONTATO')
+        game=@('SPIEL BEREIT','GAME READY','ИГРА ГОТОВА','JUEGO LISTO','JOGO PRONTO')
+        unknown=@('Unbekannt','Unknown','Неизвестно','Sin datos','Sem dados')
+        missing=@('Fehlt','Lost','Нет','Perdido','Perdido')
+        wait=@('Wartet','Waiting','Ждём','En espera','Aguarda')
+        hint=@('RTT misst die Antwort des Host-Launchers. Der Spielserver startet erst nach Freigabe.',
+            'RTT measures host launcher response time. The game server starts after approval.',
+            'RTT — время ответа лаунчера хоста. Сервер игры запустится после подтверждения.',
+            'RTT mide la respuesta del lanzador. El servidor del juego arranca tras la aprobación.',
+            'RTT mede a resposta do inicializador. O servidor só inicia após a confirmação.')
+        save=@('Lokal merken','Save locally','Сохранить на ПК','Guardar en este PC','Salvar neste PC')
+        saved=@('Gespeichert','Saved','Сохранено','Guardado','Salvo')
+        failed=@('Speichern fehlgeschlagen','Save failed','Ошибка сохранения','Error al guardar','Erro ao salvar')
+        players=@('Mitspieler auf diesem PC','Players on this PC','Игроки на этом ПК','Jugadores en este PC','Jogadores neste PC')
+        catchup=@('Nachholen bei Rückstand','Catch-up when trailing','При отставании','Recuperar distancia','Recuperar distância')
+        normal=@('Standard','Default','Обычно','Normal','Padrão')
+        disabled=@('Aus','Off','Выкл.','Desactivado','Desativado')
+        catchTip=@('Dein Abstand zum Szenenwagen nach einer bewegten Szene. Stehen gebliebene Wagen werden weiter nachgeholt.',
+            'Your gap to the scene car after a moving scene. Stopped cars are still recovered.',
+            'Расстояние до машины после сцены в движении. Остановившиеся машины всё равно подтягиваются.',
+            'Distancia al coche de la escena tras una secuencia en movimiento. Los coches parados se siguen recuperando.',
+            'Distância ao carro da cena após uma sequência em movimento. Carros parados continuam sendo recuperados.')
+        setup=@('Nächster Start','Next launch','Следующий запуск','Próximo inicio','Próximo início')
+        fromHost=@('Gruppe und Schwierigkeit vom Host','Party and difficulty set by host','Группа и сложность задаются хостом','Grupo y dificultad del anfitrión','Grupo e dificuldade do anfitrião')
+        solo=@('Einzelspieler','Single player','Одиночная игра','Un jugador','Um jogador')
+        local=@('Persönlich','Personal','Лично','Personal','Pessoal')
+        ping=@('Launcher-RTT zum Host','Host launcher RTT','RTT лаунчера хоста','RTT del lanzador del anfitrión','RTT do inicializador do anfitrião')
+        quick=@('Kurz','Quick','Быстро','Rápida','Rápida')
+        fair=@('Mittel','Moderate','Средне','Media','Média')
+        slow=@('Langsam','Slow','Медленно','Lenta','Lenta')
+        accepted=@('Für nächsten Start vorgemerkt','Requested for next start','Запрос на следующий старт','Solicitado para la próxima salida','Pedido para a próxima largada')
+        keepOpen=@('Für die nächste Etappe beide Garagen offen lassen.','Keep both garages open for the next stage.',
+            'Не закрывайте оба гаража до следующего этапа.','Dejad ambos garajes abiertos para la próxima etapa.',
+            'Mantenham ambas as garagens abertas para a próxima etapa.')
+        desired=@('Wunsch','Choice','Выбор','Elección','Escolha')
+        spawned=@('Letzter Start','Last spawn','Последний старт','Última salida','Última largada')
+        story=@('Die Story kann ein Fahrzeug vorgeben.','The story may require a specific car.',
+            'Сюжет может задать машину.','La historia puede imponer un coche.','A história pode exigir um carro.')
+        retry=@('Wahl neu laden','Reload choice','Вернуть выбор','Recuperar elección','Rever escolha')
+        same=@('Bestätigt','Confirmed','Подтверждено','Confirmado','Confirmado')
+        differs=@('Abweichung','Different car','Не совпадает','Diferente','Diferente')
+    }
+    return $strings[$Key][$index]
+}
+
+function Test-CoopLauncherRtt($Value){
+    return ($Value -is [int] -or $Value -is [long]) -and $Value -ge 0 -and $Value -le 15000
+}
+
+function Format-CoopLauncherRtt($Value,[string]$Language){
+    if(!(Test-CoopLauncherRtt $Value)){return '—'}
+    # Includes the host's 200 ms poll loop. These bands describe launcher response only.
+    $band=if($Value -le 250){'quick'}elseif($Value -le 600){'fair'}else{'slow'}
+    return ('{0} ms · {1}' -f $Value,(Get-CoopDashText $band $Language))
+}
+
+function Get-CoopRoomRows($Ui,$View,[string]$Role,[string]$Language){
+    $tick=Get-CoopLobbyTick
+    if(!$Ui.Recent -or ($View.Session -and $Ui.Room -cne $View.Session) -or $View.Close){
+        $Ui.Recent=@{}
+        $Ui.Room=$View.Session
+    }
+    $present=@{}
+    if($View.Stamp -and !$View.Close){
+        foreach($player in $View.Players){
+            $key=$player.Role+'/'+$player.Nickname
+            $present[$key]=$true
+            $address=if($player.Role -ceq 'Host'){$Ui.HostIp}else{$player.Address}
+            $entry=@{Key=$key;Name=$player.Nickname;Address=$address;Role=$player.Role;Own=($View.Own -ceq $player.Nickname)
+                Tick=$tick;Age=[double]$View.ContactAge[$key];Live=$true;Rtt=$player.LauncherRttMs}
+            $Ui.Recent[$key]=$entry
+            if($Role -ceq 'Host' -and $Ui.StartWindow -and
+               $Ui.StartWindow.First[$key] -ge ([datetime]$player.SeenAt).ToUniversalTime().Ticks){$entry.Live=$false}
+            $entry
+        }
+    }
+    # Keep only the most recent missing players for empty seats. Never put them into View.Players.
+    $free=$View.Expected-$present.psbase.Count
+    foreach($row in @($Ui.Recent.psbase.Values|Sort-Object Tick -Descending)){
+        if($present[$row.Key]){continue}
+        if($free -le 0 -or $tick -lt $row.Tick){$Ui.Recent.Remove($row.Key);continue}
+        $lost=$row.Clone()
+        $lost.Age+=($tick-$row.Tick)/1000.0
+        $lost.Live=$false
+        $lost.Lost=$true
+        $lost.Rtt=$null
+        if($lost.Age -gt 120){$Ui.Recent.Remove($row.Key);continue}
+        $free--
+        $lost
+    }
+}
+
+function Set-CoopRoomRows($Ui,$View,[string]$Role,[string]$Language){
+    $de=$Language -ceq 'de'
+    $rows=@(Get-CoopRoomRows $Ui $View $Role $Language)
+    $items=$Ui.List.Items
+    $previous=$Ui.RoomRows
+    $selected=$Ui.List.SelectedIndex
+    $Ui.RoomRows=$rows
+    $index=0
+    foreach($player in $rows){
+        $label=if($player.Role -ceq 'Guest'){if($de){'Gast'}elseif($Language -eq 'ru'){'Гость'}elseif($Language -eq 'es'){'Invitado'}elseif($Language -eq 'pt'){'Convidado'}else{'Guest'}}
+               elseif($Language -eq 'ru'){'Хост'}elseif($Language -eq 'es'){'Anfitrión'}elseif($Language -eq 'pt'){'Anfitrião'}else{'Host'}
+        if($player.Own){$label+=' •'}
+        $ip=if($Role -ceq 'Host' -and !$player.Own){$player.Address}else{'—'}
+        $ack=if($player.Lost){Get-CoopDashText missing $Language}elseif(!$player.Live){Get-CoopDashText wait $Language}else{'OK'}
+        $seen=$ack+' · '+[int][Math]::Floor($player.Age)+' s'
+        $rtt=if($player.Role -ceq 'Guest'){Format-CoopLauncherRtt $player.Rtt $Language}else{'—'}
+        $row=@($player.Name,$label,$ip,$seen,$rtt,(Get-CoopDashText unknown $Language)) -join ' — '
+        if($items.Count -le $index){[void]$items.Add($row)}
+        elseif($items[$index] -cne $row){$items[$index]=$row}
+        $index++
+    }
+    while($items.Count -gt $index){$items.RemoveAt($items.Count-1)}
+    if($null -ne $selected -and $selected -ge 0 -and
+       ($selected -ge $rows.Count -or !$previous -or $previous[$selected].Key -cne $rows[$selected].Key -or
+        $previous[$selected].Address -cne $rows[$selected].Address)){$Ui.List.SelectedIndex=-1}
+    if($Ui.Remember){Update-CoopRememberButton $Ui $Language}
+}
+
+function Update-CoopRememberButton($Ui,[string]$Language){
+    $i=$Ui.List.SelectedIndex
+    $entry=if($i -ge 0 -and $i -lt $Ui.RoomRows.Count){$Ui.RoomRows[$i]}
+    $Ui.Remember.Enabled=[bool]($entry -and !$entry.Lost -and !$entry.Own -and $entry.Address)
+    $caption=if($entry -and $Ui.Saved -ceq ($entry.Key+'/'+$entry.Address)){'saved'}else{'save'}
+    $Ui.Remember.Text=Get-CoopDashText $caption $Language
+}
+
+function Save-CoopRoomPlayer($Entry,$View,[string]$Path,[string]$HostIp){
+    if(!$View.Stamp -or $View.Close -or !$Entry -or $Entry.Own -or $Entry.Lost -or
+       $Entry.Name -ieq $View.Own -or !(Test-CoopLobbyName $Entry.Name)){return $false}
+    $match=@($View.Players|Where-Object {$_.Nickname -ceq $Entry.Name -and $_.Role -ceq $Entry.Role})
+    if($match.Count -ne 1){return $false}
+    $ip=if($Entry.Role -ceq 'Host'){$HostIp}else{$match[0].Address}
+    . (Join-Path $PSScriptRoot 'Coop-LauncherSettings.ps1')
+    if($Entry.Address -cne $ip -or !(Test-CoopFavoriteIp $ip)){return $false}
+    $data=Read-CoopJsonObject $Path
+    $list=@(Add-CoopHostFavorite $data.HostFavorites $Entry.Name $ip)
+    Merge-CoopJsonObject $Path @{HostFavorites=$list}
+    return $true
+}
+
 function Get-CoopLobbyStatus {
  param($Status,[ValidateRange(1,4)][int]$Expected,[datetime]$Now=[datetime]::UtcNow)
  # The garage also consumes Fresh and Players. A partial set must remain visible after launch.
- $view=[ordered]@{Players=@();Count=0;Expected=$Expected;Fresh=$false;CanStart=$false;CanJoin=$false
+ $view=[ordered]@{Players=@();ContactAge=@{};Count=0;Expected=$Expected;Fresh=$false;CanStart=$false;CanJoin=$false
      Reason='waiting';Close=$false;Session='';Stamp='';Own='';Source='launcher-contacts-not-native-game'}
  if(!$Status -or $Status.Active -isnot [bool] -or !$Status.Active -or !$Status.UpdatedAt){return $view}
  try{
@@ -55,6 +201,7 @@ function Get-CoopLobbyStatus {
   }
   $name=$person.Nickname
   if($names.ContainsKey($name)){$ambiguous[$name]=$true}
+  $view.ContactAge[$person.Role+'/'+$name]=$elapsed
   $names[$name]=$person
  }
  foreach($name in $ambiguous.psbase.Keys){$names.Remove($name)}
@@ -211,7 +358,15 @@ function Get-CoopLobbyMessage {
   'running' {if($de){'Der Host hat die Runde gestartet.'}elseif($Language -eq 'ru'){'Хост начал сеанс.'}elseif($Language -eq 'es'){'El anfitrión ha iniciado la sesión.'}elseif($Language -eq 'pt'){'O anfitrião iniciou a sessão.'}else{'The host started the session.'}}
   'changed' {if($de){'Die Liste hat sich geändert. Prüfe sie und klicke erneut auf Starten.'}elseif($Language -eq 'ru'){'Список изменился. Проверьте его и снова нажмите «Начать».'}elseif($Language -eq 'es'){'La lista ha cambiado. Revísala y vuelve a pulsar «Iniciar».'}elseif($Language -eq 'pt'){'A lista mudou. Confira e clique em “Iniciar” de novo.'}else{'The list changed. Check it and click Start again.'}}
   'missing' {
-   if($View.Count -eq 2 -and $View.Expected -gt 2){
+   if($View.Count -eq 3 -and $View.Expected -eq 4){
+    switch($Language){
+     'de' {'Ihr seid zu dritt? Brecht ab. Der Host wählt bei „Erwartete Spieler“ 3 und startet neu.'}
+     'ru' {'Играете втроём? Отмените запуск. Хосту нужно выбрать 3 игроков и начать заново.'}
+     'es' {'¿Sois tres? Cancelad. El anfitrión debe elegir 3 jugadores y volver a iniciar.'}
+     'pt' {'São três? Cancelem. O anfitrião deve escolher 3 jogadores e iniciar de novo.'}
+     default {'Playing as three? Cancel. The host sets Expected players to 3 and starts again.'}
+    }
+   }elseif($View.Count -eq 2 -and $View.Expected -gt 2){
     if($de){'Für zwei Spieler abbrechen. Der Host wählt „Erwartete Spieler“ 2 und startet neu.'}
     elseif($Language -eq 'ru'){'Для игры вдвоём отмените запуск. Хосту нужно задать «Число игроков» равным 2 и начать заново.'}elseif($Language -eq 'es'){'Para jugar entre dos, cancela. El anfitrión debe poner «N.º de jugadores» en 2 y volver a iniciar.'}elseif($Language -eq 'pt'){'Para jogar em dupla, cancele. O anfitrião deve definir “Nº de jogadores” como 2 e iniciar de novo.'}else{'To play as two, cancel. The host sets Expected players to 2 and starts again.'}
    }elseif($de){'Warte auf die übrigen Spieler. Die gewählte Zahl schließt den Host ein.'}
@@ -287,20 +442,7 @@ function Update-CoopLobby {
    $Ui.LastReady=$view.Stamp
    if($Ui.Review){$view.Reason='changed'}
   }
-  $items=$Ui.List.Items
-  $index=0
-  foreach($player in $view.Players){
-   $label=if($player.Role -ceq 'Guest'){if($de){'Gast'}elseif($Language -eq 'ru'){'Гость'}elseif($Language -eq 'es'){'Invitado'}elseif($Language -eq 'pt'){'Convidado'}else{'Guest'}}
-          elseif($player.Role -ceq 'Host'){if($Language -eq 'ru'){'Хост'}elseif($Language -eq 'es'){'Anfitrión'}elseif($Language -eq 'pt'){'Anfitrião'}else{'Host'}}
-          else{$player.Role}
-   if($player.Nickname -ceq $view.Own){$label+=$(if($de){' (du)'}elseif($Language -eq 'ru'){' (вы)'}elseif($Language -eq 'es'){' (tú)'}elseif($Language -eq 'pt'){' (você)'}else{' (you)'})}
-   if($Role -ceq 'Host' -and $player.Role -ceq 'Guest'){$label+=' · '+$player.Address}
-   $row=$player.Nickname+' — '+$label+' — '+$player.Version
-   if($items.Count -le $index){[void]$items.Add($row)}
-   elseif($items[$index] -cne $row){$items[$index]=$row}
-   $index++
-  }
-  while($items.Count -gt $index){$items.RemoveAt($items.Count-1)}
+  Set-CoopRoomRows $Ui $view $Role $Language
   if($Ui.Capacity){
    $Ui.Capacity.Text=('{0} / {1}' -f $view.Count,$view.Expected)
    $Ui.Capacity.ForeColor=if($ready -or $view.Reason -ceq 'await-host'){[Drawing.Color]::FromArgb(131,220,174)}else{[Drawing.Color]::FromArgb(255,154,56)}
@@ -334,7 +476,7 @@ function Show-CoopLobby {
  param([string]$SessionFile,[ValidateSet('Host','Guest')][string]$Role,[ValidateSet('de','en','ru','es','pt')][string]$Language='en',[ValidateRange(1,4)][int]$Expected=2,[string]$HostDisplayAddress,[switch]$ValidateOnly,[string]$Screenshot)
  Add-Type -AssemblyName System.Windows.Forms,System.Drawing
  $de=$Language -eq 'de'
- # lobby. Keep the existing approval timer, close handler and selection.
+ # R9 lobby. Keep the existing approval timer, close handler and selection.
  $form=[Windows.Forms.Form]::new()
  $form.Text=if($de){'The Run Koop · Lobby'}elseif($Language -eq 'ru'){'The Run Кооператив · Лобби'}elseif($Language -eq 'es'){'The Run Cooperativo · Sala'}elseif($Language -eq 'pt'){'The Run Cooperativo · Sala'}else{'The Run Co-op · Lobby'}
  $form.StartPosition='CenterScreen'
@@ -343,7 +485,7 @@ function Show-CoopLobby {
  $form.AutoScaleMode='Dpi'
  $form.FormBorderStyle='FixedDialog'
  $form.MaximizeBox=$false
- $form.ClientSize=[Drawing.Size]::new(676,530)
+ $form.ClientSize=[Drawing.Size]::new(860,530)
  $form.BackColor=[Drawing.Color]::FromArgb(19,20,24)
  $form.ForeColor=[Drawing.Color]::FromArgb(245,245,247)
  $muted=[Drawing.Color]::FromArgb(185,190,202)
@@ -370,22 +512,22 @@ function Show-CoopLobby {
     $form.Controls.Add($button)
     return $button
  }
- $badge=New-RoomLabel 26 15 280 24 $orange $(if($Role -ceq 'Host'){if($Language -eq 'ru'){'ХОСТ  /  0.7.22-TEST'}elseif($Language -eq 'es'){'ANFITRIÓN  /  0.7.22-TEST'}elseif($Language -eq 'pt'){'ANFITRIÃO  /  0.7.22-TEST'}else{'HOST  /  0.7.22-TEST'}}elseif($de){'GAST  /  0.7.22-TEST'}elseif($Language -eq 'ru'){'ГОСТЬ  /  0.7.22-TEST'}elseif($Language -eq 'es'){'INVITADO  /  0.7.22-TEST'}elseif($Language -eq 'pt'){'CONVIDADO  /  0.7.22-TEST'}else{'GUEST  /  0.7.22-TEST'})
+ $badge=New-RoomLabel 26 15 280 24 $orange $(if($Role -ceq 'Host'){if($Language -eq 'ru'){'ХОСТ  /  0.7.23-TEST'}elseif($Language -eq 'es'){'ANFITRIÓN  /  0.7.23-TEST'}elseif($Language -eq 'pt'){'ANFITRIÃO  /  0.7.23-TEST'}else{'HOST  /  0.7.23-TEST'}}elseif($de){'GAST  /  0.7.23-TEST'}elseif($Language -eq 'ru'){'ГОСТЬ  /  0.7.23-TEST'}elseif($Language -eq 'es'){'INVITADO  /  0.7.23-TEST'}elseif($Language -eq 'pt'){'CONVIDADO  /  0.7.23-TEST'}else{'GUEST  /  0.7.23-TEST'})
  $badge.Font=[Drawing.Font]::new('Segoe UI Semibold',10)
  $heading=New-RoomLabel 24 40 488 46 $form.ForeColor $(if($de){'Gemeinsam starten'}elseif($Language -eq 'ru'){'Совместный старт'}elseif($Language -eq 'es'){'Inicio conjunto'}elseif($Language -eq 'pt'){'Iniciar em grupo'}else{'Start together'})
  $heading.Font=[Drawing.Font]::new('Segoe UI Semibold',21)
- $capacity=New-RoomLabel 530 35 120 48 $orange '—'
+ $capacity=New-RoomLabel 714 35 120 48 $orange '—'
  $capacity.TextAlign='MiddleRight'
  $capacity.Font=[Drawing.Font]::new('Segoe UI Semibold',20)
- $caption=New-RoomLabel 27 93 90 38 $muted $(if($de){'Host-IP'}elseif($Language -eq 'ru'){'IP хоста'}elseif($Language -eq 'es'){'IP del anfitrión'}elseif($Language -eq 'pt'){'IP do anfitrião'}else{'Host IP'})
+ $caption=New-RoomLabel 27 93 144 38 $muted $(if($de){'Host-IP'}elseif($Language -eq 'ru'){'IP хоста'}elseif($Language -eq 'es'){'IP del anfitrión'}elseif($Language -eq 'pt'){'IP do anfitrião'}else{'Host IP'})
  $addresses=@(Get-CoopRoomAddresses $HostDisplayAddress)
- $copy=New-RoomButton 517 93 133 38 $(if($de){'IP kopieren'}elseif($Language -eq 'ru'){'Копировать IP'}elseif($Language -eq 'es'){'Copiar IP'}elseif($Language -eq 'pt'){'Copiar IP'}else{'Copy IP'})
+ $copy=New-RoomButton 697 93 137 38 $(if($de){'IP kopieren'}elseif($Language -eq 'ru'){'Копировать IP'}elseif($Language -eq 'es'){'Copiar IP'}elseif($Language -eq 'pt'){'Copiar IP'}else{'Copy IP'})
  $copy.Enabled=$addresses.Count -eq 1
  if($addresses.Count -gt 1){
     $address=[Windows.Forms.ComboBox]::new()
     $address.DropDownStyle='DropDownList'
     $address.FlatStyle='Flat'
-    $address.SetBounds(114,98,390,30)
+    $address.SetBounds(176,98,506,30)
     $address.BackColor=$panel
     $address.ForeColor=$form.ForeColor
     [void]$address.Items.Add($(if($de){'Host-IP auswählen'}elseif($Language -eq 'ru'){'Выберите IP хоста'}elseif($Language -eq 'es'){'Elige la IP del anfitrión'}elseif($Language -eq 'pt'){'Escolha o IP do anfitrião'}else{'Choose host IP'}))
@@ -397,7 +539,7 @@ function Show-CoopLobby {
     })
     $form.Controls.Add($address)
  }else{
-    $address=New-RoomLabel 114 93 390 38 $form.ForeColor $(if($addresses.Count){$addresses[0]}else{'—'})
+    $address=New-RoomLabel 176 93 506 38 $form.ForeColor $(if($addresses.Count){$addresses[0]}else{'—'})
     $address.AutoEllipsis=$true
  }
  $address.Font=[Drawing.Font]::new('Consolas',12)
@@ -408,15 +550,18 @@ function Show-CoopLobby {
        $copy.Text=if($de){'Kopiert'}elseif($Language -eq 'ru'){'Скопировано'}elseif($Language -eq 'es'){'IP copiada'}elseif($Language -eq 'pt'){'IP copiado'}else{'Copied'}
     }catch{$copy.Text=if($de){'Erneut versuchen'}elseif($Language -eq 'ru'){'Повторить'}elseif($Language -eq 'es'){'Reintentar'}elseif($Language -eq 'pt'){'Tentar de novo'}else{'Try again'}}
  })
- $colName=New-RoomLabel 40 145 228 29 $muted $(if($de){'SPIELER'}elseif($Language -eq 'ru'){'ИГРОК'}elseif($Language -eq 'es'){'JUGADOR'}elseif($Language -eq 'pt'){'JOGADOR'}else{'PLAYER'})
- $colRole=New-RoomLabel 273 145 161 29 $muted $(if($de){'ROLLE'}elseif($Language -eq 'ru'){'РОЛЬ'}elseif($Language -eq 'es'){'ROL'}elseif($Language -eq 'pt'){'FUNÇÃO'}else{'ROLE'})
- $colDetail=New-RoomLabel 442 145 195 29 $muted $(if($Role -eq 'Host'){'IPv4'}elseif($de){'PAKET'}elseif($Language -eq 'ru'){'ПАКЕТ'}elseif($Language -eq 'es'){'PAQUETE'}elseif($Language -eq 'pt'){'PACOTE'}else{'PACKAGE'})
+ $colName=New-RoomLabel 40 145 150 29 $muted $(if($de){'SPIELER'}elseif($Language -eq 'ru'){'ИГРОК'}elseif($Language -eq 'es'){'JUGADOR'}elseif($Language -eq 'pt'){'JOGADOR'}else{'PLAYER'})
+ $colRole=New-RoomLabel 195 145 85 29 $muted $(if($de){'ROLLE'}elseif($Language -eq 'ru'){'РОЛЬ'}elseif($Language -eq 'es'){'ROL'}elseif($Language -eq 'pt'){'FUNÇÃO'}else{'ROLE'})
+ $colDetail=New-RoomLabel 285 145 135 29 $muted 'IPv4'
+ $contact=New-RoomLabel 425 145 120 29 $muted (Get-CoopDashText contact $Language)
+ $latency=New-RoomLabel 550 145 150 29 $muted 'RTT · HOST'
+ $native=New-RoomLabel 705 145 129 29 $muted (Get-CoopDashText game $Language)
  $list=[Windows.Forms.ListBox]::new()
  $list.DrawMode='OwnerDrawFixed'
  $list.BorderStyle='None'
  $list.IntegralHeight=$false
  $list.ItemHeight=44
- $list.SetBounds(26,175,624,176)
+ $list.SetBounds(26,175,808,176)
  $list.BackColor=$panel
  $list.ForeColor=$form.ForeColor
  $list.AccessibleName=if($de){'Bestätigte Launcher-Kontakte'}elseif($Language -eq 'ru'){'Контакты, подтверждённые лаунчером'}elseif($Language -eq 'es'){'Contactos confirmados en el lanzador'}elseif($Language -eq 'pt'){'Contatos confirmados no inicializador'}else{'Confirmed launcher contacts'}
@@ -424,31 +569,32 @@ function Show-CoopLobby {
  $list.Add_DrawItem({
     param($source,$line)
     if($line.Index -lt 0 -or $line.Index -ge $source.Items.Count){return}
-    $parts=([string]$source.Items[$line.Index]) -split ' — ',3
-    if($parts.Count -ne 3){return}
-    $tag=$parts[1] -split ' · ',2
-    $right=if($Role -ne 'Host'){$parts[2]}elseif($tag.Count -gt 1){$tag[1]}else{'—'}
+    $labels=([string]$source.Items[$line.Index]) -split ' — ',6
+    if($labels.Count -ne 6){return}
     $area=$line.Bounds
     $color=if($line.State -band [Windows.Forms.DrawItemState]::Selected){[Drawing.Color]::FromArgb(61,62,69)}
            elseif($line.Index % 2){[Drawing.Color]::FromArgb(37,39,47)}else{$source.BackColor}
     $bg=[Drawing.SolidBrush]::new($color)
     try{$line.Graphics.FillRectangle($bg,$area)}finally{$bg.Dispose()}
     $flags=[Windows.Forms.TextFormatFlags]'SingleLine, VerticalCenter, EndEllipsis, NoPrefix, NoPadding'
-    $scale=$area.Width/624.0
-    $labels=@($parts[0],$tag[0],$right)
-    $cols=@(14,247,416,616)
-    for($i=0;$i -lt 3;$i++){
+    $scale=$area.Width/808.0
+    $cols=@(14,169,259,399,524,679,804)
+    for($i=0;$i -lt 6;$i++){
         $region=[Drawing.Rectangle]::new([int]($cols[$i]*$scale),$area.Y,[int](($cols[$i+1]-$cols[$i]-9)*$scale),$area.Height)
-        $ink=if($i -eq 0){$source.ForeColor}elseif($i -eq 1 -and $line.Index -eq 0){$orange}else{$muted}
+        $ink=if($i -eq 0){$source.ForeColor}
+             elseif($i -eq 3){if($labels[3].StartsWith('OK')){[Drawing.Color]::FromArgb(131,220,174)}else{$orange}}
+             else{$muted}
         [Windows.Forms.TextRenderer]::DrawText($line.Graphics,[string]$labels[$i],$source.Font,$region,$ink,$flags)
     }
     $line.DrawFocusRectangle()
  })
  $form.Add_Load({$list.ItemHeight=[Math]::Max(1,[int][Math]::Floor($list.ClientSize.Height/4.0))})
- $summary=New-RoomLabel 26 358 624 66 $form.ForeColor ''
+ $summary=New-RoomLabel 26 358 808 66 $form.ForeColor ''
  $summary.AccessibleName=if($de){'Sitzungsstatus'}elseif($Language -eq 'ru'){'Состояние сеанса'}elseif($Language -eq 'es'){'Estado de la sesión'}elseif($Language -eq 'pt'){'Status da sessão'}else{'Session status'}
- $hint=New-RoomLabel 26 424 624 26 $muted $(if($de){'Der Launcher prüft die Kontakte. Das Spiel verbindet sich erst nach dem Start.'}elseif($Language -eq 'ru'){'Лаунчер проверяет связь. Игра подключится после старта.'}elseif($Language -eq 'es'){'El lanzador comprueba los contactos. El juego se conecta al iniciar la sesión.'}elseif($Language -eq 'pt'){'O inicializador verifica os contatos. O jogo se conecta após o início da sessão.'}else{'The launcher checks contacts here. The game connects after Start.'})
- $start=New-RoomButton 474 464 176 42 $(if($de){'Starten'}elseif($Language -eq 'ru'){'Начать'}elseif($Language -eq 'es'){'Iniciar'}elseif($Language -eq 'pt'){'Iniciar'}else{'Start'})
+ $hint=New-RoomLabel 26 424 808 26 $muted (Get-CoopDashText hint $Language)
+ $remember=New-RoomButton 193 464 235 42 (Get-CoopDashText save $Language)
+ $remember.Enabled=$false
+ $start=New-RoomButton 658 464 176 42 $(if($de){'Starten'}elseif($Language -eq 'ru'){'Начать'}elseif($Language -eq 'es'){'Iniciar'}elseif($Language -eq 'pt'){'Iniciar'}else{'Start'})
  $start.BackColor=$orange
  $start.ForeColor=[Drawing.Color]::FromArgb(23,23,26)
  $start.FlatAppearance.BorderSize=0
@@ -458,7 +604,23 @@ function Show-CoopLobby {
  $cancel.DialogResult=[Windows.Forms.DialogResult]::Cancel
  $form.CancelButton=$cancel
  $statusPath=Join-Path ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($SessionFile))) 'session-status.json'
- $ui=@{Capacity=$capacity;Start=$start;List=$list;Summary=$summary;Form=$form;Shown='';Approved=$null}
+ $ui=@{Capacity=$capacity;Start=$start;List=$list;Summary=$summary;Form=$form;Shown='';Approved=$null
+       Remember=$remember;HostIp=$(if($Role -ceq 'Guest' -and $addresses.Count -eq 1){$addresses[0]})}
+ $list.Add_SelectedIndexChanged({Update-CoopRememberButton $ui $Language})
+ $remember.Add_Click({
+    if($list.SelectedIndex -lt 0){return}
+    $entry=$ui.RoomRows[$list.SelectedIndex]
+    try{
+       $snapshot=Read-CoopLobbySnapshot $SessionFile $statusPath $Role $Expected
+       $path=Join-Path $script:CoopStateRoot 'launcher.json'
+       if($snapshot.Session -ceq $ui.Room -and (Save-CoopRoomPlayer $entry $snapshot $path $ui.HostIp)){
+          $ui.Saved=$entry.Key+'/'+$entry.Address
+          Update-CoopRememberButton $ui $Language
+          return
+       }
+    }catch{}
+    [void][Windows.Forms.MessageBox]::Show($form,(Get-CoopDashText failed $Language),$form.Text)
+ })
  $start.Add_Click({Update-CoopLobby $ui $SessionFile $statusPath $Role $Expected $Language -Click})
  $timer=[Windows.Forms.Timer]::new();$timer.Interval=1000
  $timer.Add_Tick({Update-CoopLobby $ui $SessionFile $statusPath $Role $Expected $Language})
@@ -478,7 +640,7 @@ function Show-CoopLobby {
  }finally{$timer.Stop();$timer.Dispose();$form.Dispose()}
 }
 
-# - pure presentation. Never approve a connection from a short code.
+# R9 - pure presentation. Never approve a connection from a short code.
 function Get-CoopRoomAddresses([string]$Display){
     # Start-Coop can send more than one Radmin address in one string.
     $seen=@{}

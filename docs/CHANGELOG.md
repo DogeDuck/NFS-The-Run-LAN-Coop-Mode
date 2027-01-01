@@ -1,3 +1,68 @@
+# v0.7.23-TEST – Gemeinsam aus der Zwischensequenz
+
+**Work in Progress.** Sichert eure Spielstände und installiert dieselbe Version auf allen PCs. Der Host zählt bei der Spielerzahl mit. Zu zweit wählt ihr **2**.
+
+## Start und Steuerung
+
+- In **6.3, Independence Pass**, bleibt die zusätzliche Fahr-KI der Mod während des Lawinen-Intros aus. Zuvor konnte sie den Gast schon während des Films über einen Kilometer vorausfahren lassen.
+- In **10.5, Chicago**, behält der erkannte Host den ursprünglichen Startplatz. Die Mod ordnet Gäste jeweils acht Meter dahinter an. Beim automatischen Nachholen prüft sie auf belegte Plätze und aktiviert vor dem Versetzen mindestens fünf Sekunden Schutz vor Fahrzeugkontakten. Wände und Hindernisse bleiben gefährlich.
+- Unter **Nachholen bei Rückstand** wählt jeder für sein Auto 60 m (Standard), 90 m, 120 m oder Aus. Die Hilfe für ein während der Szene stehen gebliebenes Auto bleibt aktiv.
+- In **3.3 und 10.5** laufen die Fristen zur Rückgabe der Steuerung auch bei geöffnetem Pausenmenü weiter. Die zusätzliche Lenkhilfe ist an die bestätigte Pausen-KI gebunden.
+
+## QTEs, Licht und Gegner
+
+- Die Mod hält kurze Tastendrücke des Hosts für die Übertragung fest, auch wenn er den Stick bewegt hält. Beim erkannten QTE-Neustart verwirft der Gast die letzte gespeicherte Eingabe. Die Synchronisierung ist weiterhin unvollständig.
+- Im Dach-Intro versucht die Mod erneut, Jack einzublenden, falls sein Modell noch fehlt. Beim Übergang zur Zug-QTE prüft sie frühe Ladebestätigungen erneut.
+- Scheinwerfer und Polizeilichter können verspätet geladene Lampen berücksichtigen. In sieben Duellen soll über dem erkannten Boss derselbe Name stehen wie in der Rangliste.
+
+## Launcher und Garage
+
+- Die Lobby zeigt den letzten Kontakt zum Launcher und dessen Antwortzeit. Über **Lokal merken** speichert ihr bis zu zehn Mitspieler auf diesem PC. Gäste prüfen die Version vor Änderungen an ihren lokalen Einstellungen.
+- Die Garage unterscheidet die gewünschte Auswahl vom bestätigten Fahrzeugstart. Ist keine Bestätigung verfügbar, bleibt das tatsächlich gestartete Auto unbekannt. Wählt euer Auto in der Garage, bestätigt die Wahl und lasst die Garagen offen. Meidet Tankstellen.
+- Die Sitzungsübersicht zeigt verfügbare Rennzeiten und einen Verlauf. Die freiwillige Diagnose ermöglicht einen lokalen Fehlerbericht. Reparatur und Update sperren gleichzeitige Änderungen im Spielordner und prüfen Sicherungen genauer.
+
+## Bekannte Probleme
+
+- In **2.2, Altamont Pass**, kann Jack bei einem Spieler fehlen und der Gast nach dem Intro weit voraus sein. Beim lokalen Test brachte **Restart Event** beide wieder zusammen.
+- In **1.51** kann ein pausierter Gast vor der ersten Kuppe stehen bleiben. In **10.5** können die Ansichten nach einer Pause voneinander abweichen. Vor der Zug-QTE kann das Bild rund zehn Sekunden schwarz bleiben.
+- In **11.4** kann ein Unfall während der Helikopterszene weiter zu „Wasted“ führen. Kameras und Lichter können auf beiden PCs unterschiedlich aussehen.
+
+Wir haben einzelne Missionen mit zwei Spielfenstern auf einem PC getestet. Beim langen Intro in 6.3 blieb die zusätzliche KI in beiden Fenstern aus. Den Abstand bei der Freigabe haben wir dort nicht gemessen. Separate PCs, drei oder vier echte Spieler und die vollständige Kampagne stehen noch aus.
+
+
+# v0.7.23-TEST – Getting back on the road after cutscenes
+
+**Work in Progress.** Back up your saves and install the same version on every PC. Include the host in the player count. Choose **2** for two people.
+
+## Starts and control
+
+- In **6.3, Independence Pass**, the mod leaves its extra driving AI off during the avalanche intro. Previously it could drive the guest over a kilometre ahead while the host was still watching the scene.
+- In **10.5, Chicago**, the mod keeps the identified host in the original starting slot and places guests eight metres apart behind the host. Automatic catch-up checks for occupied spots and activates at least five seconds of protection against vehicle contact before moving the car. Walls and obstacles can still cause crashes.
+- Each player can set **Catch-up when trailing** to 60 m (default), 90 m, 120 m or Off. A separate recovery option stays active for a car that got stuck during the scene.
+- In **3.3 and 10.5**, timers for returning control keep running while the pause menu is open. Extra steering assistance only applies when the pause AI has taken over.
+
+## QTEs, lights and opponents
+
+- The mod captures short button taps for transmission even when the host holds the stick in a direction. When it detects a QTE restart, the guest discards the last stored input. QTE sync remains incomplete.
+- During the rooftop intro, the mod tries to show Jack again if his model is still missing. It also checks early loading confirmations again on the way to the train QTE.
+- Headlights and police lights can pick up existing requests when the lights load late. In seven duels, the name above an identified boss should match the standings.
+
+## Launcher and garage
+
+- The lobby shows the last launcher contact and response time. Choose **Save locally** to remember up to ten players on this PC. Guests check versions before applying changes to local settings.
+- The garage distinguishes a requested car from a confirmed spawn. When confirmation is unavailable, the actual car stays unknown. Pick your car in the garage, apply your choice and leave the garages open. Avoid gas stations.
+- The session overview shows available race times and session history. Optional diagnostics let you save a local bug report. Repairs and updates block simultaneous changes to the game folder and check backups more closely.
+
+## Known issues
+
+- In **2.2, Altamont Pass**, Jack can disappear on one screen and the guest can start far ahead after the intro. In a local test, **Restart Event** brought the cars back together.
+- In **1.51**, a paused guest can stop before the first hill. In **10.5**, players may see different car positions after pausing. The screen can stay black for about ten seconds before the train QTE.
+- In **11.4**, a crash during the helicopter scene can still cause a “Wasted” result. Cameras and lights can look different on each PC.
+
+We tested selected missions with two game windows on one PC. The extra AI stayed off on both sides during the full 6.3 intro. We did not measure the gap at handoff in that run. Separate PCs, three or four live players and the full campaign still need testing.
+
+---
+
 # v0.7.22-TEST – Garage, Lobby und Zwischensequenzen
 
 **Installiert auf allen PCs dieselbe Version.** Die Spielerzahl zählt den Host mit. Zu zweit wählt ihr **2**.

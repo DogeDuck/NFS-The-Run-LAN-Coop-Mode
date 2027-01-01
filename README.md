@@ -13,9 +13,9 @@ Play Need for Speed: The Run's story together over LAN or VPN, with a shared lau
 
 **Work in Progress**
 
-**[Download Setup.exe · v0.7.22-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.exe)**
+**[Download Setup.exe · v0.7.23-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.23-TEST/TheRun-Coop-v0.7.23-TEST-Setup.exe)**
 
-[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.22-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
+[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.23-TEST/TheRun-Coop-v0.7.23-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.23-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
 
 </div>
 
@@ -39,7 +39,7 @@ Host / Join / Solo, remembered connection settings, host difficulty, player coun
 
 ![The v0.7.21 garage in English](docs/showcase/garage-current.png)
 
-Pick your own car, style pack and paint. Save favorites and vehicle presets for later races. The interface previews show v0.7.21 before connecting. The finish image shows both players in our latest local test.
+Pick your own car, style pack and paint. Save favorites and vehicle presets for later races. The interface previews show v0.7.21 before connecting. The finish image shows both players in the linked Stage 3.3 run.
 
 ## What's included
 
@@ -60,17 +60,18 @@ Pick your own car, style pack and paint. Save favorites and vehicle presets for 
 
 [All mods and extras](docs/MODS.md) · [Add-ons](docs/ADDONS.md) · [Updates and difficulty](docs/UPDATES-DIFFICULTY.md)
 
-## What's new in 0.7.22?
+## What's new in 0.7.23?
 
-- **Two drivers, two cars.** The garage can reconfirm your choice across brief loading gaps. In our local run of 3.3, the host started in a McLaren MP4-12C and the guest in a Lamborghini Sesto Elemento.
-- **Starting together.** The lobby waits at least 12 seconds for a stable group before the host can start. New checks help protect steering, speed and collision recovery around selected cutscenes and restarts.
-- **More control.** The host can try different traffic levels for one session. Players can hide the standings. Traffic synchronization on separate PCs still needs testing.
+- **Chicago and Independence Pass.** Guests now have separate starting positions in the Chicago police chase. The avalanche intro in 6.3 no longer requests extra driving AI.
+- **Returning to the race.** The mod checks for a free spot before moving a car back into the group. You can adjust catch-up distance in the launcher.
+- **Playing together.** Short QTE taps are easier to pass on while holding a direction. The garage shows when a car choice is still pending. The launcher can save contacts locally and display race times when available.
 
-We tested the game builds and garage on **one PC with two clients**. The public lobby countdown was tested offline. [Full patch notes](docs/PATCH-NOTES-EN.md)
+We tested with two clients on one PC. The launcher update and installer checks ran offline. [Full patch notes](docs/PATCH-NOTES-EN.md)
 
 ### Known issues
 
-- Story scenes and QTE synchronization remain experimental; the guest intro in **1.51** still needs work.
+- In **2.2 Altamont Pass**, the guest may start far ahead after the intro. **Restart Event** brought the cars together in our two-client test.
+- Jack can disappear on one screen. QTE sync, the guest intro in **1.51** and control after some cutscenes still need work.
 - The host's headlights can appear off to guests.
 - Fullscreen can cause short freezes; try windowed mode.
 - Completing the entire campaign and playing on three or four PCs are not yet verified.
@@ -79,7 +80,7 @@ We tested the game builds and garage on **one PC with two clients**. The public 
 
 ## Auf Deutsch
 
-In **0.7.22-TEST** haben wir die Fahrzeugauswahl beim Laden, den gemeinsamen Start und den Kollisionsschutz nach einzelnen Szenen überarbeitet. Der Host kann den Verkehr pro Sitzung einstellen. Cutscenes und QTEs funktionieren weiterhin nicht durchgehend zuverlässig.
+**0.7.23-TEST** ändert die Startplätze in Chicago, die Fahr-KI im Lawinen-Intro und die Übertragung kurzer QTE-Eingaben. In 2.2 kann der Gast nach der Szene weit voraus sein. Im lokalen Test brachte **Restart Event** beide wieder zusammen. Die Mod ist weiterhin in Entwicklung.
 
 **Setup.exe herunterladen**, Spielordner wählen und über **The Run Co-op** starten. Bei zwei Personen **2 erwartete Spieler** auswählen. Der Host startet nach dem Countdown in der Lobby. Wählt in beiden Garagen ein Auto, bestätigt die Wahl und lasst die Garagen offen. Nur der Host startet die Etappe.
 

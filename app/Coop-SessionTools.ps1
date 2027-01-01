@@ -71,6 +71,9 @@ function Invoke-CoopPeerRequest {
   elseif(!$State.Peers.ContainsKey($key) -and $State.Peers.Count -ge ($State.MaxPlayers-1)){$status='full'}
   elseif($Request.Kind -ceq 'hello'){
    $State.Peers[$key]=@{Nickname=$Request.Nickname;Address=$RemoteAddress;Seen=$Now;Version=$Request.Version}
+   if(Test-CoopLauncherRtt $Request.LauncherRttMs){
+    $State.Peers[$key]['LauncherRttMs']=$Request.LauncherRttMs
+   }
    # Keep only successful hello identities until the server actually starts.
    # The live rows may expire between the click and the next helper sample.
    if(!$State.Contains('Approved')){
@@ -80,7 +83,7 @@ function Invoke-CoopPeerRequest {
   }
  }
  $peers=@([ordered]@{Nickname=$State.Nickname;Role='Host';Version=$State.Version;SeenAt=$Now.ToString('o')})
- foreach($peer in $State.Peers.Values){$peers+= [ordered]@{Nickname=$peer.Nickname;Role='Guest';Version=$peer.Version;Address=$peer.Address;SeenAt=$peer.Seen.ToString('o')}}
+ foreach($peer in $State.Peers.Values){$peers+= [ordered]@{Nickname=$peer.Nickname;Role='Guest';Version=$peer.Version;Address=$peer.Address;LauncherRttMs=$peer.LauncherRttMs;SeenAt=$peer.Seen.ToString('o')}}
  $peerReply=[ordered]@{Protocol=1;Kind=$Request.Kind;Status=$status;Version=$State.Version;Compatibility=$State.Compatibility;Session=$State.Session;MaxPlayers=$State.MaxPlayers;Difficulty=$State.Difficulty;HostNickname=$State.Nickname;Phase=$State.Phase;Players=$peers;Source='launcher-heartbeats-not-native-race-state'}
  if($State.Contains('FixServer')){$peerReply['FixServer']=[string]$State['FixServer']}   # 25.11.: Server-Buchstaben des Host-Servers (W braucht I)
  # Poll only after the existing approval and identity checks. One revision
@@ -177,6 +180,10 @@ function Set-CoopLobbyPhase($State,$Latest,$Record){
 }
 
 function Update-CoopPeerSample($Sample,$Record,$State,$Package,[string]$SessionFile,[bool]$Listening,[datetime]$When){
+ $previous=if($Sample.PeerStatus -ceq 'compatible' -and $Sample.LobbySession -ceq $Record.ExpectedSession -and
+              $Sample.HostNickname -ceq $Record.ExpectedHost -and $Sample.LobbyClientId -eq $Record.Client.Id -and
+              $Sample.LobbyClientStartTicks -eq $Record.Client.StartTicks){$Sample.LauncherRttMs}
+ $Sample['LauncherRttMs']=$null
  $Sample.LobbyClientId=$Record.Client.Id
  $Sample.LobbyClientStartTicks=$Record.Client.StartTicks
  $Sample.Players=@()
@@ -192,10 +199,21 @@ function Update-CoopPeerSample($Sample,$Record,$State,$Package,[string]$SessionF
   try{
    $request=@{Protocol=1;Kind='hello';ExpectedSession=$Record.ExpectedSession;Nickname=$Record.Nickname
               Version=$Package.Version;Compatibility=$Package.Compatibility}
+   if(Test-CoopLauncherRtt $previous){$request['LauncherRttMs']=$previous}
+   $elapsed=[Diagnostics.Stopwatch]::StartNew()
    $reply=Invoke-CoopPeerQuery ([string]$Record.HostAddress) $request
+   $elapsed.Stop()
    $Sample.PeerStatus=Get-CoopJoinStatus $reply $Package.Compatibility $Record.Nickname -ExpectedSession $Record.ExpectedSession -ExpectedHost $Record.ExpectedHost -ExpectedPlayers $Record.ExpectedPlayers -Version $Package.Version
    if($Sample.PeerStatus -ceq 'compatible'){
     $Sample.Players=@($reply.Players)
+    if(Test-CoopLauncherRtt $elapsed.ElapsedMilliseconds){
+     $Sample.LauncherRttMs=$elapsed.ElapsedMilliseconds
+     foreach($player in $Sample.Players){
+      if($player.Nickname -ceq $Record.Nickname -and $player -is [Collections.IDictionary]){
+       $player['LauncherRttMs']=$Sample.LauncherRttMs
+      }
+     }
+    }
     $Sample.Phase=$reply.Phase
     $Sample.HostDifficulty=$reply.Difficulty
     if($reply.GarageRevision -is [string] -and $reply.GarageRevision -cmatch '\A[0-9a-f]{32}\z'){

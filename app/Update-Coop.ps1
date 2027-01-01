@@ -59,7 +59,226 @@ function Assert-UpdatePackage([string]$Directory,[string]$Version){
     }
 }
 
+# An optional second check AFTER the installer and the package directory have
+# run their own error handlers. No restore script, INI, profiles or save paths.
+function Assert-CoopUpdateNode([string]$Path,[switch]$Directory) {
+    $full=[IO.Path]::GetFullPath($Path)
+    if($full -ine $Path -or $full -notmatch '^[A-Za-z]:\\' -or
+       $full -match '(?i)(^|\\)THERUNBACKUP(\\|$)'){throw 'Invalid recovery path.'}
+    $here=$full
+    do{
+        $node=Get-Item -LiteralPath $here -Force -ErrorAction Stop
+        if(($node.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $node.LinkType -or
+           $node.PSIsContainer -ne ($here -ine $full -or $Directory.IsPresent)){throw 'Invalid recovery object.'}
+        $here=[IO.Path]::GetDirectoryName($here)
+    }while($here)
+}
+
+function Get-CoopUpdateDigest([string]$Path) {
+    Assert-CoopUpdateNode $Path
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+}
+
+function Get-CoopUpdateRecord([string]$Path) {
+    Assert-CoopUpdateNode $Path
+    if((Get-Item -LiteralPath $Path -Force -ErrorAction Stop).Length -gt 4MB){throw 'Invalid update record.'}
+    $record=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($Path)) -Depth 16 -AsHashtable -NoEnumerate -ErrorAction Stop
+    if($record -isnot [Collections.IDictionary]){throw 'Invalid update record.'}
+    return $record
+}
+
+function Get-CoopUpdateBackupNames([string]$Root) {
+    if(!(Test-Path -LiteralPath $Root -ErrorAction Stop)){
+        Assert-CoopUpdateNode ([IO.Path]::GetDirectoryName($Root)) -Directory
+        return
+    }
+    Assert-CoopUpdateNode $Root -Directory
+    foreach($item in Get-ChildItem -LiteralPath $Root -Directory -Force -ErrorAction Stop){
+        if($item.Name -cmatch '\A[0-9]{8}-[0-9]{6}-[a-f0-9]{8}\z'){$item.Name}
+    }
+}
+
+function New-CoopUpdateCheckpoint([string]$Game,[string]$Current,[string]$Next,[string]$Version,
+                                  [string]$BackupRoot,[string]$Preflight) {
+    # Never infer the previous build from last-install.txt. Capture the old
+    # pair and the exact proposed changes before this one installer starts.
+    try{
+        $Game=[IO.Path]::GetFullPath($Game).TrimEnd('\')
+        $Current=[IO.Path]::GetFullPath($Current).TrimEnd('\')
+        if([IO.Path]::GetDirectoryName($Current) -ine $Game -or
+           [IO.Path]::GetFileName($BackupRoot) -cne 'InstallBackups'){return}
+        $before=Join-Path $Current 'package-manifest.json'
+        $previous=Get-CoopUpdateRecord $before
+        $after=Get-CoopUpdateRecord (Join-Path $Next 'package-manifest.json')
+        if($previous.version -isnot [string] -or $previous.version -cnotmatch '\A[0-9.]+-(?:TEST|EXPERIMENT)\z' -or
+           [IO.Path]::GetFileName($Current) -cne ('TheRun-Coop-v'+$previous.version) -or
+           $after.version -isnot [string] -or $after.version -cne $Version -or
+           $Version -cnotmatch '\A[0-9]+\.[0-9]+(?:\.[0-9]+)?-TEST\z'){return}
+        # The packaged audio helper prints this one line before the installer's
+        # JSON. Accept only this known prefix, never search arbitrary log output.
+        $Preflight=$Preflight.Trim()
+        $prefix='Audio patch: file versions and patch locations are compatible.'
+        if($Preflight.StartsWith($prefix,[StringComparison]::Ordinal)){
+            $Preflight=$Preflight.Substring($prefix.Length).TrimStart()
+        }
+        $probe=ConvertFrom-Json -InputObject $Preflight -Depth 8 -AsHashtable -NoEnumerate -ErrorAction Stop
+        if($probe -isnot [Collections.IDictionary] -or $probe.Status -cne 'verified' -or
+           $probe.GameDirectory -isnot [string] -or $probe.GameDirectory -ine $Game -or
+           $probe.Changes -isnot [array]){return}
+        $binaries=@('Need For Speed The Run.exe','NFSTR_Server.exe','dinput8.dll',
+                    'Scripts\NFSTR_LANOnlineHelper.asi','Scripts\NFSTR_DefinitiveEdition.asi')
+        $allowed=$binaries+@('Scripts\NFSTR_LANOnlineHelper.ini','Scripts\NFSTR_DefinitiveEdition.ini')
+        $files=[ordered]@{}
+        foreach($row in $probe.Changes){
+            $name=$row.RelativePath
+            if($name -isnot [string] -or $name -cnotin $allowed -or $files.Contains($name) -or
+               $row.AfterExists -isnot [bool] -or !$row.AfterExists -or
+               $row.AfterSha256 -isnot [string] -or $row.AfterSha256 -cnotmatch '\A[0-9A-Fa-f]{64}\z'){return}
+            $files[$name]=@{Next=$row.AfterSha256}
+        }
+        foreach($name in $binaries){
+            if(!$files.Contains($name)){return}
+            $file=$files[$name]
+            $file.Target=Join-Path $Game $name
+            $file.Old=Get-CoopUpdateDigest $file.Target
+        }
+        foreach($pair in @(@($binaries[0],'client_sha256'),@($binaries[1],'server_sha256'))){
+            $item=$files[$pair[0]]
+            $key=$pair[1]
+            if($previous[$key] -isnot [string] -or $previous[$key] -ine $item.Old -or
+               $after[$key] -isnot [string] -or $after[$key] -ine $item.Next){return}
+        }
+        return @{Game=$Game;Files=$files;Binaries=$binaries;Version=$Version;Root=$BackupRoot
+            Previous=@(Get-CoopUpdateBackupNames $BackupRoot);Manifest=$before;Digest=(Get-CoopUpdateDigest $before)}
+    }catch{return}
+}
+
+function Get-CoopUpdateRemainder($Checkpoint) {
+    if((Get-CoopUpdateDigest $Checkpoint.Manifest) -ine $Checkpoint.Digest){throw 'Previous package changed.'}
+    foreach($name in $Checkpoint.Binaries){
+        $item=$Checkpoint.Files[$name]
+        $actual=Get-CoopUpdateDigest $item.Target
+        if($actual -ieq $item.Old){continue}
+        if($actual -ine $item.Next){throw 'Unrecognized file after failure.'}
+        $name
+    }
+}
+
+function Get-CoopUpdateUndoSource($Checkpoint) {
+    $new=@(Get-CoopUpdateBackupNames $Checkpoint.Root|Where-Object {$_ -cnotin $Checkpoint.Previous})
+    if($new.Count -ne 1){throw 'No unique backup.'}
+    $folder=Join-Path $Checkpoint.Root $new[0]
+    $manifest=Get-CoopUpdateRecord (Join-Path $folder 'install-manifest.json')
+    if($manifest.Status -isnot [string] -or $manifest.Status -cnotin 'failed-rollback-attempted','backed-up' -or
+       $manifest.Version -isnot [string] -or $manifest.Version -cne $Checkpoint.Version -or
+       $manifest.GameDirectory -isnot [string] -or $manifest.GameDirectory -ine $Checkpoint.Game -or
+       $manifest.BackupDirectory -isnot [string] -or $manifest.BackupDirectory -ine $folder -or
+       $manifest.Files -isnot [array] -or $manifest.Files.Count -ne $Checkpoint.Files.psbase.Count){throw 'Wrong backup.'}
+    $seen=@{}
+    foreach($entry in $manifest.Files){
+        $name=$entry.RelativePath
+        if($name -isnot [string] -or $name -cnotin $Checkpoint.Files.psbase.Keys -or $seen.ContainsKey($name)){
+            throw 'Unexpected backup entry.'
+        }
+        $seen[$name]=$true
+        $expected=$Checkpoint.Files[$name]
+        if($entry.AfterExists -isnot [bool] -or !$entry.AfterExists -or
+           $entry.AfterSha256 -isnot [string] -or $entry.AfterSha256 -ine $expected.Next){throw 'Wrong update digest.'}
+        if($name -cnotin $Checkpoint.Binaries){continue}
+        if($entry.BeforeExists -isnot [bool] -or !$entry.BeforeExists -or
+           $entry.BeforeSha256 -isnot [string] -or $entry.BeforeSha256 -ine $expected.Old -or
+           (Get-CoopUpdateDigest (Join-Path $folder $name)) -ine $expected.Old){throw 'Wrong backup digest.'}
+    }
+    return $folder
+}
+
+function Undo-CoopFailedUpdate($Checkpoint) {
+    if(!$Checkpoint){return 'review'}
+    $staged=@{}
+    try{
+        Assert-UpdateGameClosed
+        $pending=@(Get-CoopUpdateRemainder $Checkpoint)
+        if(!$pending.Count){return 'intact'}
+        $folder=Get-CoopUpdateUndoSource $Checkpoint
+        # Stage every needed replacement first. Only these five existing binary
+        # paths are ever considered, and no path is taken from the backup JSON.
+        foreach($name in $pending){
+            $entry=$Checkpoint.Files[$name]
+            $temp=Join-Path ([IO.Path]::GetDirectoryName($entry.Target)) ([IO.Path]::GetRandomFileName())
+            $source=Join-Path $folder $name
+            Assert-CoopUpdateNode $source
+            Assert-CoopUpdateNode $entry.Target
+            [IO.File]::Copy($source,$temp,$false)
+            $staged[$name]=$temp
+            if((Get-CoopUpdateDigest $temp) -ine $entry.Old){throw 'Staged restore mismatch.'}
+        }
+        $now=@(Get-CoopUpdateRemainder $Checkpoint)
+        if(($now -join '|') -cne ($pending -join '|')){throw 'Concurrent update.'}
+        foreach($name in $pending){
+            $entry=$Checkpoint.Files[$name]
+            $temp=$staged[$name]
+            if((Get-CoopUpdateDigest $temp) -ine $entry.Old -or
+               (Get-CoopUpdateDigest $entry.Target) -ine $entry.Next){throw 'Concurrent edit.'}
+            Assert-UpdateGameClosed
+            [IO.File]::Replace($temp,$entry.Target,[NullString]::Value)
+            $staged.Remove($name)
+        }
+        if(@(Get-CoopUpdateRemainder $Checkpoint).Count){throw 'Incomplete recovery.'}
+        return 'recovered'
+    }catch{return 'review'}
+    finally{
+        foreach($name in $staged.psbase.Keys){
+            try{
+                $file=$staged[$name]
+                if((Get-CoopUpdateDigest $file) -ieq $Checkpoint.Files[$name].Old){
+                    Remove-Item -LiteralPath $file -Force -ErrorAction Stop
+                }
+            }catch{}
+        }
+    }
+}
+
+# One writer per local game directory across launcher, updater and setup.
+function Enter-CoopGameWrite([string]$GameDirectory) {
+ $path=[IO.Path]::GetFullPath($GameDirectory.Trim().Trim('"')).TrimEnd('\').ToUpperInvariant()
+ $sha=[Security.Cryptography.SHA256]::Create()
+ try{$id=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($path))).Replace('-','')}
+ finally{$sha.Dispose()}
+ # Fail immediately if another writer is active. Reclaim an abandoned mutex.
+ $mutex=[Threading.Mutex]::new($false,'Local\TheRunCoop-Write-'+$id)
+ $locked=$false
+ try{
+  try{$locked=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$locked=$true}
+  if(!$locked){throw 'COOP_WRITE_BUSY'}
+  return $mutex
+ }finally{if(!$locked){$mutex.Dispose()}}
+}
+function Exit-CoopGameWrite($Lock){
+ if($null -ne $Lock){try{$Lock.ReleaseMutex()}finally{$Lock.Dispose()}}
+}
+# Recheck the committed pair and the generated starter at the actual target.
+function Assert-CoopInstalledPair([string]$Game,[string]$Directory){
+ $index=Get-Content -LiteralPath (Join-Path $Directory 'package-manifest.json') -Raw -Encoding utf8 -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
+ $items=@($index.files|Where-Object {$_.path -ceq 'app/TheRunCoop-Starter.exe.payload'})
+ if($items.Count -ne 1){throw 'Starter missing from manifest.'}
+ $expected=@{
+  (Join-Path $Directory 'TheRunCoop-Starter.exe')=$items[0].sha256
+  (Join-Path $Game 'Need For Speed The Run.exe')=$index.client_sha256
+  (Join-Path $Game 'NFSTR_Server.exe')=$index.server_sha256
+ }
+ foreach($target in $expected.Keys){
+  $file=Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+  if(!$file -or $file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+     $expected[$target] -isnot [string] -or $expected[$target] -notmatch '^[0-9a-f]{64}\z' -or
+     (Get-FileHash -LiteralPath $target -Algorithm SHA256 -ErrorAction Stop).Hash -ine $expected[$target]){
+   throw ('Starter missing or installed file differs. '+[IO.Path]::GetFileName($target))
+  }
+ }
+}
 if($MyInvocation.InvocationName -eq '.'){return}
+$writeLock=$null
+$attempt=@{Started=$false;Completed=$false;Checkpoint=$null}
+
 
 try{
     $currentManifest=Get-Content -LiteralPath (Join-Path $CurrentPackageDirectory 'package-manifest.json') -Raw -Encoding utf8|ConvertFrom-Json
@@ -89,6 +308,7 @@ try{
     if(!$GameDirectory){throw 'UPDATE_MISSING_GAME'}
     $game=[IO.Path]::GetFullPath($GameDirectory.Trim('"')).TrimEnd('\')
     if($game.Split('\') -contains 'THERUNBACKUP' -or !(Test-Path -LiteralPath (Join-Path $game 'Need For Speed The Run.exe') -PathType Leaf)){throw 'UPDATE_MISSING_GAME'}
+    $writeLock=Enter-CoopGameWrite $game
     $updates=Join-Path $env:LOCALAPPDATA 'TheRunStoryCoop\Updates'
     $stage=Join-Path $updates ([Guid]::NewGuid().ToString('N'));[void][IO.Directory]::CreateDirectory($stage)
     $zip=Join-Path $stage 'package.zip'
@@ -142,18 +362,30 @@ try{
     $installPackage={
         param($directory)
         Assert-UpdateGameClosed
+        $attempt.Checkpoint=New-CoopUpdateCheckpoint $game $CurrentPackageDirectory $directory $latest.Version (Join-Path $state 'InstallBackups') ($preflight -join [Environment]::NewLine)
+        Assert-UpdateGameClosed
+        $attempt.Started=$true
         $log=& $pwsh -NoProfile -File (Join-Path $directory 'Install-Coop.ps1') -GameDirectory $game @freshArguments 2>&1
         $code=$LASTEXITCODE
         try{$log|Set-Content -LiteralPath (Join-Path $stage 'installer.log') -Encoding utf8}
         catch{Write-Warning ('installer.log - '+$_.Exception.Message)}
         if($code -ne 0){throw ('Installer failed. Check backups / Installation fehlgeschlagen. Sicherungen pruefen. '+$stage)}
+        Assert-CoopInstalledPair $game $directory
     }
     $published=Publish-CoopUpdatePackage -GameDirectory $game -SourcePackage $package -Version $latest.Version -CurrentPackageDirectory $CurrentPackageDirectory -VerifyPackage $verifyPackage -InstallPackage $installPackage
+    $attempt.Completed=$true
     $target=$published.PackageDirectory
     Save-UpdateResult @{Status='installed';Version=$latest.Version;PackageDirectory=$target;BackupDirectory=$stage;SaveRestore=$false}
 }catch{
     $message=$_.Exception.Message
     $status=if($message -eq 'UPDATE_GAME_RUNNING'){'game-running'}elseif($message -eq 'UPDATE_MISSING_GAME'){'missing-game'}elseif($Install){'failed'}else{'offline'}
-    Save-UpdateResult @{Status=$status;Error=$message}
+    $failure=@{Status=$status;Error=$message}
+    if($Install -and $attempt.Started -and !$attempt.Completed){
+        $failure.Recovery='review'
+        if($message -notlike '*Package rollback failed*'){
+            $failure.Recovery=Undo-CoopFailedUpdate $attempt.Checkpoint
+        }
+    }
+    Save-UpdateResult $failure
     if($Install){exit 1}
-}
+}finally{Exit-CoopGameWrite $writeLock}

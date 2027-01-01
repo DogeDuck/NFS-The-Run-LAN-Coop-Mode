@@ -2,6 +2,11 @@
 # Garage display only. Keep the original relay messages.
 . (Join-Path $PSScriptRoot 'Coop-Language.ps1')
 $script:GarageText=@{
+    'Fahrzeugwahl pausiert'='Car choice paused'
+    'Fahrzeugwahl nicht bestätigt'='Car choice unconfirmed'
+    'Bitte das gewünschte Auto im Rennen erneut übernehmen.'='Once in the race, apply your car choice again.'
+    'Warte auf Bestätigung. Lass die Garage offen.'='Waiting for confirmation. Keep the garage open.'
+    'Fahrzeugwahl wieder bestätigt.'='Car choice confirmed again.'
     'Favorit'='Favorite';'Nur Favoriten'='Favorites only';'Set speichern'='Save preset';'Set laden'='Load preset';'Set löschen'='Delete preset'
     'Fahrzeugset gespeichert.'='Vehicle preset saved.';'Fahrzeugset nicht gefunden.'='Vehicle preset not found.'
     'Fahrzeugset ausgewählt – mit Übernehmen bestätigen.'='Vehicle preset selected. Confirm with Apply.';'Fahrzeugset gelöscht.'='Vehicle preset deleted.'
@@ -99,6 +104,11 @@ $script:GaragePatterns=@(
     @('^(.+) mehrfach geladen\.$','{0} is loaded more than once.')
 )
 $script:GarageTranslations=@{
+    'Car choice paused'=@{ru='Выбор машины приостановлен'; es='Selección en pausa'; pt='Seleção pausada'}
+    'Car choice unconfirmed'=@{ru='Выбор машины не подтверждён'; es='Selección sin confirmar'; pt='Seleção sem confirmação'}
+    'Once in the race, apply your car choice again.'=@{ru='В гонке подтвердите выбор машины ещё раз.'; es='Vuelve a aplicar la selección en la carrera.'; pt='Na corrida, aplique a seleção de novo.'}
+    'Waiting for confirmation. Keep the garage open.'=@{ru='Ждём подтверждения. Не закрывайте гараж.'; es='Esperando confirmación. Deja el garaje abierto.'; pt='Aguardando confirmação. Mantenha a garagem aberta.'}
+    'Car choice confirmed again.'=@{ru='Выбор машины снова подтверждён.'; es='Selección confirmada de nuevo.'; pt='Seleção confirmada de novo.'}
     'Favorite'=@{ru='Избранное'; es='Favorito'; pt='Favorito'}
     'Favorites only'=@{ru='Избранные'; es='Solo favoritos'; pt='Só favoritos'}
     'Save preset'=@{ru='Сохранить'; es='Guardar'; pt='Salvar'}

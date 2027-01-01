@@ -1,7 +1,7 @@
 {
-  "version": "0.7.22-TEST",
-  "client_sha256": "7eec862c7f932e3935b04f444b542fd84bcb332d030d0ae3d366dc349c50f29b",
-  "server_sha256": "74cd742c85aa64c44e435407008680fc36e4fa8c6dffdc953fb98e29e1a88dec",
+  "version": "0.7.23-TEST",
+  "client_sha256": "926e6a42f3f94c35ae50ba070292787b0a5752522b4b17880d3c70063d6319b7",
+  "server_sha256": "c2d85ff73808702f4b5f787a04b5e2deff3c534708721ffeb3fbbe0ac99c6b70",
   "client": {
     "post_finish_stop": {
       "code": "0x2ba4000",
@@ -662,7 +662,7 @@
         "counter": "0x2ba34e8"
       }
     },
-    "recovery": "0.7.22-TEST / cutscene handoff, police control, landing speed, repeat protection, QTE delivery and team time"
+    "recovery": "0.7.23-TEST / scene handoff, QTE input and avalanche start"
   },
   "server": {
     "code": "0x2b9a000",
@@ -1139,7 +1139,8 @@
     "desert_hills": true,
     "protect_overflow": true,
     "approach": true,
-    "gas_intro": true
+    "gas_intro": true,
+    "chicago_intro_spacing": true
   },
   "installed": false,
   "published": false,
@@ -1148,7 +1149,7 @@
   "fix_switches": true,
   "private": false,
   "never_publish": false,
-  "same_images_as": "0.7.22 pre-release gameplay (7eec862c / 74cd742c)",
-  "live_tested_as": "2026-12-30, same game builds and car selection with two clients on one PC, different cars confirmed in 3.3. Public lobby timer tested offline.",
-  "release_notes": "RELEASE-NOTES-0.7.22-TEST-DE/EN.md"
+  "same_images_as": "0.7.23 pre-release gameplay with the 6.3 intro setting",
+  "live_tested_as": "2027-01-01, two local clients with the 6.3 setting applied in memory. Public installer tested offline. Two separate PCs still untested.",
+  "release_notes": "RELEASE-NOTES-0.7.23-TEST-DE/EN.md"
 }

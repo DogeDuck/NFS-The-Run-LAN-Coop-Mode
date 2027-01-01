@@ -52,7 +52,7 @@ function Read-LauncherState{
     $setupPackage=$env:THERUN_SETUP_PACKAGE
     $env:THERUN_SETUP_PACKAGE=$null
     $j=$null
-    $s=[ordered]@{Role='Host';Nickname='CoopHost';HostIp='';GameDirectory='';MaxPlayers=2;Difficulty=1;MemeNames=$false;AutoUpdate=$true;ShowServerWindow=$false;MusicMix=$true;MusicMixApplied='';HudAlpha='Original';HudAlphaApplied='';DiagnosticsEnabled=$false;PartnerKey='F6'}
+    $s=[ordered]@{Role='Host';Nickname='CoopHost';HostIp='';GameDirectory='';MaxPlayers=2;Difficulty=1;MemeNames=$false;AutoUpdate=$true;ShowServerWindow=$false;MusicMix=$true;MusicMixApplied='';HudAlpha='Original';HudAlphaApplied='';DiagnosticsEnabled=$false;CatchUp='60';PartnerKey='F6'}
     foreach($key in $script:CoopGraphicsKeys){$s[$key]=$script:CoopGraphicsDefaults[$key]}
     $more=ConvertTo-CoopLauncherSettingsState $null;foreach($key in $more.Keys){$s[$key]=$more[$key]}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
     try{
@@ -75,6 +75,7 @@ function Read-LauncherState{
             if($j.MusicMixApplied -in @('Target','Original')){$s.MusicMixApplied=[string]$j.MusicMixApplied}
             if($j.HudAlpha -in @('Original','Dim','Clear')){$s.HudAlpha=[string]$j.HudAlpha}
             if($j.HudAlphaApplied -in @('Original','Dim','Clear')){$s.HudAlphaApplied=[string]$j.HudAlphaApplied}
+            if($j.CatchUp -is [string] -and $j.CatchUp -cin @('60','90','120','off')){$s.CatchUp=$j.CatchUp}
             if([string]$j.PartnerKey -cin $script:PartnerKeyChoices){$s.PartnerKey=[string]$j.PartnerKey}
             $graphics=ConvertTo-CoopGraphicsSettings $j
             foreach($key in $script:CoopGraphicsKeys){$s[$key]=$graphics[$key]}
@@ -103,6 +104,7 @@ function Save-LauncherState($s){
     if($script:HudAlpha -in @('Original','Dim','Clear')){$s['HudAlpha']=[string]$script:HudAlpha}
     if($script:HudAlphaApplied -in @('Original','Dim','Clear','')){$s['HudAlphaApplied']=[string]$script:HudAlphaApplied}
     # Persoenlich: Taste "Zum Partner" (B1), geht beim Start als THERUN_PARTNER_KEY an das Spiel.
+    if($script:CatchUp -cin @('60','90','120','off')){$s['CatchUp']=$script:CatchUp}
     if($script:PartnerKey -cin $script:PartnerKeyChoices){$s['PartnerKey']=[string]$script:PartnerKey}
     # Persoenlich (25.11.): abgeschaltete experimentelle Fixes und die dabei bekannten Buchstaben (neue bekommen die Empfehlung).
     if($script:CoopFixSwitchesEnabled){$s['FixOff']=[string]$script:CoopFixOff;$s['FixKnown']=Get-CoopFixSwitchLetters;$s['FixPreset']=ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff}   # 08.12.: Vorauswahl beim Speichern (FixPreset)
@@ -394,8 +396,37 @@ $updateStatus.ForeColor=$C.Muted;$updateStatus.BackColor=[Drawing.Color]::Transp
 try{$packageVersion=[string](Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'package-manifest.json') -Raw -Encoding utf8|ConvertFrom-Json).version}catch{$packageVersion='Development'}
 $updateStatus.Text='v'+$packageVersion
 $script:UpdateProcess=$null;$script:UpdateResult=$null;$script:UpdateInstalling=$false
+function Get-CoopUpdateRecoveryMessage([string]$Status,[string]$Language){
+    $column=switch($Language){'de'{0} 'ru'{2} 'es'{3} 'pt'{4} default{1}}
+    $messages=@{
+        intact=@('Update fehlgeschlagen. Fünf Mod-Dateien unverändert.','Update failed. Five mod files unchanged.',
+            'Сбой обновления. Файлы мода не изменены.','Error al actualizar. Archivos del mod sin cambios.',
+            'Falha ao atualizar. Arquivos do mod inalterados.')
+        recovered=@('Update fehlgeschlagen. Rücknahme geprüft.','Update failed. Mod rollback verified.',
+            'Сбой обновления. Файлы мода восстановлены.','Error al actualizar. Archivos del mod restaurados.',
+            'Falha ao atualizar. Arquivos do mod restaurados.')
+        review=@('Update fehlgeschlagen. Vor dem Start Setup prüfen.','Update failed. Check setup before playing.',
+            'Сбой обновления. Проверьте установку перед игрой.','Error. Revisa la instalación antes de jugar.',
+            'Erro. Verifique a instalação antes de jogar.')
+    }
+    return $messages[$Status][$column]
+}
+
+function Set-CoopUpdateControls([bool]$Installing){
+    if($Installing -eq $script:UpdateInstalling){return}
+    if($Installing){
+        $script:BeforeUpdateControls=@(foreach($control in $directory,$browse,$repairButton,$start,$toolRemoveButton){
+            if($null -ne $control){[pscustomobject]@{Control=$control;Enabled=$control.Enabled}}
+        })
+        foreach($row in $script:BeforeUpdateControls){$row.Control.Enabled=$false}
+    }else{
+        foreach($row in $script:BeforeUpdateControls){$row.Control.Enabled=$row.Enabled}
+        $script:BeforeUpdateControls=$null
+    }
+    $script:UpdateInstalling=$Installing
+}
 function Start-LauncherUpdate([switch]$Install){
-    if($script:UpdateProcess -and !$script:UpdateProcess.HasExited){return}
+    if($script:UpdateProcess -or $script:UpdateInstalling){return}
     $worker=Join-Path $PSScriptRoot 'Update-Coop.ps1'
     if(!(Test-Path -LiteralPath $worker)){$updateStatus.Text=Get-CoopText UpdateOffline;return}
     if($Install){
@@ -407,22 +438,27 @@ function Start-LauncherUpdate([switch]$Install){
     $info.UseShellExecute=$false;$info.CreateNoWindow=$true
     $mode=if($Install){'-Install'}else{'-CheckOnly'}
     foreach($arg in @('-NoProfile','-File',$worker,$mode,'-CurrentPackageDirectory',(Split-Path -Parent $PSScriptRoot),'-ResultPath',$script:UpdateResult)){$info.ArgumentList.Add($arg)}
-    if($Install){$info.ArgumentList.Add('-GameDirectory');$info.ArgumentList.Add($directory.Text.Trim().Trim('"'))}
-    $script:UpdateInstalling=[bool]$Install
+    if($Install){
+        try{$script:UpdateGame=[IO.Path]::GetFullPath($directory.Text.Trim().Trim('"')).TrimEnd('\')}
+        catch{$updateStatus.Text=Get-CoopText UpdateChooseGame;return}
+        $info.ArgumentList.Add('-GameDirectory');$info.ArgumentList.Add($script:UpdateGame)
+    }
+    Set-CoopUpdateControls ([bool]$Install)
     $updateStatus.Text=Get-CoopText $(if($Install){'UpdateInstalling'}else{'UpdateChecking'})
     $updateButton.Enabled=$false;if($Install){$start.Enabled=$false}
-    $script:UpdateProcess=[Diagnostics.Process]::Start($info)
+    try{$script:UpdateProcess=[Diagnostics.Process]::Start($info)}
+    catch{Set-CoopUpdateControls $false;$updateButton.Enabled=$true;$updateStatus.Text=Get-CoopText UpdateOffline}
 }
 $updateTimer=New-Object Windows.Forms.Timer;$updateTimer.Interval=400
 $updateTimer.Add_Tick({
     if(!$script:UpdateProcess){return}
     if(!(Test-Path -LiteralPath $script:UpdateResult)){
-        if($script:UpdateProcess.HasExited){$updateStatus.Text=Get-CoopText UpdateOffline;$updateButton.Enabled=$true;$start.Enabled=$true;$script:UpdateProcess=$null}
+        if($script:UpdateProcess.HasExited){$updateStatus.Text=Get-CoopText UpdateOffline;$updateButton.Enabled=$true;Set-CoopUpdateControls $false;$script:UpdateProcess=$null}
         return
     }
     try{
         $result=Get-Content -LiteralPath $script:UpdateResult -Raw -Encoding utf8|ConvertFrom-Json
-        $script:UpdateProcess=$null;$updateButton.Enabled=$true;$start.Enabled=$true
+        $script:UpdateProcess=$null;$updateButton.Enabled=$true;Set-CoopUpdateControls $false
         switch($result.Status){
             'current' {$updateStatus.Text=Get-CoopText UpdateCurrent}
             'available' {
@@ -433,18 +469,26 @@ $updateTimer.Add_Tick({
             'missing-game' {$updateStatus.Text=Get-CoopText UpdateChooseGame}
             'installed' {
                 $newPackage=[IO.Path]::GetFullPath([string]$result.PackageDirectory)
-                $gamePrefix=[IO.Path]::GetFullPath($directory.Text.Trim().Trim('"')).TrimEnd('\')+'\'
-                if(!$newPackage.StartsWith($gamePrefix,[StringComparison]::OrdinalIgnoreCase)){throw 'Updated package is outside the game folder.'}
+                if(!$script:UpdateGame -or $result.Version -cnotmatch '^\d+\.\d+(?:\.\d+)?-TEST\z' -or
+                   $newPackage -ine (Join-Path $script:UpdateGame ('TheRun-Coop-v'+$result.Version))){
+                    throw 'Updated package differs from the selected target.'
+                }
+                $directory.Text=$script:UpdateGame
                 Save-CoopLanguage $script:CoopLanguage $stateRoot
                 Save-LauncherState ([ordered]@{Role=$script:Mode;Nickname=$nickname.Text;HostIp=$ip.Text;GameDirectory=$directory.Text;MaxPlayers=[int]$maxPlayers.Value;ShowServerWindow=$showServer.Checked})
                 $info=[Diagnostics.ProcessStartInfo]::new((Join-Path $PSHOME 'pwsh.exe'));$info.UseShellExecute=$false;$info.CreateNoWindow=$true
                 foreach($arg in @('-NoProfile','-File',(Join-Path $newPackage 'Connect-Coop.ps1'),'-Language',$script:CoopLanguage)){$info.ArgumentList.Add($arg)}
                 [void][Diagnostics.Process]::Start($info);$form.Close()
             }
-            'failed' {$updateStatus.Text=Get-CoopText UpdateFailed -Values @([string]$result.Error)}
+            'failed' {
+                if($result.Recovery -is [string] -and $result.Recovery -cin 'intact','recovered','review'){
+                    $updateStatus.Text=Get-CoopUpdateRecoveryMessage $result.Recovery $script:CoopLanguage
+                    $script:LauncherTheme.ToolTip.SetToolTip($updateStatus,$updateStatus.Text+[Environment]::NewLine+[string]$result.Error)
+                }else{$updateStatus.Text=Get-CoopText UpdateFailed -Values @([string]$result.Error)}
+            }
             default {$updateStatus.Text=Get-CoopText UpdateOffline}
         }
-    }catch{$updateStatus.Text=Get-CoopText UpdateFailed -Values @($_.Exception.Message);$updateButton.Enabled=$true;$start.Enabled=$true;$script:UpdateProcess=$null}
+    }catch{$updateStatus.Text=Get-CoopText UpdateFailed -Values @($_.Exception.Message);$updateButton.Enabled=$true;Set-CoopUpdateControls $false;$script:UpdateProcess=$null}
 })
 $updateButton.Add_Click({Start-LauncherUpdate -Install})
 $form.Add_Shown({if(!$CarChoiceOnly -and !$ValidateForm){$updateTimer.Start();Start-LauncherUpdate}})
@@ -487,6 +531,7 @@ $form.Add_FormClosing({
     }catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message,(Get-CoopText Title))}
 })
 $start.Add_Click({
+ if($script:UpdateInstalling){return}
     Reset-LauncherJoin
     try{
         if($CarChoiceOnly){[Windows.Forms.MessageBox]::Show((Get-CoopText GarageHint),(Get-CoopText GarageTitle))|Out-Null;$form.Close();return}
@@ -519,6 +564,11 @@ $start.Add_Click({
         $address=if($script:IsHost){'127.0.0.1'}else{$ip.Text.Trim()}
         $parsed=$null
         if(![Net.IPAddress]::TryParse($address,[ref]$parsed) -or $parsed.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork){throw (Get-CoopText BadIp)}
+        # Reject the wrong room before applying any personal changes. Start-Coop
+        # repeats this immediately before launch to catch a changed lobby.
+        if($role -ceq 'Guest'){
+            $null=Test-CoopPeerVersion -PackageDirectory (Split-Path -Parent $PSScriptRoot) -HostAddress $address -Nickname $nickname.Text -GuestStart -Language $script:CoopLanguage
+        }
         Invoke-LauncherMusicMix $game
         Invoke-LauncherHudAlpha $game
         Invoke-LauncherGraphics $game
@@ -534,6 +584,7 @@ $start.Add_Click({
         if($standingsBox.Checked){$command+=' -HideStandings'}
         if($borderlessBox.Checked){$command+=' -Borderless'}   # 10.12.2026 (v0.7.20, launcher_settings_edits)
         if($script:CoopFixSwitchesEnabled){$command+=' -FixOff '+(Quote-CoopLiteral (ConvertTo-CoopFixOffArgument $script:CoopFixOff))}   # 25.11.: THERUN_FIX_OFF
+        $command+=' -CatchUp '+(Quote-CoopLiteral $script:CatchUp)
         if($script:PartnerKey -cin $script:PartnerKeyChoices){$command+=' -PartnerKey '+$script:PartnerKey}
         # 26.11.2026: -File plus single arguments (ConvertTo-CoopLaunchArguments); Start-CoopFromLauncher.ps1 runs Start-Coop.ps1
         # and shows a failure as a message box, as the try/catch around the old encoded command did. The lobby is a window.
@@ -549,6 +600,7 @@ $sessionButton.Add_Click({
  [void][Diagnostics.Process]::Start($info)
 })
 $repairButton.Add_Click({
+ if($script:UpdateInstalling){return}
  try{
   $repairGame=$directory.Text.Trim().Trim('"')
   if(!$repairGame){
@@ -715,7 +767,9 @@ function Update-LauncherFavoriteList([string]$Select=''){
     for($i=0;$i -lt $script:HostFavorites.Count;$i++){if($script:HostFavorites[$i].Ip -eq $Select){$favoriteBox.SelectedIndex=$i}}
 }
 Update-LauncherFavoriteList
-$favoriteBox.Add_SelectedIndexChanged({Reset-LauncherJoin;if($favoriteBox.SelectedIndex -ge 0){$ip.Text=$script:HostFavorites[$favoriteBox.SelectedIndex].Ip}})
+$favoriteBox.Add_SelectedIndexChanged({Reset-LauncherJoin;if($favoriteBox.SelectedIndex -ge 0){$ip.Text=$script:HostFavorites[$favoriteBox.SelectedIndex].Ip
+    if(!$script:UpdatingFavorites){Start-LauncherJoin Test}
+}})
 $favoriteSave.Add_Click({
     $address=$ip.Text.Trim()
     if(!(Test-CoopFavoriteIp $address)){[void][Windows.Forms.MessageBox]::Show((Get-CoopUiText ConnBadIp),(Get-CoopUiText FavSave));return}
@@ -723,7 +777,9 @@ $favoriteSave.Add_Click({
     $suggest=if($script:LastFoundHostName){$script:LastFoundHostName}else{$address}
     $name=[Microsoft.VisualBasic.Interaction]::InputBox((Get-CoopUiText FavNamePrompt),(Get-CoopUiText FavSave),$suggest)
     if(!$name -or !$name.Trim()){return}
-    $script:HostFavorites=@(Add-CoopHostFavorite $script:HostFavorites $name $address);Update-LauncherFavoriteList $address
+    $script:HostFavorites=@(Add-CoopHostFavorite $script:HostFavorites $name $address)
+    $script:UpdatingFavorites=$true
+    try{Update-LauncherFavoriteList $address}finally{$script:UpdatingFavorites=$false}
 })
 $favoriteRemove.Add_Click({if($favoriteBox.SelectedIndex -ge 0){$script:HostFavorites=@(Remove-CoopHostFavorite $script:HostFavorites $script:HostFavorites[$favoriteBox.SelectedIndex].Ip);Update-LauncherFavoriteList}})
 # Embedded in Connect-Coop.ps1 after its guest controls have been created.
@@ -841,14 +897,23 @@ function Show-LauncherJoinReply($Request,$Replies){
             # TextChanged clears the previous host name synchronously.
             $ip.Text=$chosen.Address
             $script:LastFoundHostName=$chosen.Nickname
+            if($script:JoinCurrent){Reset-LauncherJoin}
+            $script:LastFoundHostName=$chosen.Nickname
             Set-LauncherJoinResult $chosen.Nickname $good
+            Start-LauncherJoin Test
         }
         return
     }
     if($Replies.Count -ne 1){throw 'Missing connection result'}
     $reply=$Replies[0]
     switch($reply.State){
-        'ok' {Set-LauncherJoinResult ((Get-CoopUiText ConnOk) -f $reply.Players,$reply.MaxPlayers) $good}
+        'ok' {
+            $script:LastFoundHostName=$reply.HostName
+            $rtt=Format-CoopLauncherRtt $reply.LauncherRttMs $Request.Language
+            $count=(Get-CoopUiText ConnOk) -f $reply.Players,$reply.MaxPlayers
+            $tip=$reply.HostName+'   '+$reply.RemoteTag+[Environment]::NewLine+(Get-CoopDashText ping $Request.Language)+'   '+$rtt
+            Set-LauncherJoinResult ($count+'    ·    RTT '+$rtt) $good $tip
+        }
         'version' {
             $here=if($de){'Dieser PC'}else{(@{en='This PC';ru='Этот ПК';es='Este PC';pt='Este PC'}[$Request.Language])}
             $details=$here+'   '+$reply.LocalTag+[Environment]::NewLine+'Host   '+$reply.RemoteTag
@@ -953,6 +1018,75 @@ $ip.Add_TextChanged({
 })
 $nickname.Add_TextChanged({Reset-LauncherJoin})
 $form.Add_FormClosed({Close-LauncherJoin})
+# The controls themselves are the source of truth. Hidden host fields are never
+# presented as a guest's negotiated settings. No host values are written by this card.
+function Update-CoopGameplayCard {
+    if(!$gameplayCard){return}
+    if($catchBox){$catchBox.Enabled=$script:Mode -in 'Guest','Host'}
+    $gameplayTitle.Text=Get-CoopDashText setup
+    $team=switch($script:Mode){
+        'Host' {
+            $lblMax.Text.TrimEnd(':')+'  '+[string]$maxPlayers.Value+'   ·   '+$difficultyBox.Text
+            $trafficLabel.Text+'  '+$trafficBox.Text
+        }
+        'Guest' {Get-CoopDashText fromHost}
+        'Solo' {Get-CoopDashText solo}
+    }
+    $personal='HUD  '+$hudBox.Text
+    if($script:Mode -ne 'Solo'){$personal+='    ·    '+$partnerKeyLabel.Text.TrimEnd(':')+'  '+$partnerKeyBox.Text}
+    $gameplayTeam.Text=@($team) -join [Environment]::NewLine
+    $gameplayPersonal.Text=(Get-CoopDashText local)+[Environment]::NewLine+$personal
+    foreach($part in $gameplayTeam,$gameplayPersonal){$script:LauncherTheme.ToolTip.SetToolTip($part,$part.Text)}
+}
+
+$gameplayCard=New-LauncherPanel $settingsPage 'gameplayCard' $C.Field
+$gameplayTitle=New-LauncherText $gameplayCard 'gameplayTitle' '' $C.Accent 10
+$gameplayTeam=New-LauncherText $gameplayCard 'gameplayTeam' '' $C.Text
+$gameplayPersonal=New-LauncherText $gameplayCard 'gameplayPersonal' '' $C.Muted
+$gameplayCard.SetBounds(24,350,340,116)
+$gameplayTitle.SetBounds(12,4,316,22)
+$gameplayTeam.SetBounds(12,26,316,40)
+$gameplayPersonal.SetBounds(12,66,316,46)
+foreach($part in $gameplayTeam,$gameplayPersonal){$part.AutoEllipsis=$true;$part.UseMnemonic=$false}
+foreach($box in $difficultyBox,$trafficBox,$partnerKeyBox,$hudBox){
+    $box.Add_SelectedIndexChanged({Update-CoopGameplayCard})
+}
+$maxPlayers.Add_ValueChanged({Update-CoopGameplayCard})
+$favoriteBox.DropDownWidth=376
+Enable-CoopDarkComboBox $favoriteBox
+$playersCaption=New-LauncherText $card 'playersCaption' '' $C.Muted
+$script:LauncherGuestTools+=$playersCaption
+
+# The threshold applies to this client only, after moving scenes.
+$script:CatchUpOptions=[string[]]@('60','90','120','off')
+$script:CatchUp=$state.CatchUp
+$catchLabel=New-LauncherText $settingsPage 'catchLabel' '' $C.Text
+$catchLabel.SetBounds(24,310,184,30)
+$catchLabel.TextAlign='MiddleLeft'
+$catchBox=[Windows.Forms.ComboBox]::new()
+$catchBox.Name='catchBox'
+$catchBox.SetBounds(210,311,154,28)
+$catchBox.DropDownStyle='DropDownList'
+$catchBox.FlatStyle='Flat'
+$catchBox.BackColor=$C.Field
+$catchBox.ForeColor=$C.Text
+$settingsPage.Controls.Add($catchBox)
+Enable-CoopDarkComboBox $catchBox
+function Update-CoopCatchUpChoices {
+    $selected=[Math]::Max(0,[Array]::IndexOf($script:CatchUpOptions,$script:CatchUp))
+    $catchLabel.Text=Get-CoopDashText catchup
+    $catchBox.AccessibleName=$catchLabel.Text
+    $catchBox.Items.Clear()
+    $catchBox.Items.AddRange(@(((Get-CoopDashText normal)+' · 60 m'),'90 m','120 m',(Get-CoopDashText disabled)))
+    $catchBox.SelectedIndex=$selected
+    foreach($part in $catchBox,$catchLabel){$script:LauncherTheme.ToolTip.SetToolTip($part,(Get-CoopDashText catchTip))}
+}
+$catchBox.Add_SelectedIndexChanged({
+    if($catchBox.SelectedIndex -ge 0){$script:CatchUp=$script:CatchUpOptions[$catchBox.SelectedIndex]}
+})
+Update-CoopCatchUpChoices
+
+
 # 10.12.2026 (v0.7.20, launcher_settings_edits): Sitzungsstatistik auf der Hilfe-Seite.
 $statsButton=New-FlatButton '' 0 0 280 32;$statsButton.Name='statsButton';$statsButton.Tag=@{CoopUiText='StatsButton'};$statsButton.Text=Get-CoopUiText 'StatsButton';$statsButton.FlatAppearance.BorderColor=$C.Edge;$helpPage.Controls.Add($statsButton)
 $statsInfo=New-LauncherText $helpPage 'statsInfo' 'StatsInfo' $C.Muted 9;$statsInfo.TextAlign='MiddleLeft'
@@ -1007,10 +1141,14 @@ function Update-Role{
 function Set-LauncherGuestToolBounds{
     if(!$script:LauncherGuestTools){return}
     $favoriteBox.SetBounds(352,256,168,28);$favoriteSave.SetBounds(526,256,90,28);$favoriteRemove.SetBounds(622,256,94,28)
-    $connectionTest.SetBounds(352,292,160,28);$connectionResult.SetBounds(518,292,198,28)
+    $playersCaption.SetBounds(24,256,304,28)
+    $playersCaption.Text=Get-CoopDashText players
+    $playersCaption.TextAlign='MiddleLeft'
+    $connectionTest.SetBounds(24,292,188,28);$connectionResult.SetBounds(223,292,493,28)
     $guest=($script:Mode -eq 'Guest')
     foreach($control in $script:LauncherGuestTools){if($control.Tag -isnot [hashtable]){$control.Tag=@{}};$control.Tag.Shown=$guest;$control.Visible=$guest}   # Shown: -ValidateForm
     if($guest){$hint.Top=330}
+    Update-CoopGameplayCard
 }
 $script:LauncherSettingsRoleBase=${function:Update-Role}
 function Update-Role{if($script:Mode -ne 'Guest'){Reset-LauncherJoin};& $script:LauncherSettingsRoleBase;$connectionTest.Enabled=$findHost.Enabled;Set-LauncherGuestToolBounds;$standingsBox.Enabled=($script:Mode -ne 'Solo')}
@@ -1131,6 +1269,7 @@ function Update-LauncherTheme{
     $headerTitle.Text=(Get-CoopUiText HeaderBrand)+'  ·  v'+$packageVersion
     $garageHint.Text=Get-CoopText GarageHint
     $fixHint.Text=if($script:CoopStrings.en.ContainsKey('FixSwitchesHint')){Get-CoopText FixSwitchesHint}else{''}
+    Update-CoopCatchUpChoices
     Update-LauncherGameChip
     Update-LauncherStatusText
     Update-LauncherLayout

@@ -1,5 +1,5 @@
 ﻿#requires -Version 7.0
-param([ValidateSet('Host','Guest')][string]$Role='Host',[string]$GameDirectory,[string]$HostAddress,[string]$Nickname,[string]$StartCarId,[ValidateRange(1,4)][int]$MaxPlayers=2,[ValidateRange(0,3)][int]$Difficulty=1,[switch]$MemeNames,[switch]$ShowServerWindow,[switch]$DiagnosticsEnabled,[switch]$CheckOnly,[switch]$Borderless,[switch]$HideStandings,[ValidateSet('auto','de','en','ru','es','pt')][string]$Language='auto',[ValidateSet('','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','OFF')][string]$PartnerKey='',[ValidatePattern('^(-|[A-Za-z0-9]{1,63})?$')][string]$FixOff='',[ValidateSet('0','1','2','3','4')][string]$Traffic='0')
+param([ValidateSet('Host','Guest')][string]$Role='Host',[string]$GameDirectory,[string]$HostAddress,[string]$Nickname,[string]$StartCarId,[ValidateRange(1,4)][int]$MaxPlayers=2,[ValidateRange(0,3)][int]$Difficulty=1,[switch]$MemeNames,[switch]$ShowServerWindow,[switch]$DiagnosticsEnabled,[switch]$CheckOnly,[switch]$Borderless,[switch]$HideStandings,[ValidateSet('auto','de','en','ru','es','pt')][string]$Language='auto',[ValidateSet('','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','OFF')][string]$PartnerKey='',[ValidatePattern('^(-|[A-Za-z0-9]{1,63})?$')][string]$FixOff='',[ValidateSet('0','1','2','3','4')][string]$Traffic='0',[ValidateSet('60','90','120','off')][string]$CatchUp='60')
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-Language.ps1')
 $script:CoopLanguage=Get-CoopLanguage $Language
@@ -94,6 +94,9 @@ try {
     Set-CoopFixSwitchStartInfo $info $fixEnv   # 25.11.: Client-Buchstaben aus dem Launcher (sonst geerbt wie bisher)
     $garageShm=Set-CoopGarageShmStartInfo $info   # 27.11. spaet (Code 6): eigene Statusseite je Spielprozess
     $qteShm=Set-CoopQteShmStartInfo $info (Split-Path -Parent $PSScriptRoot);if($qteShm){$record['QteShm']=$qteShm}   # 29.11. (Code 8): eigene QTE-Seite je Spielprozess, nur mit 8 an (sonst keine Variable)
+    $record['TeamShm']='Local\TheRunCoopTeam-'+[guid]::NewGuid().ToString('N')
+    $info.EnvironmentVariables['THERUN_COOP_TEAM_SHM']=$record.TeamShm
+    $info.EnvironmentVariables['THERUN_COOP_CATCHUP']=$CatchUp.ToLowerInvariant()
     $info.EnvironmentVariables['THERUN_STORY_HOST_NAME']=$(if($Role -eq 'Host'){$Nickname}else{[string]$hostSession.HostNickname})
     $client=[Diagnostics.Process]::Start($info)
     if($Borderless){try{. (Join-Path $PSScriptRoot 'Coop-Borderless.ps1');[void](Start-CoopBorderlessWatch $client.Id)}catch{}}   # 10.12.2026 (v0.7.20, launcher_settings_edits): randloses Fenster, blockiert nie den Start

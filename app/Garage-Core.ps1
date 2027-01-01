@@ -86,7 +86,7 @@ function Save-GarageLastSelection([string]$CarId,[string]$Pack,[int]$N){
 # Der Server holt das Spielerauto in 13EAF90: ohne Debug-Liste gilt [Spieler + [2731FE4] + E0].
 # Aufrufer 13CDBB0/13D6320 (Fahrzeug-Spawn). Pro Spieler, bleibt bis die Story ein neues setzt.
 # Nur auf dem PC, auf dem NFSTR_Server.exe laeuft (Host). Die 4 Byte schreibt nur Garage-ServerWrite.ps1.
-$script:GarageServerBuilds=@('74CD742C85AA64C44E435407008680FC36E4FA8C6DFFDC953FB98E29E1A88DEC')
+$script:GarageServerBuilds=@('C2D85FF73808702F4B5F787A04B5E2DEFF3C534708721FFEB3FBBE0AC99C6B70')
 $script:GarageServerGetter='a130638e028b50042b10740c8b0050e84c199cff83c404c38b81e0000000c3'
 $script:GarageServerShaCache=@{}
 

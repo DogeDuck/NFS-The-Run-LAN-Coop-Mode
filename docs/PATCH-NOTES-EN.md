@@ -1,3 +1,34 @@
+# v0.7.23-TEST – Getting back on the road after cutscenes
+
+**Work in Progress.** Back up your saves and install the same version on every PC. Include the host in the player count. Choose **2** for two people.
+
+## Starts and control
+
+- In **6.3, Independence Pass**, the mod leaves its extra driving AI off during the avalanche intro. Previously it could drive the guest over a kilometre ahead while the host was still watching the scene.
+- In **10.5, Chicago**, the mod keeps the identified host in the original starting slot and places guests eight metres apart behind the host. Automatic catch-up checks for occupied spots and activates at least five seconds of protection against vehicle contact before moving the car. Walls and obstacles can still cause crashes.
+- Each player can set **Catch-up when trailing** to 60 m (default), 90 m, 120 m or Off. A separate recovery option stays active for a car that got stuck during the scene.
+- In **3.3 and 10.5**, timers for returning control keep running while the pause menu is open. Extra steering assistance only applies when the pause AI has taken over.
+
+## QTEs, lights and opponents
+
+- The mod captures short button taps for transmission even when the host holds the stick in a direction. When it detects a QTE restart, the guest discards the last stored input. QTE sync remains incomplete.
+- During the rooftop intro, the mod tries to show Jack again if his model is still missing. It also checks early loading confirmations again on the way to the train QTE.
+- Headlights and police lights can pick up existing requests when the lights load late. In seven duels, the name above an identified boss should match the standings.
+
+## Launcher and garage
+
+- The lobby shows the last launcher contact and response time. Choose **Save locally** to remember up to ten players on this PC. Guests check versions before applying changes to local settings.
+- The garage distinguishes a requested car from a confirmed spawn. When confirmation is unavailable, the actual car stays unknown. Pick your car in the garage, apply your choice and leave the garages open. Avoid gas stations.
+- The session overview shows available race times and session history. Optional diagnostics let you save a local bug report. Repairs and updates block simultaneous changes to the game folder and check backups more closely.
+
+## Known issues
+
+- In **2.2, Altamont Pass**, Jack can disappear on one screen and the guest can start far ahead after the intro. In a local test, **Restart Event** brought the cars back together.
+- In **1.51**, a paused guest can stop before the first hill. In **10.5**, players may see different car positions after pausing. The screen can stay black for about ten seconds before the train QTE.
+- In **11.4**, a crash during the helicopter scene can still cause a “Wasted” result. Cameras and lights can look different on each PC.
+
+We tested selected missions with two game windows on one PC. The extra AI stayed off on both sides during the full 6.3 intro. We did not measure the gap at handoff in that run. Separate PCs, three or four live players and the full campaign still need testing.
+
 # v0.7.22-TEST – Garage, lobby and cutscenes
 
 **Use the same version on every PC.** Pick the exact number of players, including the host. For two people, select **2**.

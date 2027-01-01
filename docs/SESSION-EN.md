@@ -11,6 +11,12 @@ support remains unverified. Do not run four local game instances for testing.
 
 As host, set the actual player count including yourself, so **2** for two people. Start the session in the lobby only after the full group has stayed the same for **12 seconds**. Only the host selects **THE RUN → Continue**.
 
+## Players and distance
+
+Select a player in the lobby and choose **Save locally** to store their name and IP on this PC. You can save up to ten contacts. **RTT** measures the host launcher’s response time, including wait time. It cannot tell you the in-game ping or whether the game has loaded.
+
+Under **Catch-up when trailing**, choose 60 m (default), 90 m, 120 m or Off. This applies to a drivable car after a cutscene. If the car was stuck during the scene, the mod can still move it back to the group with catch-up switched off.
+
 ## Garage
 
 Host and guest each choose a car and both click **Apply for the next race**. Keep both garage windows open. If you have changed cars several times, the host starts a normal stage or selects **Restart Event**.
@@ -59,6 +65,4 @@ personal or modified files prevent automatic removal. Missing PowerShell 7 is
 provisioned per user from Microsoft's official release, with checksum and
 signature verification.
 
-This development work was tested offline. The complete candidate and experimental
-scene/station/team changes still need joint gameplay tests. Complete host-only
-QTE synchronization is not included yet.
+**Work in Progress.** Back up your saves before testing. In 2.2 the guest can start far ahead after the intro. In a local test, **Restart Event** brought the cars back together. Use the garage and avoid gas stations. QTEs, cameras and control after pausing can still cause problems. Testing on separate PCs is still pending.

@@ -37,7 +37,7 @@ def main():
  # 03.12.: every direct-update delta of the flavour (b.direct_update_sources) must be there, and Install-Coop.ps1 must try it
  install=(checked/'Install-Coop.ps1').read_text(encoding='utf-8-sig')
  if b.SWITCHES and ((m.get('fix_switches') is not True and not b.EXPERIMENT) or not sources
-                    or any(not (b.DEST/'patches'/(kind+suffix+'.json')).is_file() for suffix in sources for kind in ('client','server'))
+                    or any(not (b.DEST/'patches'/(kind+suffix+'.json')).is_file() for suffix, images in sources.items() for kind in images)
                     or "'-handback-upgrade'"+''.join(",'%s'"%suffix for suffix in sources)+'))' not in install):
   raise SystemExit('fix_switches flag or direct-update delta missing')
  if b.PUBLIC and b.SWITCHES:   # 02.12.: public flags in the report, no private banner (experiment_setup_edits.check_dir: links + texts)

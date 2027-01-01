@@ -24,17 +24,68 @@ function Assert-CoopRepairPackage {
  }
  return $manifest
 }
-function Find-CoopRepairBytes {
- param([string]$Relative,[string[]]$Hashes,[string]$GameDirectory,[string]$BackupRoot)
- $paths=@((Resolve-CoopRepairChild $GameDirectory $Relative))
- if(Test-Path -LiteralPath $BackupRoot -PathType Container){
-  $parent=Get-Item -LiteralPath $BackupRoot -Force
-  if($parent.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Backup links unsupported / Sicherungsverknuepfungen nicht erlaubt.'}
-  foreach($folder in @(Get-ChildItem -LiteralPath $BackupRoot -Directory|Sort-Object LastWriteTime -Descending|Select-Object -First 24)){
-   $paths+=Resolve-CoopRepairChild $folder.FullName $Relative
-  }
+# Accept only completed installation backups belonging to the selected game.
+function Get-CoopRepairHistory([string]$GameDirectory,[string]$BackupRoot){
+ if(!(Test-Path -LiteralPath $BackupRoot -PathType Container)){return}
+ $parent=Get-Item -LiteralPath $BackupRoot -Force
+ if($parent.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Backup links unsupported'}
+ $count=0
+ foreach($folder in @(Get-ChildItem -LiteralPath $BackupRoot -Directory | Sort-Object Name -Descending)){
+  if($folder.Name -cnotmatch '^\d{8}-\d{6}-[a-f0-9]{8}\z' -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint)){continue}
+  try{
+   $index=Resolve-CoopRepairChild $folder.FullName 'install-manifest.json'
+   $record=Read-CoopJsonObject $index 1MB
+   if($record.Status -cne 'installed' -or $record.GameDirectory -isnot [string] -or
+      $record.GameDirectory -ine $GameDirectory -or $record.BackupDirectory -isnot [string] -or
+      $record.BackupDirectory -ine $folder.FullName -or $record.Files -isnot [array]){continue}
+   $record
+   $count++
+   if($count -ge 24){break}
+  }catch{continue}
  }
- foreach($path in $paths){if((Test-Path -LiteralPath $path -PathType Leaf) -and (Get-CoopFileHash $path) -in $Hashes){return ,([IO.File]::ReadAllBytes($path))}}
+}
+function Assert-CoopRepairTarget([string]$Game,$Manifest,[array]$History){
+ # Require an exact current native file, or evidence that BOTH native files
+ # were already installed here if neither executable survived.
+ $pair=@{'Need For Speed The Run.exe'=$Manifest.client_sha256;'NFSTR_Server.exe'=$Manifest.server_sha256}
+ $found=0
+ foreach($name in $pair.Keys){
+  $file=Resolve-CoopRepairChild $Game $name
+  if((Test-Path -LiteralPath $file -PathType Leaf) -and (Get-CoopFileHash $file) -ieq $pair[$name]){$found++}
+ }
+ if($found -eq 2){return}
+ $last=@{}
+ foreach($record in $History){
+  foreach($entry in $record.Files){
+   $key=$entry.RelativePath
+   if($key -is [string] -and $pair.ContainsKey($key) -and !$last.ContainsKey($key) -and
+      $entry.AfterExists -is [bool] -and $entry.AfterExists -and
+      $entry.AfterSha256 -is [string] -and $entry.AfterSha256 -match '^[0-9a-f]{64}\z'){
+    if($entry.AfterSha256 -ine $pair[$key]){throw 'Repair path belongs to another installation.'}
+    $last[$key]=$true
+   }
+  }
+  if($last.Count -eq 2){break}
+ }
+ if(!$found -and ($last.Count -ne 2 -or !(Test-Path -LiteralPath (Resolve-CoopRepairChild $Game 'Data') -PathType Container))){
+  throw 'Repair path has no matching installation.'
+ }
+}
+function Find-CoopRepairBytes {
+ param([string]$Relative,[string[]]$Hashes,[string]$GameDirectory,[array]$History)
+ $current=Resolve-CoopRepairChild $GameDirectory $Relative
+ if((Test-Path -LiteralPath $current -PathType Leaf) -and (Get-CoopFileHash $current) -in $Hashes){
+  return ,([IO.File]::ReadAllBytes($current))
+ }
+ foreach($record in $History){
+  $rows=@($record.Files|Where-Object {$_.RelativePath -ieq $Relative})
+  if($rows.Count -ne 1 -or $rows[0].BeforeExists -isnot [bool] -or !$rows[0].BeforeExists -or
+     $rows[0].BeforeSha256 -isnot [string] -or $rows[0].BeforeSha256 -notin $Hashes){continue}
+  $file=Resolve-CoopRepairChild $record.BackupDirectory $Relative
+  if(!(Test-Path -LiteralPath $file -PathType Leaf)){continue}
+  $bytes=[IO.File]::ReadAllBytes($file)
+  if((Get-CoopHash $bytes) -ieq $rows[0].BeforeSha256){return ,$bytes}
+ }
  return $null
 }
 function Get-CoopRepairPlan {
@@ -42,6 +93,8 @@ function Get-CoopRepairPlan {
  $game=[IO.Path]::GetFullPath($GameDirectory.Trim('"')).TrimEnd('\')
  if($game.Split('\') -contains 'THERUNBACKUP'){throw 'Protected backup / Geschuetzte Sicherung.'}
  $manifest=Assert-CoopRepairPackage $PackageDirectory
+ $history=@(Get-CoopRepairHistory $game $BackupRoot)
+ Assert-CoopRepairTarget $game $manifest $history
  $changes=[Collections.Generic.List[object]]::new();$blocked=[Collections.Generic.List[string]]::new()
  foreach($stem in 'client','server'){
   $default=Read-CoopJsonObject (Join-Path $PackageDirectory ('patches\'+$stem+'.json')) 16MB
@@ -54,7 +107,7 @@ function Get-CoopRepairPlan {
   foreach($path in @(Get-ChildItem -LiteralPath (Join-Path $PackageDirectory 'patches') -Filter ($stem+'*.json') -File)){
    $delta=Read-CoopJsonObject $path.FullName 16MB
    if($delta.FileName -cne $relative -or $delta.PatchedSha256 -ine $expected){continue}
-   $source=Find-CoopRepairBytes $relative @([string]$delta.OriginalSha256,[string]$delta.PatchedSha256) $game $BackupRoot
+   $source=Find-CoopRepairBytes $relative @([string]$delta.OriginalSha256,[string]$delta.PatchedSha256) $game $history
    if($null -ne $source){$bytes=New-CoopPatchedBytes $source $delta;break}
   }
   if($null -eq $bytes){$blocked.Add($relative);continue}
@@ -65,7 +118,7 @@ function Get-CoopRepairPlan {
   if([IO.Path]::GetExtension([string]$row.RelativePath) -ieq '.ini'){continue}
   $target=Resolve-CoopRepairChild $game $row.RelativePath
   if((Test-Path -LiteralPath $target) -and (Get-CoopFileHash $target) -ieq $row.Sha256){continue}
-  $bytes=Find-CoopRepairBytes $row.RelativePath @([string]$row.Sha256) $game $BackupRoot
+  $bytes=Find-CoopRepairBytes $row.RelativePath @([string]$row.Sha256) $game $history
   # Existing files retain the normal backup policy. Only fill a missing target.
   if($null -eq $bytes -and !(Test-Path -LiteralPath $target)){
    $known=@{

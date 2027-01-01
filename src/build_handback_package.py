@@ -125,10 +125,23 @@ PUBLIC_SWITCH_RELEASES = {
                         same_images_as='0.7.18-TEST',
                         live_tested_as='0.7.21-TEST, 2026-12-14, update from 0.7.20-TEST with its updater, then host alone '
                                        'on one PC (lobby, server, driving); no two-player session'),
-    '0.7.22-TEST': dict(published=None, images=None, experiment=None,
+    # GitHub d91e1c7 on 2026-12-30. Published client/server and direct experiment upgrade source.
+    '0.7.22-TEST': dict(published='2026-12-30',
+                        images={'client': '7eec862c7f932e3935b04f444b542fd84bcb332d030d0ae3d366dc349c50f29b',
+                                'server': '74cd742c85aa64c44e435407008680fc36e4fa8c6dffdc953fb98e29e1a88dec'},
+                        experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
+                                    'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'},
                         same_images_as='0.7.22 pre-release gameplay (7eec862c / 74cd742c)',
                         live_tested_as='2026-12-30, same game builds and car selection with two clients on one PC, '
                                        'different cars confirmed in 3.3. Public lobby timer tested offline.'),
+    '0.7.23-TEST': dict(published=None,
+                        images={'client': '926e6a42f3f94c35ae50ba070292787b0a5752522b4b17880d3c70063d6319b7',
+                                'server': 'c2d85ff73808702f4b5f787a04b5e2deff3c534708721ffeb3fbbe0ac99c6b70'},
+                        experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
+                                    'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'},
+                        same_images_as='0.7.23 pre-release gameplay with the 6.3 intro setting',
+                        live_tested_as='2027-01-01, two local clients with the 6.3 setting applied in memory. '
+                                       'Public installer tested offline. Two separate PCs still untested.'),
 }
 # 06.12.: the releases published before the setup brought the LAN base (05.12.); a rebuild of them stays as published.
 # 0.7.17-TEST and every later release are published WITH it, so the published flag alone must not drop the bundle.
@@ -449,6 +462,9 @@ def final_images(before_client, before_server):
         client, xc = x.client(client); server, xs = x.server(server)
         client, fc, server, fs = fixes_151_on_switch_images(client, server)
         cr, sr = dict(cr, experiment=xc, fixes_151=fc), dict(sr, experiment=xs, fixes_151=fs)
+    if VERSION == '0.7.23-TEST':
+        import public_0723_images
+        return public_0723_images.final_images(client, cr, server, sr)
     if VERSION == '0.7.22-TEST':
         import public_0722_images
         return public_0722_images.final_images(client, cr, server, sr)
@@ -1070,6 +1086,24 @@ PUBLIC_DOC_TEXTS = {
                    'Zwischensequenzen und ein Countdown in der Lobby. Der Host kann den Verkehr für eine Sitzung '
                    'einstellen. Die Synchronisierung des Verkehrs im Koop '
                    'ist noch offen. Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.23-TEST': dict(
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Die Mod verbessert die Startaufstellung in Chicago und die Übergabe nach Zwischensequenzen. '
+                   'Bei der Lawine in 6.3 bleibt die zusätzliche Fahr-KI aus. In 2.2 können die Spieler nach dem Intro '
+                   'weit auseinander sein. Ein Neustart des Rennens hat im lokalen Test geholfen. '
+                   'Lest **PATCH-NOTES-DE.md** und verwendet auf allen PCs dieselbe Version.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'This update adjusts the Chicago starting grid and how drivers regain control after cutscenes. '
+                   'Extra driving AI stays off for the 6.3 avalanche intro. In 2.2 players can still start far apart after '
+                   'the cutscene. Retrying the event helped in a local test. '
+                   'See **PATCH-NOTES-EN.md** and use the same release on every PC.\n\n')},
+        blurb=('> **v{v}.** Updated Chicago starting positions, cutscene recovery, QTE input and launcher checks. '
+               'Some scenes still have camera, driver visibility or spacing issues.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'In v{v} wurden Startpositionen in Chicago, QTE-Eingaben und die Rückgabe der Steuerung überarbeitet. '
+                   'Bei einigen Szenen bleiben Probleme mit Abstand, Kamera und Fahrermodell. '
+                   'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
 }
 
 
@@ -1341,6 +1375,9 @@ def direct_update_sources():
         images = {kind: images[kind] for kind in ('client', 'server')}
         if any(images == seen for _, seen in sources): continue
         sources.append((suffix, images))
+    if VERSION == '0.7.23-TEST':
+        import public_0723_images
+        return public_0723_images.verify_sources(sources)
     if VERSION == '0.7.22-TEST':
         import public_0722_images
         return public_0722_images.verify_sources(sources)
@@ -1350,7 +1387,11 @@ def direct_update_sources():
 def previous_image(kind, digest):
     """Exact bytes of an earlier client/server `digest` (frozen_builds: backup base + package or superseded delta)."""
     import frozen_builds
-    raw = frozen_builds.image(digest[:8])
+    if VERSION == '0.7.23-TEST' and kind == 'client' and digest.startswith('cbefaf37'):
+        import public_0723_images
+        raw = public_0723_images.upgrade_client()
+    else:
+        raw = frozen_builds.image(digest[:8])
     if sha(raw) != digest: raise ValueError('direct-update source %s is not %s' % (kind, digest[:8]))
     return raw
 
@@ -1374,7 +1415,7 @@ def main(*, private_combined=False, private_recovery=False):
     client, cr, server, sr = final_images(before_client, before_server)
     # 27.11.: direct upgrade from the previous experiment (02.12.: also 0.7.15-TEST; 03.12.: + older published switch releases)
     sources = direct_update_sources()
-    prev_images = {suffix: {k: previous_image(k, images[k]) for k in ('client', 'server')} for suffix, images in sources}
+    prev_images = {suffix: {k: previous_image(k, images[k]) for k in images} for suffix, images in sources}
     DEST.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(SOURCE, DEST, dirs_exist_ok=True)
     for kind, before, after in (('client', before_client, client), ('server', before_server, server)):
@@ -1385,6 +1426,7 @@ def main(*, private_combined=False, private_recovery=False):
         write(DEST / 'patches' / (kind + '-handback-upgrade.json'),
               delta('Need For Speed The Run.exe' if kind == 'client' else 'NFSTR_Server.exe', before, after))
         for suffix, images in prev_images.items():   # 27.11.: superseded experiment -> this build, checked both ways
+            if kind not in images: continue   # client-only updates for an unchanged server
             change = delta('Need For Speed The Run.exe' if kind == 'client' else 'NFSTR_Server.exe', images[kind], after)
             if apply(images[kind], change) != after or reverse_apply(after, change) != images[kind]: raise ValueError('Delta mismatch')
             write(DEST / 'patches' / (kind + suffix + '.json'), change)
@@ -1404,7 +1446,7 @@ def main(*, private_combined=False, private_recovery=False):
             staged['race_recovery'] = manifest['race_recovery'] = True
             staged['setup_preflight'] = manifest['setup_preflight'] = True
             staged['private_start_guards'] = manifest['private_start_guards'] = True
-            staged['private_revision'] = manifest['private_revision'] = 'R10c'
+            staged['private_revision'] = manifest['private_revision'] = 'R11a'
             staged['standalone_setup_guides'] = manifest['standalone_setup_guides'] = True
         staged['fix_switches'] = True; write(DEST / 'package-manifest.json', staged)
         if PUBLIC:                               # 02.12.: inherited internal notes get a history line (public release only)
@@ -1505,7 +1547,7 @@ def main(*, private_combined=False, private_recovery=False):
                 from build_spacing_experiment import verify_combined
                 check_wiring = verify_combined
             if private_recovery:
-                from recovery_nine_release import verify_recovery
+                from recovery_eleven_a import verify_recovery
                 check_wiring = lambda image: verify_recovery(image, server)
             if s1.built_target_slot(server) != xsw.S1_TARGET_SLOT or check_wiring(client) != 'wired':
                 raise ValueError('experiment without S1-neu (13D6446) or the 05.12. client pair (.p0512c)')

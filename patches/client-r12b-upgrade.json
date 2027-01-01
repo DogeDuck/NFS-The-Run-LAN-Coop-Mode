@@ -1,0 +1,15 @@
+{
+  "FileName": "Need For Speed The Run.exe",
+  "OriginalSha256": "cbefaf379dd558812f2cfd97240a0e1f35169bd05ca214657dd58c77b1992be3",
+  "PatchedSha256": "926e6a42f3f94c35ae50ba070292787b0a5752522b4b17880d3c70063d6319b7",
+  "OriginalLength": 38161920,
+  "PatchedLength": 38161920,
+  "Changes": [
+    {
+      "Offset": 38144768,
+      "Before": "AQA=",
+      "After": "AAE="
+    }
+  ],
+  "Append": ""
+}

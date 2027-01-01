@@ -9,8 +9,6 @@ function Get-CoopCachedLanArchive {
 }
 function Get-CoopOriginalLanArchive {
  param([Parameter(Mandatory,Position=0)][string]$CacheDirectory,[switch]$AllowMega,[string]$GameDirectory)
- $cached=Get-CoopCachedLanArchive $CacheDirectory
- if($cached){return $cached}
  if(!$AllowMega){
   # The published updaters pass only CacheDirectory. Their next call to Expand
   # passes this result unchanged. No caller other than Setup may opt in implicitly.
@@ -18,10 +16,12 @@ function Get-CoopOriginalLanArchive {
    $GameDirectory=Get-Variable -Name game -Scope 1 -ValueOnly -ErrorAction SilentlyContinue
   }
   if($GameDirectory -and [IO.Path]::IsPathRooted($GameDirectory)){
-   return [pscustomobject]@{PSTypeName='TheRun.LocalLanBase';GameDirectory=$GameDirectory}
+   return [pscustomobject]@{PSTypeName='TheRun.LocalLanBase';GameDirectory=$GameDirectory;CacheDirectory=$CacheDirectory}
   }
-  throw 'LAN_BASE_REQUIRED: Run Setup.exe and select your LAN files or explicitly allow a MEGA download.'
  }
+ $cached=Get-CoopCachedLanArchive $CacheDirectory
+ if($cached){return $cached}
+ if(!$AllowMega){throw 'LAN_BASE_REQUIRED: Run Setup.exe and select your LAN files or explicitly allow a MEGA download.'}
  [void][IO.Directory]::CreateDirectory($CacheDirectory)
  $output=Join-Path $CacheDirectory 'NFSTR_LANScript_v1_May292024.7z'
  $response=Invoke-RestMethod -Uri 'https://g.api.mega.co.nz/cs?id=2061115' -Method Post -Body '[{"a":"g","g":1,"ssl":1,"p":"C9xEUY4I"}]' -ContentType 'application/json' -TimeoutSec 30
@@ -73,15 +73,17 @@ public static class CoopLanCrypto {
 }
 function Expand-CoopOriginalLanArchive {
  param($Archive,[string]$Destination)
+ $localBase=$null
  if($Archive -is [pscustomobject] -and $Archive.PSObject.TypeNames[0] -ceq 'TheRun.LocalLanBase'){
   if(Test-Path -LiteralPath $Destination){throw 'Import destination already exists'}
   . (Join-Path $PSScriptRoot 'Coop-LanBase.ps1')
   $localBase=New-CoopIntegratedLanBase -PackageDirectory (Split-Path -Parent $PSScriptRoot) -Destination $Destination -GameDirectory $Archive.GameDirectory
-  if(!$localBase.Complete){throw 'LAN_BASE_REQUIRED: Run Setup.exe and select your LAN files or explicitly allow a MEGA download.'}
-  return
+  if($localBase.Complete){return}
+  $Archive=Get-CoopCachedLanArchive $Archive.CacheDirectory
+  if(!$Archive){throw 'LAN_BASE_REQUIRED: Run Setup.exe and select your LAN files or explicitly allow a MEGA download.'}
  }
  if((Get-FileHash -LiteralPath $Archive).Hash -ine $script:CoopLanArchiveSha){throw 'Only the verified original 7z archive is accepted. Extract other archives yourself.'}
- if(Test-Path -LiteralPath $Destination){throw 'Import destination already exists'}
+ if(!$localBase -and (Test-Path -LiteralPath $Destination)){throw 'Import destination already exists'}
  $tar=Join-Path $env:WINDIR 'System32\tar.exe'
  if(!(Test-Path -LiteralPath $tar)){throw 'Windows tar missing. Extract the LAN archive and select its folder.'}
  # Use only relative ASCII arguments to Windows tar, including the extraction target.
@@ -114,7 +116,10 @@ function Expand-CoopOriginalLanArchive {
     if($LASTEXITCODE -ne 0){throw "LAN extraction failed (tar $LASTEXITCODE)"}
    }finally{Pop-Location}
   }finally{$stream.Dispose()}
-  [IO.Directory]::Move($base,$Destination)
+  if($localBase){
+   $filled=New-CoopIntegratedLanBase -PackageDirectory (Split-Path -Parent $PSScriptRoot) -Destination $Destination -ExtraDirectory @($base)
+   if(!$filled.Complete){throw 'LAN_BASE_REQUIRED: Matching LAN files not found in the local archive. Run Setup.exe.'}
+  }else{[IO.Directory]::Move($base,$Destination)}
  }finally{
   # Remove only this import's working files, never the source or destination.
   [IO.File]::Delete($copy)

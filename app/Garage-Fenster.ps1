@@ -47,7 +47,7 @@ $script:GarageDarkTitle=Set-CoopDarkTitleBar $form
 $tips=[Windows.Forms.ToolTip]::new()
 
 # Kopfzeile: wer bin ich, wo ist der Server (alles automatisch)
-$top=New-Object Windows.Forms.TableLayoutPanel;$top.Dock='Top';$top.Height=58;$top.Padding='12,6,12,6';$top.BackColor=$C.Panel;$top.ColumnCount=2;$top.RowCount=2
+$top=New-Object Windows.Forms.TableLayoutPanel;$top.Dock='Top';$top.Height=112;$top.Padding='12,6,12,6';$top.BackColor=$C.Panel;$top.ColumnCount=2;$top.RowCount=3
 $lblWho=New-Object Windows.Forms.Label;$lblWho.AutoSize=$true;$lblWho.Font=New-Object Drawing.Font('Segoe UI',11,[Drawing.FontStyle]::Bold);$lblWho.Text='Suche dein Spiel ...'
 $lblStatus=New-Object Windows.Forms.Label;$lblStatus.AutoSize=$true;$lblStatus.ForeColor=$C.Muted
 $top.Controls.Add($lblWho,0,0);$top.Controls.Add($lblStatus,0,1)
@@ -59,6 +59,17 @@ $languageBox.BackColor=$C.Panel;$languageBox.ForeColor=$C.Text;$languageBox.Flat
 $languageBox.SelectedIndex=Get-CoopUiLanguageIndex $script:CoopLanguage
 Enable-CoopDarkComboBox $languageBox $C.Panel $C.Text
 $top.Controls.Add($languageBox,1,0);$top.SetRowSpan($languageBox,2)
+foreach($height in 28,24,48){
+    [void]$top.RowStyles.Add([Windows.Forms.RowStyle]::new([Windows.Forms.SizeType]::Absolute,$height))
+}
+$lblComparison=[Windows.Forms.Label]::new()
+$lblComparison.Dock='Fill';$lblComparison.AutoEllipsis=$true;$lblComparison.UseMnemonic=$false
+$lblComparison.ForeColor=$C.Muted;$lblComparison.TextAlign='MiddleLeft'
+$top.Controls.Add($lblComparison,0,2)
+$btnRevisit=New-Btn '' 190
+$btnRevisit.Visible=$false
+$btnRevisit.Add_Click({Select-GarageChoiceAgain})
+$top.Controls.Add($btnRevisit,1,2)
 
 # Links: Suche + Liste
 $left=New-Object Windows.Forms.Panel;$left.Dock='Left';$left.Width=270;$left.Padding='8,8,4,8'
@@ -517,6 +528,17 @@ function Remove-GarageChoice([int]$Slot){
 # pending choices are inert, memory-only and never published to F.
 # Only the same guest process may renew its own acknowledged selection.
 # A host never assigns an absent remote driver's old car to a returning name.
+function Get-GarageChoicePhase {
+    if($state.ServerShm){return ''}
+    foreach($slot in $state.Owners.Keys){
+        if(!$state.Owners[$slot].Address -and $state.Desired.ContainsKey($slot)){return 'held'}
+    }
+    foreach($slot in $state.Parked.Keys){
+        if(!$state.Parked[$slot].Owner.Address){return 'pending'}
+    }
+    return ''
+}
+
 function Resume-GarageGuest {
     $slot=$state.Slot
     if(!$RelayOnly -or $null -eq $slot){return}
@@ -657,6 +679,110 @@ function Update-GarageServerRoster($Players){
     }
 }
 
+# A server field, an accepted wish, and a completed spawn are three different events.
+# Index the loaded, key-validated catalogue once. Do not derive a player from a car.
+function New-GarageChoiceIndex($Catalog){
+    $index=@{}
+    foreach($car in $Catalog.Cars){
+        foreach($pack in $car.Packs){
+            foreach($variant in $pack.Variants){
+                $key=[uint32]$variant.VehicleKey
+                $index[$key]=[pscustomobject]@{Car=$car;Pack=$pack;Variant=$variant}
+            }
+        }
+    }
+    return $index
+}
+
+function Get-GarageSpawnReading($Shm,$Owner,[int]$Slot,[uint32]$Key){
+    if(!$Shm -or $Shm.Mode -cne 'shm' -or !$Shm.Attached -or !$Owner.Server -or
+       $Owner.Server -ne $Shm.ServerPid -or $null -eq $Owner.PageSeq -or $Slot -lt 0 -or $Slot -ge 8){return}
+    $page=$Shm.Page
+    if(!(Test-GarageOwnedWish $page $Owner.Server $Slot $Owner.PageSeq $Key)){return}
+    $v=$page.View
+    $at=$script:GarageSrvSlot+0x20*$Slot
+    if($v.ReadUInt32(0x18) -ne $Shm.Attached -or $v.ReadUInt32($at) -ne 1 -or $v.ReadUInt32($at+4) -ne 1){return}
+    $number=$v.ReadUInt32($at+0x18)
+    $spawned=$v.ReadUInt32($at+0x14)
+    if($number -ne $v.ReadUInt32($at+0x18) -or $spawned -ne $v.ReadUInt32($at+0x14) -or
+       $v.ReadUInt32($at) -ne 1 -or $v.ReadUInt32($at+4) -ne 1 -or
+       $v.ReadUInt32(0x18) -ne $Shm.Attached -or !(Test-GarageOwnedWish $page $Owner.Server $Slot $Owner.PageSeq $Key)){return}
+    return @{Token=($Owner.Tag+'/'+$Shm.Attached+'/'+$Owner.PageSeq+'/'+$Key);Number=$number;Spawned=$spawned}
+}
+
+function Compare-GarageChoice($State,$Index){
+    $result=@{Choice=$null;Actual=$null;Kind='unknown'}
+    $slot=$State.Slot
+    $old=$State.SpawnBaseline
+    $State['SpawnBaseline']=$null
+    if($null -eq $slot -or !$State.Desired.ContainsKey($slot)){return $result}
+    $owner=$State.Owners[$slot]
+    $binding=$State.Bindings[$slot]
+    $key=[uint32]$State.Desired[$slot]
+    if(!$owner.Tag -or $owner.Address -or !$binding -or $binding.Address -or $binding.Tag -cne $owner.Tag -or
+       $binding.Slot -ne $slot -or $owner.Slot -ne $slot -or $owner.Name -cne $binding.Name -or
+       !$owner.Session -or $owner.Session -cne $binding.Session -or !$Index.ContainsKey($key)){return $result}
+    $result.Choice=$Index[$key]
+    if(!$State.LocalServer -or $State.LocalServer -ne $owner.Server){return $result}
+    try{$read=Get-GarageSpawnReading $State.ServerShm $owner $slot $key}catch{return $result}
+    if(!$read){return $result}
+    # A previous occupant's last key can survive in the same slot. Wait for a new
+    # completion after observing a stable binding and this wish's exact sequence.
+    if(!$old -or $old.Token -cne $read.Token -or $read.Number -lt $old.Number){
+        $State.SpawnBaseline=$read
+        return $result
+    }
+    $State.SpawnBaseline=$old
+    if($read.Number -le $old.Number -or !$read.Spawned -or !$Index.ContainsKey($read.Spawned)){return $result}
+    $result.Actual=$Index[$read.Spawned]
+    $result.Kind=if($read.Spawned -eq $key){'same'}else{'differs'}
+    return $result
+}
+
+function Update-GarageComparison {
+    if(!$lblComparison){return}
+    $btnRevisit.Visible=$false
+    $btnRevisit.Tag=$null
+    $lblComparison.Text=''
+    $lblComparison.ForeColor=$C.Muted
+    try{
+        $comparison=Compare-GarageChoice $state $script:GarageChoiceIndex
+        $tip=Get-CoopDashText story
+        $choice=if($comparison.Choice){Format-GaragePresetCar $comparison.Choice}else{'—'}
+        $actual=if($comparison.Actual){Format-GaragePresetCar $comparison.Actual}else{Get-CoopDashText unknown}
+        $caption=(Get-CoopDashText desired)+'   '+$choice+[Environment]::NewLine+(Get-CoopDashText spawned)+'   '+$actual
+        if($comparison.Kind -ceq 'differs'){
+            $btnRevisit.Tag=$state.SpawnBaseline.Token
+            $btnRevisit.Text=Get-CoopDashText retry
+            $btnRevisit.Visible=$true
+            $lblComparison.ForeColor=$C.Accent
+        }elseif($comparison.Kind -ceq 'same'){$lblComparison.ForeColor=$C.Ok}
+        if($comparison.Actual){$caption+='   ·   '+(Get-CoopDashText $comparison.Kind)}
+        $lblComparison.Text=$caption
+        $tips.SetToolTip($lblComparison,$caption+[Environment]::NewLine+$tip)
+        $tips.SetToolTip($btnRevisit,$tip)
+    }catch{
+        $state['SpawnBaseline']=$null
+        $btnRevisit.Visible=$false
+        $lblComparison.Text=Get-CoopDashText unknown
+    }
+}
+
+function Select-GarageChoiceAgain {
+    $expected=$btnRevisit.Tag
+    if(!$expected){return}
+    Update-Identity
+    $next=Compare-GarageChoice $state $script:GarageChoiceIndex
+    if($next.Kind -cne 'differs' -or $state.SpawnBaseline.Token -cne $expected){return}
+    # Preview only. The existing Apply button performs its own fresh ownership checks.
+    Clear-GarageFilters
+    Select-Car $next.Choice.Car $next.Choice.Pack.Pack $next.Choice.Variant.N
+    Fill-List
+    Set-Status 'Fahrzeugset ausgewählt – mit Übernehmen bestätigen.' $C.Accent
+}
+
+$script:GarageChoiceIndex=New-GarageChoiceIndex $catalog
+
 function Update-Identity{
     $g=Get-OwnGame
     if(!$g){Update-GarageBindings $null $null;if($state.GamePid){$form.Close()}else{Set-GarageWho 'Warte auf dein Spiel ...'};return}
@@ -682,11 +808,7 @@ function Update-Identity{
     $slot=$state.Slot
     $role=if($state.LocalServer){'Host'}else{'Gast'}
     if($slot -eq $null){Set-GarageWho ('Dein Auto ({0}) – warte, bis du im Rennen bist ...' -f $role);return}
-    $cur=''
-    if($state.LocalServer){
-        if($state.ServerShm -and ($state.ServerShm.Mode -eq 'shm' -or $state.ServerShm.Mode -eq 'pending')){$cur=Get-GarageServerShmCurrent $state.ServerShm $slot $catalog}   # 29.11. spaet (Code F)
-        else{try{$srv=Get-GarageServerSession $state.LocalServer;$pl=@(Get-GarageServerPlayers $srv $catalog|Where-Object Slot -eq $slot)[0];if($pl -and $pl.Name -ceq $state.Bindings[$slot].Name){$cur=$pl.Current}}catch{}}
-    }elseif($state.Current){$cur=$state.Current}
+    $cur='' # Comparison is independent of the writable server field and relay acknowledgement.
     $hold=if($state.Desired.ContainsKey($slot)){' · wird gehalten'}else{''}
     Set-GarageWho ('Dein Auto · Spieler {0} ({1}){2}{3}' -f $slot,$role,$(if($cur){' · aktuell '+$cur}else{''}),$hold)
 }
@@ -754,8 +876,10 @@ function Apply-Key([uint32]$Key,[string]$Label){
             else{Remove-GarageChoice $slot}
         }else{throw 'Host-Adresse unbekannt.'}
         if(!$Key){Set-Status 'Auswahl aufgehoben. Die nächste Fahrzeugwahl der Story gilt wieder.' $C.Ok;Update-Identity;return}
+        $state['SpawnBaseline']=$null
+        Update-GarageComparison
         Save-GarageLastSelection $state.Car.Id $state.Pack.Pack $state.Variant.N
-        Set-Status ('Übernommen: '+$Label+' – kommt beim nächsten Etappenstart und wird gehalten (Fenster offen lassen).') $C.Ok
+        Set-Status ((Get-CoopDashText accepted)+'   '+$Label) $C.Ok
         Update-Identity
     }catch{Set-Status $_.Exception.Message $C.Bad}
 }
@@ -911,9 +1035,10 @@ function Update-GarageLanguage {
     $btnFavorite.Text=Get-GarageUiText 'Favorit';$onlyFavorites.Text=Get-GarageUiText 'Nur Favoriten'
     $lblPresets.Text=Get-GarageUiText 'Fahrzeugsets'
     foreach($b in @($btnPresetSave,$btnPresetLoad,$btnPresetDelete)){$t=Get-GarageUiText $b.Tag.GarageText;if(!$script:GarageIconFont){$b.Text=$t};$b.AccessibleName=$t;$tips.SetToolTip($b,$t)}
-    $lblHint.Text=Get-GarageUiText 'Du wählst nur dein eigenes Auto. Es kommt beim nächsten Etappenstart und bleibt auch nach Retry, solange dieses Fenster offen ist. Der Host muss sein Garage-Fenster ebenfalls offen haben.'
+    $lblHint.Text=(Get-CoopDashText keepOpen)+'   '+(Get-CoopDashText story)
     $lblWho.Text=Get-GarageUiText $script:GarageWhoRaw
     $lblStatus.Text=Get-GarageUiText $script:GarageStatusRaw
+    Update-GarageComparison
     foreach($header in $script:GarageGroups.Values){$header.Label=Get-GarageUiText $header.Raw}
     Fill-List
     if($state.Car){Select-Car $state.Car $state.Pack.Pack $state.Variant.N}
@@ -1018,6 +1143,8 @@ if(!$RelayOnly -and $ServerGarageShm){$state.ServerShm=New-GarageServerShmState 
 $timer=New-Object Windows.Forms.Timer;$timer.Interval=1000
 $timer.Add_Tick({
     param($sourceTimer)
+    $beforeChoice=Get-GarageChoicePhase
+    $beforeMessage=$script:GarageStatusRaw
     try{
         Update-Identity
         if($state.ServerShm){Step-GarageServerShm $state.ServerShm ([int]$state.LocalServer) $state.Slot}
@@ -1056,6 +1183,17 @@ $timer.Add_Tick({
         }
     }catch{Set-Status $_.Exception.Message $C.Bad}
     finally{
+        $afterChoice=Get-GarageChoicePhase
+        if($afterChoice -ceq 'pending'){Set-GarageWho 'Fahrzeugwahl pausiert'}
+        if($beforeChoice -and $afterChoice -cne $beforeChoice){
+            if(!$afterChoice){Set-GarageWho 'Fahrzeugwahl nicht bestätigt'}
+            if($beforeMessage -ceq $script:GarageStatusRaw){
+                if(!$afterChoice){Set-Status 'Bitte das gewünschte Auto im Rennen erneut übernehmen.' $C.Bad}
+                elseif($afterChoice -ceq 'pending'){Set-Status 'Warte auf Bestätigung. Lass die Garage offen.' $C.Accent}
+                else{Set-Status 'Fahrzeugwahl wieder bestätigt.' $C.Ok}
+            }
+        }
+        Update-GarageComparison
         if($sourceTimer){
             $nextInterval=if(!$RelayOnly -and $state.Parked.Count){200}else{1000}
             if($sourceTimer.Interval -ne $nextInterval){$sourceTimer.Interval=$nextInterval}

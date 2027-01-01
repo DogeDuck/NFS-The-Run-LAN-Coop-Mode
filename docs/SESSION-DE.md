@@ -13,6 +13,12 @@ bestätigt. Bitte keine vier lokalen Spielinstanzen zum Testen starten.
 
 Wähle als Host die tatsächliche Spielerzahl inklusive dir selbst, also **2** für zwei Personen. Starte die Sitzung in der Lobby erst, wenn die vollständige Besetzung **12 Sekunden** lang gleich geblieben ist. Nur der Host wählt **THE RUN → Fortsetzen**.
 
+## Mitspieler und Abstand
+
+Wähle in der Lobby einen Mitspieler und **Lokal merken**, um Name und IP auf diesem PC zu speichern. Die Liste fasst zehn Kontakte. **RTT** misst die Antwortzeit des Host-Launchers einschließlich Wartezeit. Daran erkennt ihr weder den Ping im Rennen noch den Ladefortschritt.
+
+Unter **Nachholen bei Rückstand** wählst du 60 m (Standard), 90 m, 120 m oder Aus. Die Einstellung betrifft dein fahrbereites Auto nach einer Szene. Bleibt es während der Szene stehen, kann die Mod es auch bei ausgeschaltetem Nachholen wieder zur Gruppe bringen.
+
 ## Garage
 
 Host und Gast wählen jeweils ihr Auto und klicken beide auf **Fürs nächste Rennen übernehmen**. Lasst beide Garage-Fenster offen. Wenn ihr die Auswahl mehrfach geändert habt, startet der Host eine normale Etappe oder wählt **Restart Event**.
@@ -63,6 +69,4 @@ bereinigt; eigene oder veränderte Dateien verhindern ihre automatische Löschun
 Fehlendes PowerShell 7 wird aus der offiziellen Microsoft-Veröffentlichung mit
 Prüfsumme und Signaturprüfung pro Benutzer bereitgestellt.
 
-Dieser Entwicklungsstand wurde offline geprüft. Der Gesamtkandidat und die
-experimentellen Szenen-/Stations-/Team-Fixes benötigen einen gemeinsamen Spieltest.
-Eine vollständige HOST-QTE-Synchronisierung ist noch nicht enthalten.
+**Work in Progress.** Sichert eure Spielstände vor dem Test. In 2.2 kann der Gast nach dem Intro weit voraus sein. Beim lokalen Test brachte **Restart Event** beide wieder zusammen. Nutzt die Garage und meidet Tankstellen. QTEs, Kameras und die Steuerung nach der Pause können weiterhin Probleme machen. Das Zusammenspiel auf mehreren PCs bleibt zu prüfen.

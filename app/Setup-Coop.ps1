@@ -55,6 +55,8 @@ Add-Type -AssemblyName System.Windows.Forms,System.Drawing
 $script:CoopLanguage=Resolve-CoopUiLanguage -Requested $Language
 $words=@{
  de=@{
+  ClearSource='Auswahl aufheben'
+  SettingsReadOnly='Die Datei settings.json ist schreibgeschützt. Prüfe den Schreibschutz, um den neuen Spielordner zu speichern.'
   Title='The Run Co-op – Installation'
   Heading='Bereit für euren gemeinsamen Run'
   Intro='Installiert oder aktualisiert die Koop-Mod. Deine Einstellungen und Spielstände bleiben erhalten.'
@@ -105,6 +107,8 @@ $words=@{
   BackupFailed='Die Sicherung des Spielstands ist fehlgeschlagen. Prüfe den Speicherort und die Fehlermeldung unten.'
  }
  en=@{
+  ClearSource='Clear selection'
+  SettingsReadOnly='The settings.json file is read-only. Check its permissions to save the new game folder.'
   Title='The Run Co-op – Setup'
   Heading='Get ready for a shared run'
   Intro='Install or update the co-op mod. Your settings and saves are preserved.'
@@ -155,6 +159,8 @@ $words=@{
   BackupFailed='Save backup failed. Check the save location and the error below.'
  }
  ru=@{
+  ClearSource='Сбросить выбор'
+  SettingsReadOnly='Файл settings.json доступен только для чтения. Проверьте права на запись для сохранения новой папки игры.'
   Title='The Run Co-op – Установка'
   Heading='Готовьтесь к совместной гонке'
   Intro='Установите или обновите мод для совместной игры. Настройки и сохранения останутся на месте.'
@@ -205,6 +211,8 @@ $words=@{
   BackupFailed='Не удалось создать резервную копию. Проверьте папку сохранений и сообщение об ошибке ниже.'
  }
  es=@{
+  ClearSource='Borrar selección'
+  SettingsReadOnly='El archivo settings.json es de solo lectura. Revisa los permisos para guardar la nueva carpeta del juego.'
   Title='The Run Co-op – Instalación'
   Heading='Prepárate para correr en equipo'
   Intro='Instala o actualiza el mod cooperativo. Se conservarán tus ajustes y partidas guardadas.'
@@ -255,6 +263,8 @@ $words=@{
   BackupFailed='No se pudo crear la copia de seguridad. Comprueba la ubicación de las partidas y el error que aparece abajo.'
  }
  pt=@{
+  ClearSource='Limpar seleção'
+  SettingsReadOnly='O arquivo settings.json é somente leitura. Confira as permissões para salvar a nova pasta do jogo.'
   Title='The Run Co-op – Instalação'
   Heading='Prepare-se para correr em equipe'
   Intro='Instale ou atualize o mod cooperativo. Suas configurações e seus jogos salvos serão mantidos.'
@@ -319,7 +329,7 @@ $game=[Windows.Forms.TextBox]::new();$game.Location='28,171';$game.Size='518,26'
 $browse=Button 560 167 132
 $download=[Windows.Forms.CheckBox]::new();$download.Location='28,222';$download.Size='660,28';$download.Checked=$false;$form.Controls.Add($download)
 $credit=Label '' 48 253 644 24;$credit.ForeColor=[Drawing.Color]::FromArgb(160,164,173)
-$archive=Button 28 294 220;$folder=Button 258 294 220
+$archive=Button 28 294 220;$folder=Button 258 294 220;$clearSource=Button 488 294 204
 $source=Label '' 28 339 664 36;$script:LanSource=''
 $shortcut=[Windows.Forms.CheckBox]::new();$shortcut.Location='28,381';$shortcut.Size='650,28';$shortcut.Checked=$true;$form.Controls.Add($shortcut)
 $status=Label '' 28 428 664 42;$status.ForeColor=[Drawing.Color]::FromArgb(239,151,61)
@@ -329,7 +339,7 @@ $install=Button 28 596 318;$install.BackColor=[Drawing.Color]::FromArgb(235,125,
 $launch=Button 358 596 198;$launch.Enabled=$false;$close=Button 566 596 126
 $script:Worker=$null;$script:ResultFile='';$script:InstalledPackage='';$script:Stage='';$script:Busy=$false
 function Refresh-SetupLanguage {
- $form.Text=T Title;$heading.Text=T Heading;$intro.Text=T Intro;$gameLabel.Text=T Game;$browse.Text=T Browse;$download.Text=T Lan;$credit.Text=T Credit;$archive.Text=T Import;$folder.Text=T Folder;$shortcut.Text=T Shortcut;$install.Text=T Install;$launch.Text=T Launch;$close.Text=T Close
+ $form.Text=T Title;$heading.Text=T Heading;$intro.Text=T Intro;$gameLabel.Text=T Game;$browse.Text=T Browse;$download.Text=T Lan;$credit.Text=T Credit;$archive.Text=T Import;$folder.Text=T Folder;$clearSource.Text=T ClearSource;$shortcut.Text=T Shortcut;$install.Text=T Install;$launch.Text=T Launch;$close.Text=T Close
  if(!$script:Busy){
   if($script:SetupReport){
    $view=Get-CoopSetupOutcome $script:SetupReport.Record $script:SetupReport.ExitCode $script:Stage $script:SetupTarget
@@ -340,9 +350,10 @@ function Refresh-SetupLanguage {
    $details.Text=Get-SetupExplanation $script:SetupError
   }else{$status.Text=T Ready}
  }
+ $clearSource.Enabled=!$script:Busy -and [bool]$script:LanSource
  $source.Text=$(if($script:LanSource){(T Imported)+': '+$script:LanSource}else{''})
 }
-function Set-SetupBusy([bool]$value){$script:Busy=$value;foreach($c in @($install,$browse,$archive,$folder,$download,$shortcut,$languageBox,$game)){$c.Enabled=!$value};$bar.Style=$(if($value){'Marquee'}else{'Blocks'})}
+function Set-SetupBusy([bool]$value){$script:Busy=$value;foreach($c in @($install,$browse,$archive,$folder,$download,$shortcut,$languageBox,$game)){$c.Enabled=!$value};$clearSource.Enabled=!$value -and [bool]$script:LanSource;$bar.Style=$(if($value){'Marquee'}else{'Blocks'})}
 $languageBox.Add_SelectedIndexChanged({
  if($languageBox.SelectedIndex -lt 0){return}
  $script:CoopLanguage=Get-CoopUiLanguageCode $languageBox.SelectedIndex
@@ -375,7 +386,8 @@ function Test-SetupLaunchSelection {
  }catch{return $false}
 }
 
-$game.Add_TextChanged({Reset-SetupResult})
+$clearSource.Add_Click({Set-SetupLanSource ''})
+$game.Add_TextChanged({$download.Checked=$false;Reset-SetupResult})
 $download.Add_CheckedChanged({
  if($script:Busy){return}
  if($download.Checked){Set-SetupLanSource ''}
@@ -401,7 +413,7 @@ $install.Add_Click({
   $info.UseShellExecute=$true;$info.WindowStyle='Minimized'
   Set-SetupBusy $true;$download.Checked=$false;$status.Text=T Runtime;$details.Text='';$launch.Enabled=$false
   $script:Worker=[Diagnostics.Process]::Start($info)
- }catch{Set-SetupBusy $false;$script:SetupError=$_.Exception.Message;Refresh-SetupLanguage}
+ }catch{Set-SetupBusy $false;$download.Checked=$false;$script:SetupError=$_.Exception.Message;Refresh-SetupLanguage}
 })
 $timer=[Windows.Forms.Timer]::new();$timer.Interval=300
 # Windows PowerShell 5.1. A working file can be incomplete while the worker is writing it.
@@ -419,6 +431,7 @@ function Get-SetupExplanation([string]$Message){
   'Starter missing' {T MissingStarter;break}
   'Only the verified original ?7z|Windows tar missing|Original LAN archive listing failed|LAN extraction failed' {T UnpackLan;break}
   'LAN download|LAN archive checksum' {T LanFailed;break}
+  'COOP_SETTINGS_READONLY' {T SettingsReadOnly;break}
   'COOP_AUDIO_READONLY' {T AudioReadOnly;break}
   'COOP_AUDIO_DENIED' {T AudioDenied;break}
   'COOP_AUDIO_BUSY' {T AudioBusy;break}
@@ -444,7 +457,7 @@ function Get-CoopSetupOutcome([object]$Record,[int]$ExitCode,[string]$Stage,[str
   return $answer
  }
  if($Record.Status -cne 'installed' -or $ExitCode -ne 0 -or
-    $Record.Version -isnot [string] -or $Record.Version -cne '0.7.22-TEST' -or
+    $Record.Version -isnot [string] -or $Record.Version -cne '0.7.23-TEST' -or
     $Record.SaveRestore -isnot [bool] -or $Record.SaveRestore -or
     $Record.PackageDirectory -isnot [string] -or $Record.BackupDirectory -isnot [string] -or
     $Record.BackupDirectory -ine $Stage -or !$GameFolder -or !$Stage){return $answer}
@@ -494,7 +507,16 @@ function Update-CoopSetupResult {
 }
 $timer.Add_Tick({Update-CoopSetupResult})
 $form.Add_FormClosing({param($sender,$eventArgs)if($script:Busy){$eventArgs.Cancel=$true;[void][Windows.Forms.MessageBox]::Show((T Busy),$form.Text)}})
-try{foreach($name in @('launcher.json','settings.json')){$path=Join-Path $env:LOCALAPPDATA ('TheRunStoryCoop\'+$name);if(Test-Path -LiteralPath $path){$saved=Get-Content -LiteralPath $path -Raw|ConvertFrom-Json;if($saved.GameDirectory){$game.Text=[string]$saved.GameDirectory;break}}}}catch{}
+foreach($name in @('launcher.json','settings.json')){
+ try{
+  $path=Join-Path $env:LOCALAPPDATA ('TheRunStoryCoop\'+$name)
+  if(!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path -Force).Length -gt 262144){continue}
+  $raw=[IO.File]::ReadAllText($path)
+  if(!$raw.TrimStart().StartsWith('{')){continue}
+  $saved=$raw|ConvertFrom-Json -ErrorAction Stop
+  if($saved.GameDirectory -is [string] -and $saved.GameDirectory.Trim()){$game.Text=$saved.GameDirectory;break}
+ }catch{continue}
+}
 Refresh-SetupLanguage
 try{
  if($ValidateForm){

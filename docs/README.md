@@ -1,27 +1,31 @@
 # The Run Story Co-op
 
+**Work in Progress** · [Watch the two-player race on YouTube · Stage 3.3 · 1:58](https://www.youtube.com/watch?v=EXEYiyDLvJo)
+
+McLaren MP4-12C (host, left) · Lamborghini Sesto Elemento (guest, right)
+
 **Turn the road trip into a shared run.** An experimental LAN co-op project for
 Need for Speed: The Run, with a multilingual launcher, a personal garage, music mods
 and a cleaner HUD.
 
 ![The Run Story Co-op mod collection](showcase/collection.svg)
 
-[Download Setup.exe — recommended / empfohlen](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.exe)
-· [ZIP with Setup.exe](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.22-TEST)
+[Download Setup.exe — recommended / empfohlen](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.23-TEST/TheRun-Coop-v0.7.23-TEST-Setup.exe)
+· [ZIP with Setup.exe](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.23-TEST/TheRun-Coop-v0.7.23-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.23-TEST)
 · [English setup](../README-EN.md) · [Deutsche Anleitung](../README-DE.md)
 · [All mods / Alle Mods](MODS.md)
 
-> **v0.7.22-TEST.** Car choices survive brief loading gaps. New cutscene safeguards, lobby countdown and optional host traffic. Multiplayer traffic sync still needs testing.
+> **v0.7.23-TEST.** Updated Chicago starting positions, cutscene recovery, QTE input and launcher checks. Some scenes still have camera, driver visibility or spacing issues.
 
 ## Our mods and tools
 
 | Project | What it adds | Status |
 |---|---|---|
 | **Story Co-op** | LAN story races, restored NPC competition, team results, Battle/Eliminator fixes and improved human starting positions | Included in test builds; individual story scenes still have known issues |
-| **Launcher + Solo with mods** | Host / Join / Solo, saved host IP, host difficulty, personal graphics and music settings, GitHub updates, German / English | Included in v0.7.22-TEST; newest combination requires gameplay testing |
+| **Launcher + Solo with mods** | Host / Join / Solo, saved host IP, host difficulty, personal graphics and music settings, GitHub updates, five languages | Included in v0.7.23-TEST; newest combination requires gameplay testing |
 | **Garage car changer** | Choose your own car, style pack and paint; host relays guest choices; keep the selected car for later events | Included; avoid the native gas-station car selector |
 | **Film Experience slider mix** | Adjust the race music/car balance with the game's slider; checked reversible patching | Only slider mix included; no global +25 dB boost |
-| **Speedometer background mod** | Original, 15% opacity or removed backgrounds; preview in the launcher | Included in v0.7.22-TEST; asset patch locally applied |
+| **Speedometer background mod** | Original, 15% opacity or removed backgrounds; preview in the launcher | Included in v0.7.23-TEST; asset patch locally applied |
 | **QTE / cutscene work** | Local actor selection and host-owned story milestones; work on scene control and shared QTEs | Host QTE input passed local 10.4; new remote transport and cutscene protection are experimental |
 
 ### Garage and launcher
@@ -33,8 +37,8 @@ the newest garage/launcher combination has been tested offline.*
 
 ![Launcher development preview](showcase/launcher.png)
 
-*German and English interfaces. Opt-in diagnostics, session overview and repair
-are included in v0.7.22-TEST. These controls do not imply that every native gameplay fix is complete.*
+*Five interface languages. Opt-in diagnostics, session overview and repair
+are included in v0.7.23-TEST. These controls do not imply that every native gameplay fix is complete.*
 
 ### HUD background choices
 
@@ -59,7 +63,7 @@ No commercial music or game audio is redistributed here.
 
 ![Guided setup / Geführte Installation](showcase/setup.png)
 
-Download [**TheRun-Coop-v0.7.22-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.22-TEST/TheRun-Coop-v0.7.22-TEST-Setup.exe) and run it.
+Download [**TheRun-Coop-v0.7.23-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.23-TEST/TheRun-Coop-v0.7.23-TEST-Setup.exe) and run it.
 Setup checks local files first, including the game folder, installation backups and the cache. Only the two MIT-licensed LAN components `dinput8.dll` and `NFSTR_LANOnlineHelper.asi` are bundled. If files are missing, select your own LAN v1 archive or its extracted folder. Setup downloads missing LAN files from MEGA only if you explicitly allow it.
 
 Das Setup sucht die LAN-Dateien zuerst lokal im Spielordner, in Installationssicherungen und im Cache. Von der LAN-Basis sind nur die beiden MIT-Komponenten `dinput8.dll` und `NFSTR_LANOnlineHelper.asi` enthalten. Fehlen Dateien, wähle dein eigenes LAN-v1-Archiv oder den entpackten Ordner. Das Setup lädt nur mit deiner ausdrücklichen Zustimmung fehlende LAN-Dateien von MEGA.
@@ -68,7 +72,7 @@ Updates come through the launcher (“Check for updates”) or a new Setup.exe.
 ## Start playing
 
 1. Install your own supported PC game (The Run 1.1.0.0). Back up your save before testing.
-2. Run the linked Setup.exe and select the game folder. **Use the release installer, not Code → Download ZIP.**
+2. Run the linked Setup.exe and select the game folder. **Use the release installer.** The source archive lacks the installer.
 3. Start **The Run Co-op** (desktop, Start menu, package folder or game folder); choose Host, Join or Solo. Other files in the package folder are hidden (Explorer: View → Show → Hidden items).
 4. For remote LAN play, follow [Radmin English](RADMIN-EN.md) / [Radmin Deutsch](RADMIN-DE.md).
 5. As host, set the actual player count including yourself, so **2** for two people. Start the session in the lobby only after the full group has stayed the same for **12 seconds**. Only the host selects **THE RUN → Continue**.
@@ -76,7 +80,7 @@ Updates come through the launcher (“Check for updates”) or a new Setup.exe.
 
 ## Aktueller Stand auf Deutsch
 
-In v0.7.22-TEST hält die Garage die Auswahl über kurze Ladepausen hinweg. Hinzu kommen Schutz nach Zwischensequenzen und ein Countdown in der Lobby. Der Host kann den Verkehr für eine Sitzung einstellen. Die Synchronisierung des Verkehrs im Koop ist noch offen. Autosound-Fixes stammen aus der Definitive Edition.
+In v0.7.23-TEST wurden Startpositionen in Chicago, QTE-Eingaben und die Rückgabe der Steuerung überarbeitet. Bei einigen Szenen bleiben Probleme mit Abstand, Kamera und Fahrermodell. Autosound-Fixes stammen aus der Definitive Edition.
 
 ## Credits
 

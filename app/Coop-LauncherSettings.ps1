@@ -231,7 +231,9 @@ function Test-CoopHostConnection([string]$PackageDirectory, [string]$HostAddress
     try {
         $compat = Get-CoopCompatibility $PackageDirectory
         $request = [ordered]@{ Protocol = 1; Kind = 'probe'; Nickname = $Nickname; Version = $compat.Version; Compatibility = $compat.Compatibility }
+        $elapsed = [Diagnostics.Stopwatch]::StartNew()
         $reply = Invoke-CoopPeerQuery $address $request $Port $TimeoutMs
+        $elapsed.Stop()
         if ($reply -isnot [Collections.IDictionary] -or $reply.Status -isnot [string] -or
             $reply.Status -cnotin @('compatible','mismatch','incompatible') -or
             ($reply.Protocol -isnot [int] -and $reply.Protocol -isnot [long]) -or
@@ -247,6 +249,14 @@ function Test-CoopHostConnection([string]$PackageDirectory, [string]$HostAddress
         $result.MaxPlayers = [int]$reply.MaxPlayers
         $same = $reply.Protocol -eq 1 -and $reply.Version -ceq $compat.Version -and $reply.Compatibility -ceq $compat.Compatibility -and $reply.Status -eq 'compatible'
         $result.State = if ($same) { 'ok' } else { 'version' }
+        if ($same) {
+            if ((Get-CoopJoinStatus $reply $compat.Compatibility $Nickname -Version $compat.Version) -cne 'compatible') {
+                $result.State='invalid'
+            } else {
+                $result.HostName=$reply.HostNickname
+                if(Test-CoopLauncherRtt $elapsed.ElapsedMilliseconds){$result.LauncherRttMs=$elapsed.ElapsedMilliseconds}
+            }
+        }
     } catch { $result.State = 'unreachable' }
     return $result
 }

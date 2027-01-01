@@ -245,7 +245,12 @@ def check(raw):
     data = [pe.base + s['rva'] for s in pe.sections if s['name'] == DATA_SECTION.decode()]
     if len(own) != 1 or len(data) != 1: raise ValueError('.qteshm/.qteshmd not exactly once')
     blob = make_code(code, data[0], old, static)
-    if pe.read(code, len(blob)) != blob: raise ValueError('.qteshm is not qte_shm_adapter.make_code for this image')
+    if pe.read(code, len(blob)) != blob:
+        # R11 uses two previously empty CC runs. Validate the entire alternate
+        # section plus both call sites, without skipping any bytes.
+        from r11_lights import exact_variant
+        if not (exact_variant(pe, code, blob) or exact_variant(pe, code, blob, unique=True)):
+            raise ValueError('.qteshm is not qte_shm_adapter.make_code for this image')
     if pe.read(data[0], DATA_SIZE) != data_init(): raise ValueError('.qteshmd is not the initial data')
     return 'patched'
 

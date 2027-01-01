@@ -188,6 +188,47 @@ def client_row(read, at):
                 **new_client_rows(read, at))
 
 
+def _train106_flags(raw):
+    """Last 10.6 hold, R6 layout only. Compare cached references without following or logging them.
+    same_mission_ref compares the two captured references, not the current mission or live scene readiness.
+    Event ticks include equality (same millisecond, order unknown). None means no usable evidence.
+    """
+    import scene_load_hold_adapter as z
+    if len(raw) != z.ROWS_OFF + z.ROW_SIZE * z.MAX_ROWS:
+        return None
+    get = lambda offset: struct.unpack_from('<I', raw, offset)[0]
+    off = z.row_offset(3)
+    field = lambda key: get(off + key)
+    if (get(z.NROWS) != 6 or get(z.HOLD_LIMIT) != z.HOLD_MS or get(z.DROP_LIMIT) != z.DROP_MS
+            or get(z.MODE) & ~(z.HOLD | z.OPTIN) or field(z.R_TRAIN_RETRY) != 1 or not field(z.R_HELD)):
+        return None
+    trains = z.table.rows(['10.6'])
+    if len(trains) != 1:
+        return None
+    train = trains[0]
+    if (field(z.R_FLAGS) != train['flags'] or field(z.R_EVENT) != train['event']
+            or raw[off:off + z.R_FLAGS] != b''.join(train[k].bytes_le for k in ('sync', 'sub', 'challenge'))):
+        return None
+
+    pending = bool(field(z.R_PENDING_E))
+    captured = bool(field(z.R_SUB_E))
+    owner = field(z.R_PENDING_CHAL)
+    capture = field(z.R_SUB_CHAL) if captured else 0
+    start = field(z.R_PENDING_TICK)
+    since = lambda stamp: (field(stamp) - start) & 0xFFFFFFFF  # GetTickCount wraps
+    released = since(z.R_T_RELEASE)
+    known_release = not pending and (field(z.R_REL_LOADED) or field(z.R_REL_TIMEOUT)) and released < 0x80000000
+    # INIT_AFTER_HOLD counts only events while pending. A later Init can arrive after release.
+    init = since(z.R_T_INIT) < 0x80000000 if field(z.R_INIT_COUNT) else None
+    return dict(pending=pending, captured=captured, hold_bound=bool(owner), capture_bound=bool(capture),
+                same_mission_ref=owner == capture if owner and capture else None,
+                streamed_tick_since_hold=since(z.R_T_STREAMED) < 0x80000000 if field(z.R_STREAMED) else None,
+                instance_tick_since_hold=since(z.R_T_INSTANCE) < 0x80000000 if field(z.R_INSTANCED) else None,
+                init_while_pending=bool(field(z.R_INIT_AFTER_HOLD)), init_tick_since_hold=init,
+                last_init_had_instance=bool(field(z.R_INIT_STATE) & 1) if init else None,
+                release_at_or_after_limit=released >= z.HOLD_MS if known_release else None)
+
+
 def new_client_rows(read, at):
     """25.11. rebuild letters (offsets from the candidate modules)."""
     import hill151_gate_adapter as hill, scene_load_hold_adapter as slh, takeover_gate_table as tgt
@@ -198,6 +239,10 @@ def new_client_rows(read, at):
                  timeout=zd(o + slh.R_REL_TIMEOUT), dropped=zd(o + slh.R_DROPPED), init_lost=zd(o + slh.R_INIT_LOST),
                  stale=zd(o + slh.R_STALE), sub_out=zd(o + slh.R_SUB_OUT))
             for o in (slh.row_offset(i) for i in range(min(zd(slh.NROWS), slh.MAX_ROWS)))]
+    scene = dict(mode=zd(slh.MODE), frames=zd(slh.FRAMES), wrong_chal=zd(slh.WRONG_CHAL), rows=rows)
+    train = _train106_flags(z)
+    if train is not None:
+        scene['train106'] = train
     import vegas352_rest_mesh_adapter as mesh
     y = read(at['.v352md'], mesh.DATA_SIZE); yd = lambda off: struct.unpack_from('<I', y, off)[0]
     n_w = len([r for r in tgt.ROWS if r[0] != '1.51'])
@@ -206,7 +251,7 @@ def new_client_rows(read, at):
     xs = read(at['.trksls'], tsr.STATS_SIZE); xd = lambda off: struct.unpack_from('<I', xs, off)[0]   # 08.12.: + release follow
     return dict(B=dict(mode=b[0], calls=b[1], matched=b[2], passed=b[3], deferred=b[4], no_car=b[5],
                        pb_matched=b[6], pb_passed=b[7], pb_deferred=b[8], pb_fallback=b[9]),
-                Z=dict(mode=zd(slh.MODE), frames=zd(slh.FRAMES), wrong_chal=zd(slh.WRONG_CHAL), rows=rows),
+                Z=scene,
                 Y=dict(mode=yd(mesh.MODE), shows=yd(mesh.SHOWS), fallbacks=yd(mesh.FALLBACKS), armed=yd(mesh.ARMED),
                        reshown=yd(mesh.RESHOWN), gave_up=yd(mesh.GAVE_UP), dropped=yd(mesh.DROPPED), stale=yd(mesh.STALE),
                        replaced=yd(mesh.REPLACED)),
