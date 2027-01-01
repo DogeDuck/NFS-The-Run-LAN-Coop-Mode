@@ -1,3 +1,32 @@
+# v0.7.24-TEST – Italian Pack support and cutscene recovery
+
+**Work in Progress.** Back up your save and update the mod on every PC. You can still play together without the Italian Pack.
+
+## Optional Italian Pack
+
+- Open **Help and repair → Italian Pack**. **Download** opens [Community Patch v1.2.0 by D3M1EN and ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0). The co-op download contains no pack assets. Select your own ZIP or extracted folder and confirm **Install pack**. The launcher backs up affected game files. **Remove pack** requires a matching backup.
+- Everyone must use the same setup. Either leave the pack off on every PC or install the complete v1.2.0 on every PC. A mixed or incomplete installation blocks co-op.
+- Seven stock cars appear in the garage. They stay grey until a regular launcher lobby confirms the full group and the game’s player names match. Starting two clients directly skips this check and leaves the cars locked.
+- The launcher and installer pause changes to the Film Experience audio mix while the pack is active. Earlier adjustments may still be audible.
+
+## Driving and story scenes
+
+- **2.2, Altamont Pass.** The mod leaves the extra driving AI off during the intro. Catch-up looks for space along the lead car’s recent path. A sudden jump by the lead car can now cancel a second automatic move.
+- **1.51, San Francisco.** If the paused guest stays still near the start for two seconds and the game has yet to confirm AI control, the pause AI can take over.
+- **2.2 and 10.4.** The game gets another chance to show Jack when his seat or rooftop scene becomes ready. The rooftop retry now also works on the guest side. The police R35 can still place him incorrectly.
+- **10.5 → 10.6.** The train intro can recognize a briefly missing loading confirmation. The fallback can still take about ten seconds.
+- **11.4.** Brief damage protection applies during specific helicopter shots while the game controls the car. Crashes and scripted failures are still possible.
+- **F6** (default partner key) rejects unsafe targets, including a partner who just teleported. Release the key and press again once the other car is moving normally.
+
+## Lights and launcher
+
+- Headlights and police lights can recover on the local car outside the helicopter event when the lamp models load late. A missing network signal can still leave lights off. The new red and blue police flashes use our own shaders, inspired by [battlerudolf’s NFSTR Beacon Fix](https://github.com/battlerudolf/NFSTR-Beacon-Fix).
+- Turn on **Developer mode** on **Fixes (test)** to access experimental settings. Your saved choices carry over.
+
+## What we checked
+
+The launcher recognized all 126 Italian Pack files locally. We tested the combined gameplay changes offline. We still need multiplayer driving tests with the seven cars. QTE timing, camera jumps, lighting differences and positions after pausing remain open issues. If the cars start far apart, try **Restart Event**. Use the garage and avoid gas stations.
+
 # v0.7.23-TEST – Getting back on the road after cutscenes
 
 **Work in Progress.** Back up your saves and install the same version on every PC. Include the host in the player count. Choose **2** for two people.

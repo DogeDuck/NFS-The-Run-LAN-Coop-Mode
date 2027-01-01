@@ -8,6 +8,9 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Coop-MusicMix.ps1')
 . (Join-Path $PSScriptRoot 'Coop-HudAlpha.ps1')
 . (Join-Path $PSScriptRoot 'Coop-Graphics.ps1')
+. (Join-Path $PSScriptRoot 'Coop-ItalianStatus.ps1')
+. (Join-Path $PSScriptRoot 'Coop-ItalianImport.ps1')
+. (Join-Path $PSScriptRoot 'Coop-ItalianDialog.ps1')
 . (Join-Path $PSScriptRoot 'Coop-LauncherSettings.ps1')   # 10.12.2026 (v0.7.20, launcher_settings_edits)
 . (Join-Path $PSScriptRoot 'Coop-UserData.ps1')
 . (Join-Path $PSScriptRoot 'Coop-LaunchPreflight.ps1')
@@ -415,7 +418,7 @@ function Get-CoopUpdateRecoveryMessage([string]$Status,[string]$Language){
 function Set-CoopUpdateControls([bool]$Installing){
     if($Installing -eq $script:UpdateInstalling){return}
     if($Installing){
-        $script:BeforeUpdateControls=@(foreach($control in $directory,$browse,$repairButton,$start,$toolRemoveButton){
+        $script:BeforeUpdateControls=@(foreach($control in $directory,$browse,$repairButton,$start,$toolRemoveButton,$toolItalian){
             if($null -ne $control){[pscustomobject]@{Control=$control;Enabled=$control.Enabled}}
         })
         foreach($row in $script:BeforeUpdateControls){$row.Control.Enabled=$false}
@@ -539,10 +542,20 @@ $start.Add_Click({
         $readiness=Test-CoopLaunchReadiness -GameDirectory $directory.Text.Trim() -PackageDirectory (Split-Path -Parent $PSScriptRoot) -Role $script:Mode -HostAddress $ip.Text.Trim() -Language $script:CoopLanguage
         if(!$readiness.Ready){throw $readiness.Message}
         $game=$readiness.GameDirectory;$directory.Text=$game
+if(Test-Path -LiteralPath (Join-Path $game '.Italian-import.lock')){
+    if($script:CoopLanguage -eq 'de'){throw 'Italian Pack wird installiert oder wurde unterbrochen. Sicherung behalten. Vor dem Spielstart Installation pruefen.'}
+    throw 'Italian Pack import is in progress or was interrupted. Keep the backup and check the installation before playing.'
+}
+        $italianBuild=try{
+            Get-CoopCompatibility (Split-Path -Parent $PSScriptRoot) -GameDirectory $game -Language $script:CoopLanguage
+        }catch{
+            if($script:Mode -ne 'Solo'){throw}
+            @{ItalianStatus='incomplete'}
+        }
         if($script:Mode -eq 'Solo'){
             # Einzelspieler mit allen Mods (DE, Musik, Debug-Menue); nur LAN-Tweaks fuer die Sitzung aus.
             if(@(Get-Process -Name 'Need For Speed The Run','NFSTR_Server' -ErrorAction SilentlyContinue).Count){throw (Get-CoopText Running)}
-            Invoke-LauncherMusicMix $game
+            if($italianBuild.ItalianStatus -ceq 'base'){Invoke-LauncherMusicMix $game}
             Invoke-LauncherHudAlpha $game
             Invoke-LauncherGraphics $game
             Save-CoopLanguage $script:CoopLanguage $stateRoot
@@ -567,9 +580,9 @@ $start.Add_Click({
         # Reject the wrong room before applying any personal changes. Start-Coop
         # repeats this immediately before launch to catch a changed lobby.
         if($role -ceq 'Guest'){
-            $null=Test-CoopPeerVersion -PackageDirectory (Split-Path -Parent $PSScriptRoot) -HostAddress $address -Nickname $nickname.Text -GuestStart -Language $script:CoopLanguage
+            $null=Test-CoopPeerVersion -CheckedStatus $italianBuild.ItalianStatus -PackageDirectory (Split-Path -Parent $PSScriptRoot) -HostAddress $address -Nickname $nickname.Text -GuestStart -Language $script:CoopLanguage
         }
-        Invoke-LauncherMusicMix $game
+        if($italianBuild.ItalianStatus -ceq 'base'){Invoke-LauncherMusicMix $game}
         Invoke-LauncherHudAlpha $game
         Invoke-LauncherGraphics $game
         Save-CoopLanguage $script:CoopLanguage $stateRoot
@@ -739,6 +752,21 @@ $form.Controls.Remove($updatePanel)
 $sessionInfo=New-LauncherText $helpPage 'sessionInfo' 'TipSession';$repairInfo=New-LauncherText $helpPage 'repairInfo' 'TipRepair';$diagnosticsInfo=New-LauncherText $helpPage 'diagnosticsInfo' 'TipDiagnostics'
 $exportInfo=if(Get-LauncherOptionalControl 'CoopFixExportButton'){New-LauncherText $helpPage 'exportInfo' 'TipExport'}else{$null}
 # 08.12.2026 (v0.7.19): Werkzeuge statt ausgeblendeter Dateien: Firewall fuer Partner (Host), Koop beenden, Mod entfernen.
+$toolItalian=New-FlatButton 'Italian Pack 1.2.0 ...' 0 0 280 32
+$toolItalian.Name='toolItalian';$toolItalian.FlatAppearance.BorderColor=$C.Edge;$helpPage.Controls.Add($toolItalian)
+$toolItalian.Add_Click({
+    if($script:UpdateInstalling){return}
+    # A modal form pumps WinForms timer ticks. Defer applying an already
+    # pending update result until after the pack dialog has closed.
+    $resumeUpdates=$updateTimer.Enabled
+    $updateTimer.Stop()
+    try{Show-CoopItalianDialog -Owner $form -GameDirectory $directory.Text.Trim() -Language $script:CoopLanguage}
+    catch{[void][Windows.Forms.MessageBox]::Show($form,$_.Exception.Message,'Italian Pack')}
+    finally{
+        if($resumeUpdates){$updateTimer.Start()}
+        Reset-LauncherJoin
+    }
+})
 $toolFirewallButton=New-FlatButton '' 0 0 220 32;$toolStopButton=New-FlatButton '' 0 0 220 32;$toolRemoveButton=New-FlatButton '' 0 0 220 32
 foreach($tool in @(@($toolFirewallButton,'toolFirewallButton','ToolFirewall'),@($toolStopButton,'toolStopButton','ToolStop'),@($toolRemoveButton,'toolRemoveButton','ToolRemove'))){$tool[0].Name=$tool[1];$tool[0].Tag=@{CoopUiText=$tool[2]};$tool[0].Text=Get-CoopUiText $tool[2];$tool[0].FlatAppearance.BorderColor=$C.Edge;$helpPage.Controls.Add($tool[0])}
 $toolFirewallButton.Add_Click({[void](Invoke-CoopFirewallTool -PackageDirectory $PSScriptRoot -GameDirectory $directory.Text -SuggestedIp (Get-CoopPartnerIpSuggestion $ip.Text))})
@@ -786,13 +814,13 @@ $favoriteRemove.Add_Click({if($favoriteBox.SelectedIndex -ge 0){$script:HostFavo
 # Workers receive data only. The form thread owns the timer, picker and all controls.
 $script:JoinApp=$PSScriptRoot
 $script:JoinWorker={
-    param($Directory,$Action,$Address,$Player)
+    param($Directory,$Action,$Address,$Player,$GameDirectory)
     $ErrorActionPreference='Stop'
     . (Join-Path $Directory 'Coop-SessionTools.ps1')
     . (Join-Path $Directory 'Coop-LauncherSettings.ps1')
     $package=Split-Path -Parent $Directory
-    if($Action -eq 'Find'){Find-CoopHosts -PackageDirectory $package}
-    else{Test-CoopHostConnection $package $Address $Player}
+    if($Action -eq 'Find'){Find-CoopHosts -PackageDirectory $package -GameDirectory $GameDirectory}
+    else{Test-CoopHostConnection $package $Address $Player -GameDirectory $GameDirectory}
 }
 $script:JoinRequests=[Collections.ArrayList]::new()
 $script:JoinCurrent=$null
@@ -823,7 +851,7 @@ function Test-LauncherJoinCurrent($Request){
     return !$script:JoinClosed -and !$form.IsDisposed -and $form.Enabled -and
         $script:JoinCurrent -eq $Request -and $script:Mode -eq 'Guest' -and
         $script:LauncherTheme.Active -eq 'play' -and $script:CoopLanguage -ceq $Request.Language -and
-        $ip.Text -ceq $Request.Address -and $nickname.Text -ceq $Request.Player -and
+        $directory.Text -ceq $Request.GameDirectory -and $ip.Text -ceq $Request.Address -and $nickname.Text -ceq $Request.Player -and
         $favoriteBox.SelectedIndex -eq $Request.Favorite
 }
 
@@ -907,6 +935,7 @@ function Show-LauncherJoinReply($Request,$Replies){
     if($Replies.Count -ne 1){throw 'Missing connection result'}
     $reply=$Replies[0]
     switch($reply.State){
+        'installation' {Set-LauncherJoinResult (Get-CoopItalianWarning $Request.Language -Incomplete) $warn}
         'ok' {
             $script:LastFoundHostName=$reply.HostName
             $rtt=Format-CoopLauncherRtt $reply.LauncherRttMs $Request.Language
@@ -947,12 +976,12 @@ function Start-LauncherJoin([ValidateSet('Find','Test')]$Action){
         Set-LauncherJoinResult (Get-CoopUiText ConnBadIp) $script:C.Accent
         return
     }
-    $request=@{Action=$Action;Address=$ip.Text;Player=$nickname.Text;Language=$script:CoopLanguage;Favorite=$favoriteBox.SelectedIndex}
+    $request=@{Action=$Action;GameDirectory=$directory.Text;Address=$ip.Text;Player=$nickname.Text;Language=$script:CoopLanguage;Favorite=$favoriteBox.SelectedIndex}
     try{
         $request.Worker=[PowerShell]::Create()
         # Open the worker-owned local runspace before InvokeAsync can race with form closure.
         if($request.Worker.Runspace.RunspaceStateInfo.State -ne 'Opened'){throw 'Join worker unavailable'}
-        [void]$request.Worker.AddScript($script:JoinWorker.ToString()).AddArgument($script:JoinApp).AddArgument($Action).AddArgument($request.Address.Trim()).AddArgument($request.Player)
+        [void]$request.Worker.AddScript($script:JoinWorker.ToString()).AddArgument($script:JoinApp).AddArgument($Action).AddArgument($request.Address.Trim()).AddArgument($request.Player).AddArgument($request.GameDirectory.Trim())
         $request.Task=$request.Worker.InvokeAsync()
         [void]$script:JoinRequests.Add($request)
         $script:JoinCurrent=$request
@@ -1017,6 +1046,7 @@ $ip.Add_TextChanged({
     }
 })
 $nickname.Add_TextChanged({Reset-LauncherJoin})
+$directory.Add_TextChanged({Reset-LauncherJoin})
 $form.Add_FormClosed({Close-LauncherJoin})
 # The controls themselves are the source of truth. Hidden host fields are never
 # presented as a guest's negotiated settings. No host values are written by this card.
@@ -1095,10 +1125,106 @@ $updateStatus.Font=New-Object Drawing.Font('Segoe UI',9);$updateStatus.ForeColor
 $updateButton.FlatAppearance.BorderColor=$C.Edge
 foreach($button in @($sessionButton,$repairButton,$graphicsButton,$bgButton,$browse,$findHost,$copyIp)){$button.FlatAppearance.BorderColor=$C.Edge}
 # Seite Fixes (Test): nur wenn das Paket Fix-Schalter freigibt. Der Dialog selbst bleibt ein eigenes Fenster.
-$fixHint=New-LauncherText $fixesPage 'fixHint' '' $C.Muted 9.5
-$fixExplain=New-LauncherText $fixesPage 'fixExplain' 'FixesExplain' $C.Muted 9   # 03.12. nachts: Nutzer fragte, wie die Seite zu lesen ist
+$fixHint=New-LauncherText $fixesPage 'fixHint' '' $C.Text 11
+$fixExplain=New-LauncherText $fixesPage 'fixExplain' '' $C.Muted 9.5   # 03.12. nachts: Nutzer fragte, wie die Seite zu lesen ist
 foreach($control in @((Get-LauncherOptionalControl 'CoopFixButton'),(Get-LauncherOptionalControl 'CoopFixStatus'))){if($control){$fixesPage.Controls.Add($control)}}
 $pages.fixes.Available=[bool]($script:CoopFixSwitchesEnabled -and (Get-LauncherOptionalControl 'CoopFixButton'))
+
+# A view preference for this window only. FixOff, FixKnown and FixPreset stay independent.
+$script:CoopFixProfiles=@{
+    de=@{
+        Standard='Empfohlene Fixes aktiv';Custom='Eigene Auswahl aktiv'
+        Description='Der Launcher verwendet die empfohlenen Koop-Fixes automatisch. Eine eigene Auswahl bleibt erhalten. Änderungen gelten beim nächsten Spielstart.'
+        Reset='Empfehlung übernehmen';Dev='Entwicklermodus'
+        Warning='Nur für Tests. Einzelne Änderungen können das Spiel instabil machen. Stimmt die Spiel-Fixes auf allen PCs ab. Nur der Host legt die Server-Fixes fest.'
+        Confirm='Die eigene Auswahl für diese Rolle durch die empfohlenen Fixes ersetzen?'
+    }
+    en=@{
+        Standard='Recommended fixes active';Custom='Custom fixes active'
+        Description='The launcher applies the recommended co-op fixes automatically and keeps your custom choices. Changes take effect the next time you start the game.'
+        Reset='Use recommended fixes';Dev='Developer mode'
+        Warning='For testing only. Individual changes may cause instability. Use the same game fixes on all PCs. Only the host controls server fixes.'
+        Confirm='Replace your choices for this role with the recommended fixes?'
+    }
+    ru=@{
+        Standard='Рекомендованные исправления';Custom='Собственные настройки'
+        Description='Лаунчер автоматически применяет рекомендованные исправления для совместной игры и сохраняет ваш выбор. Изменения вступят в силу при следующем запуске игры.'
+        Reset='Вернуть рекомендации';Dev='Режим разработчика'
+        Warning='Только для тестов. Изменения могут нарушить работу игры. Выберите одинаковые исправления игры на всех ПК. Настройки сервера меняет только хост.'
+        Confirm='Заменить ваш выбор для этой роли рекомендованными исправлениями?'
+    }
+    es=@{
+        Standard='Ajustes recomendados activos';Custom='Ajustes personalizados activos'
+        Description='El lanzador aplica las correcciones recomendadas para el modo cooperativo y conserva tus ajustes. Los cambios se aplican al volver a iniciar el juego.'
+        Reset='Usar ajustes recomendados';Dev='Modo de desarrollador'
+        Warning='Solo para pruebas. Los cambios pueden causar fallos. Usad las mismas correcciones de juego en todos los PC. Solo el anfitrión configura el servidor.'
+        Confirm='¿Quieres sustituir tus ajustes para este rol por los recomendados?'
+    }
+    pt=@{
+        Standard='Ajustes recomendados ativos';Custom='Ajustes personalizados ativos'
+        Description='O inicializador aplica as correções recomendadas para o modo cooperativo e preserva suas escolhas. As mudanças valem na próxima vez que você iniciar o jogo.'
+        Reset='Usar ajustes recomendados';Dev='Modo de desenvolvedor'
+        Warning='Só para testes. Alterações podem causar falhas. Usem as mesmas correções do jogo em todos os PCs. Só o anfitrião configura o servidor.'
+        Confirm='Substituir suas escolhas para esta função pelos ajustes recomendados?'
+    }
+}
+function Get-CoopFixProfileText {
+    if($script:CoopFixProfiles.ContainsKey($script:CoopLanguage)){return $script:CoopFixProfiles[$script:CoopLanguage]}
+    return $script:CoopFixProfiles.en
+}
+function Get-CoopRoleRecommendation {
+    # Mirror Set-CoopFixSwitchDialogRecommended. Guests must keep their saved server choices.
+    $default=ConvertTo-CoopFixOffLetters $script:CoopFixSwitchDefaultOff
+    if($script:Mode -eq 'Host'){return $default}
+    if($script:Mode -ne 'Guest'){return $script:CoopFixOff}
+    $client=ConvertTo-CoopFixOffLetters $default (Get-CoopFixSwitchLetters Client)
+    $server=ConvertTo-CoopFixOffLetters $script:CoopFixOff (Get-CoopFixSwitchLetters Server)
+    return ConvertTo-CoopFixOffLetters ($client+$server)
+}
+function Update-CoopFixProfile {
+    $msg=Get-CoopFixProfileText
+    $active=$script:CoopFixSwitchesEnabled -and $script:Mode -in 'Host','Guest'
+    $custom=$script:CoopFixOff -cne (Get-CoopRoleRecommendation)
+    if(!$active -and $script:CoopFixDev.Checked){$script:CoopFixDev.Checked=$false}
+    $detail=$active -and $script:CoopFixDev.Checked
+    $script:CoopFixDev.Enabled=$active
+    $script:CoopFixDev.Text=$msg.Dev
+    $fixReset.Text=$msg.Reset
+    $fixReset.Enabled=$active -and $custom
+    $fixHint.Text=if(!$active){Get-CoopText FixSwitchesSolo}elseif($custom){$msg.Custom}else{$msg.Standard}
+    $fixHint.ForeColor=if($active -and $custom){$script:C.Accent}else{$script:C.Text}
+    $fixExplain.Text=if($active){$msg.Description}else{''}
+    $fixDevHint.Text=$msg.Warning
+    foreach($part in $script:CoopFixButton,$script:CoopFixStatus){
+        $part.Visible=$detail
+        $part.TabStop=$detail -and $part -is [Windows.Forms.Button]
+        $part.Tag=@{Skip=!$detail}
+    }
+    if($script:LauncherTheme.Tips){Update-LauncherStatusText}
+}
+function Confirm-CoopRecommendation {
+    $msg=Get-CoopFixProfileText
+    return [Windows.Forms.MessageBox]::Show($form,$msg.Confirm,$msg.Reset,'YesNo','Question','Button2') -eq 'Yes'
+}
+function Set-CoopRecommendedProfile {
+    if(!$script:CoopFixSwitchesEnabled -or $script:Mode -notin 'Host','Guest'){return}
+    $next=Get-CoopRoleRecommendation
+    if($next -ceq $script:CoopFixOff -or !(Confirm-CoopRecommendation)){return}
+    $script:CoopFixOff=$next
+    Update-CoopFixSwitchSummary
+}
+$fixReset=New-FlatButton '' 0 0 280 34
+$fixReset.Name='fixReset'
+$fixReset.Add_Click({Set-CoopRecommendedProfile})
+$script:CoopFixDev=[Windows.Forms.CheckBox]::new()
+$script:CoopFixDev.Name='fixDeveloperMode'
+$script:CoopFixDev.ForeColor=$C.Text
+$script:CoopFixDev.Checked=$false
+$script:CoopFixDev.Add_CheckedChanged({Update-CoopFixProfile})
+$fixesPage.Controls.Add($fixReset)
+$fixesPage.Controls.Add($script:CoopFixDev)
+$fixDevHint=New-LauncherText $fixesPage 'fixDevHint' '' $C.Muted 9.5
+
 # Seite Garage: Erklaerung und Knopf. Er startet das Garage-Fenster direkt (pwsh -File, eigenes Fenster);
 # die Richtlinie des Launcher-Starts wird geerbt. Nur aktiv, wenn Garage-Fenster.ps1 neben dem Launcher liegt (v0.7.21: ohne Batchdatei).
 $garageHint=New-LauncherText $garagePage 'garageHint' '' $C.Text 10
@@ -1223,15 +1349,19 @@ function Update-LauncherLayout{
     $rows.Add(@{Height=36;Items=@(@{Control=$repairButton;Y=2;W=280;H=32},@{Control=$repairInfo;X=296;W=$inner-296})})
     if($export){$rows.Add(@{Height=36;Items=@(@{Control=$export;Y=2;W=280;H=32},@{Control=$exportInfo;X=296;W=$inner-296})})}
     $rows.Add(@{Height=36;Items=@(@{Control=$diagnosticsBox;Y=5;W=280;H=26},@{Control=$diagnosticsInfo;X=296;W=$inner-296})})
+    $rows.Add(@{Height=36;Items=@(@{Control=$toolItalian;Y=2;W=280;H=32})})
     $rows.Add(@{Height=36;Items=@(@{Control=$toolDiagnoseButton;Y=2;W=280;H=32},@{Control=$toolDiagnoseInfo;X=296;W=$inner-296})})   # v0.7.21 (package_tidy_edits)
     $rows.Add(@{Height=36;Items=@(@{Control=$toolFirewallButton;Y=2;W=220;H=32},@{Control=$toolStopButton;X=236;Y=2;W=220;H=32},@{Control=$toolRemoveButton;X=472;Y=2;W=220;H=32})})   # 08.12.2026 (v0.7.19)
     $need=[Math]::Max($need,(Invoke-LauncherStack @(@{Header=$h.GroupMaintenance;Rows=$rows.ToArray()},
         @{Header=$h.GroupUpdates;Rows=@(@{Height=36;Items=@(@{Control=$updateButton;Y=2;W=280;H=32},@{Control=$updateStatus;X=296;W=$inner-296})})}) 24 $inner 66))
     # Fixes (Test) und Garage
-    $fixHint.SetBounds(24,66,$inner,40)
-    $fix=Get-LauncherOptionalControl 'CoopFixButton';$fixStatus=Get-LauncherOptionalControl 'CoopFixStatus'
-    if($fix){$fix.SetBounds(24,114,280,32)};if($fixStatus){$fixStatus.SetBounds(24,156,$inner,44)}
-    $fixExplain.SetBounds(24,212,$inner,72)
+    $fixHint.SetBounds(24,66,$inner,42)
+    $fixExplain.SetBounds(24,112,$inner,54)
+    $fixReset.SetBounds(24,172,280,34)
+    $script:CoopFixDev.SetBounds(24,234,$inner,26)
+    $fixDevHint.SetBounds(24,265,$inner,54)
+    $script:CoopFixButton.SetBounds(24,326,280,34)
+    $script:CoopFixStatus.SetBounds(24,374,$inner,68)
     $garageHint.SetBounds(24,66,$inner,24);$garageInfo.SetBounds(24,94,$inner,40);$garageButton.SetBounds(24,144,280,34);$garageMissing.SetBounds(24,188,$inner,22)
     # Fenster: Kopfleiste, Seitenleiste + Seiten, Statusleiste. Hoehe nach der laengsten Seite, mindestens MinHeight.
     $pageHeight=[Math]::Max($L.MinHeight-$L.Header-$L.Status,$need+24)
@@ -1253,7 +1383,7 @@ function Update-LauncherStatusText{
     $updates=([string]$updateStatus.Text).Trim()
     if(!$updates){$updates=Get-CoopUiText $(if($autoUpdates.Checked){'StatusUpdatesAuto'}else{'StatusUpdatesManual'})}
     $parts=@((Get-CoopUiText StatusUpdates)+' '+$updates)
-    if($script:LauncherTheme.Pages.fixes.Available){$off=[string]$script:CoopFixOff;$parts+=(Get-CoopUiText StatusFixes)+' '+$(if($off){$off}else{Get-CoopUiText StatusFixesNone})}
+    if($script:LauncherTheme.Pages.fixes.Available -and $script:CoopFixDev.Checked){$off=[string]$script:CoopFixOff;$parts+=(Get-CoopUiText StatusFixes)+' '+$(if($off){$off}else{Get-CoopUiText StatusFixesNone})}
     $statusText.Text=$parts -join '   ·   '
 }
 $updateStatus.Add_TextChanged({Update-LauncherStatusText});$autoUpdates.Add_CheckedChanged({Update-LauncherStatusText})
@@ -1268,7 +1398,7 @@ function Update-LauncherTheme{
     Update-CoopUiTexts $form $script:LauncherTheme.ToolTip $script:LauncherTheme.Tips
     $headerTitle.Text=(Get-CoopUiText HeaderBrand)+'  ·  v'+$packageVersion
     $garageHint.Text=Get-CoopText GarageHint
-    $fixHint.Text=if($script:CoopStrings.en.ContainsKey('FixSwitchesHint')){Get-CoopText FixSwitchesHint}else{''}
+    Update-CoopFixProfile
     Update-CoopCatchUpChoices
     Update-LauncherGameChip
     Update-LauncherStatusText

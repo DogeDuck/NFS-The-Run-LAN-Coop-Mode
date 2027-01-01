@@ -13,7 +13,7 @@ $deltas=@(foreach($entry in $deltas){
     if(!$FreshBase -and (Test-Path -LiteralPath $current)){
         $hash=Get-CoopFileHash $current
         $stem=if($entry.FileName -eq 'NFSTR_Server.exe'){'server'}else{'client'}
-        foreach($suffix in @('-upgrade','-research-upgrade','-v0_3-upgrade','-v0_4-upgrade','-v0_5-upgrade','-v0_6-upgrade','-v0_7_1-upgrade','-v0_7_2-upgrade','-v0_7_3-upgrade','-v0_7_3-marcus-upgrade','-v0_7_7-upgrade','-r2-upgrade','-native-r3-upgrade','-night-upgrade','-meme-upgrade','-handback-upgrade','-v0_7_22-upgrade','-v0_7_21-upgrade','-v0_7_17-upgrade','-v0_7_16-upgrade','-v0_7_15-upgrade','-exp0715-upgrade','-r12b-upgrade')){
+        foreach($suffix in @('-upgrade','-research-upgrade','-v0_3-upgrade','-v0_4-upgrade','-v0_5-upgrade','-v0_6-upgrade','-v0_7_1-upgrade','-v0_7_2-upgrade','-v0_7_3-upgrade','-v0_7_3-marcus-upgrade','-v0_7_7-upgrade','-r2-upgrade','-native-r3-upgrade','-night-upgrade','-meme-upgrade','-handback-upgrade','-v0_7_23-upgrade','-v0_7_22-upgrade','-v0_7_21-upgrade','-v0_7_17-upgrade','-v0_7_16-upgrade','-v0_7_15-upgrade','-exp0715-upgrade','-r12b-upgrade')){
             $candidate=Join-Path (Split-Path -Parent $PSScriptRoot) ("patches\"+$stem+$suffix+'.json')
             if(Test-Path -LiteralPath $candidate){
                 $upgrade=Get-Content -LiteralPath $candidate -Raw|ConvertFrom-Json
@@ -54,8 +54,11 @@ function Get-CoopInstallMusicMode {
  if(Test-Path -LiteralPath $personal){try{$saved=Get-Content -LiteralPath $personal -Raw|ConvertFrom-Json;if($saved.MusicMix -is [bool]){$enabled=$saved.MusicMix}}catch{throw 'Personal settings damaged; original preserved.'}}
  if($enabled){return 'Apply'};return 'Restore'
 }
+. (Join-Path $PSScriptRoot 'Coop-ItalianStatus.ps1')
+$italian=Get-CoopItalianStatus -GameDirectory $game
+if($italian -cnotin 'base','it120'){throw 'Community Patch incomplete. Verify local game data first.'}
 $installMusicMode=Get-CoopInstallMusicMode
-& $music -GamePath $game -Mode $installMusicMode -CheckOnly -CheckInstallAccess:($FreshBase -or !$CheckOnly)
+if($italian -eq 'base'){& $music -GamePath $game -Mode $installMusicMode -CheckOnly -CheckInstallAccess:($FreshBase -or !$CheckOnly)}
 $staged=@{}
 function Read-BaseFile([string]$Relative,[string[]]$AllowedHashes){
     $candidates=@((Join-Path $game $Relative))
@@ -163,7 +166,7 @@ if($CheckOnly){[ordered]@{Status='verified';GameDirectory=$game;Changes=$changes
 [void](Resolve-CoopPowerShell7)
 function Invoke-CoopInstallMusic {
  if($requireStarter){Assert-CoopInstalledPair $game $ownPackage}
- & $music -GamePath $game -Mode $installMusicMode
+ if($italian -eq 'base'){& $music -GamePath $game -Mode $installMusicMode}
 }
 function Write-CoopInstallFile([string]$Path,[byte[]]$Bytes,[string]$Expected,[string]$Previous){
  $temporary=Join-Path ([IO.Path]::GetDirectoryName($Path)) ([IO.Path]::GetRandomFileName())
@@ -295,7 +298,7 @@ foreach($entry in $changes){
         if((Get-CoopFileHash $copy) -ne $entry.BeforeSha256){throw 'Could not verify the backup of the original files.'}
     }
 }
-$manifest=[ordered]@{Version='0.7.23-TEST';GameDirectory=$game;BackupDirectory=$backup;Timestamp=(Get-Date).ToString('o');Status='backed-up';Files=$changes}
+$manifest=[ordered]@{Version='0.7.24-TEST';GameDirectory=$game;BackupDirectory=$backup;Timestamp=(Get-Date).ToString('o');Status='backed-up';Files=$changes}
 $manifestPath=Join-Path $backup 'install-manifest.json'
 $manifest|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $manifestPath -Encoding utf8
 try{

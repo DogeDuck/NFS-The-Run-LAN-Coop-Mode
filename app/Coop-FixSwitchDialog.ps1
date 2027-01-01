@@ -219,6 +219,7 @@ function Initialize-CoopFixSwitchControls{
     $Form.Controls.Add($button);$Form.Controls.Add($status);$Form.Controls.Add($export)
     $script:CoopFixButton=$button;$script:CoopFixStatus=$status;$script:CoopFixExportButton=$export
     $button.Add_Click({
+        if(!$script:CoopFixSwitchesEnabled -or !$script:CoopFixDev.Checked -or $script:Mode -notin 'Host','Guest'){return}
         $built=New-CoopFixSwitchDialog -Off $script:CoopFixOff -Role $script:Mode
         try{if($built.Form.ShowDialog($script:CoopFixOwner) -eq 'OK'){$script:CoopFixOff=Get-CoopFixSwitchDialogOff $built;Update-CoopFixSwitchSummary}}finally{$built.Form.Dispose()}
     })
@@ -231,6 +232,7 @@ function Update-CoopFixSwitchSummary{
     $script:CoopFixButton.Text=Get-CoopText FixSwitches;$script:CoopFixExportButton.Text=Get-CoopText DiagnosticsExport
     $script:CoopFixButton.Enabled=($role -ne 'Solo')
     $script:CoopFixStatus.Text=Get-CoopFixSwitchSummaryText $script:CoopFixOff $role $script:CoopFixInherited
+    if($null -ne $script:CoopFixDev){Update-CoopFixProfile}
 }
 
 # 29.11.2026 (31 Codes): Die Zeilen liegen in einem Rollbereich. Er ist hoechstens so hoch, dass das ganze Fenster in den

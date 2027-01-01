@@ -1,5 +1,5 @@
 {
-  "version": "0.7.23-TEST",
+  "version": "0.7.24-TEST",
   "files": [
     {
       "path": "addons/audio-slider/Lies mich.md",
@@ -93,8 +93,8 @@
     },
     {
       "path": "app/Connect-Coop.ps1",
-      "bytes": 113490,
-      "sha256": "87b8665dedc09311d8d6706b86c2b2a75da5fcdf26fc91962c13f7959f684d52"
+      "bytes": 121908,
+      "sha256": "a36bee54b2a16cb13b63f03b2af59e3cc57fdde781546ea09a31ca28bf8aa836"
     },
     {
       "path": "app/Coop-Borderless.ps1",
@@ -118,8 +118,8 @@
     },
     {
       "path": "app/Coop-FixSwitchDialog.ps1",
-      "bytes": 34172,
-      "sha256": "8d644fdf35e34d816c2ec4cc2b6a816611428e5ab6b926b556b8c535aef5347f"
+      "bytes": 34357,
+      "sha256": "90e8df5bad5ccd9f8f9080c2c4e7a26453cc420f1e7cc5fc838b786380541afc"
     },
     {
       "path": "app/Coop-FixSwitchExport.ps1",
@@ -128,13 +128,13 @@
     },
     {
       "path": "app/Coop-GarageLanguage.ps1",
-      "bytes": 38720,
-      "sha256": "4ce2c1a4fafbd8c2124950cda4d0300bac113b668f2cae8a0c523277a356f42d"
+      "bytes": 39315,
+      "sha256": "605b749b251242c7f4b81698abe87a8df0660f0ed19f8fd2022171c66e7fb423"
     },
     {
       "path": "app/Coop-GarageProfiles.ps1",
-      "bytes": 5968,
-      "sha256": "104c01afcd710b96a5566fed119b3be9944111b24a6f0d909992254819b53480"
+      "bytes": 6058,
+      "sha256": "4db70d825013882a3250e08da496371e55ba5e248db6fb460c2388878de471ad"
     },
     {
       "path": "app/Coop-Graphics.ps1",
@@ -145,6 +145,21 @@
       "path": "app/Coop-HudAlpha.ps1",
       "bytes": 1475,
       "sha256": "d93214919e07495d37d7037851b8d08b3e08d4ad7fb43c043c1884132aa73485"
+    },
+    {
+      "path": "app/Coop-ItalianDialog.ps1",
+      "bytes": 24511,
+      "sha256": "beb9e55182e3d98e3dac7cc0ceac8f846c47ea8b54aaa148e894c17ace3b2614"
+    },
+    {
+      "path": "app/Coop-ItalianImport.ps1",
+      "bytes": 14282,
+      "sha256": "48371a10f7c7483ebe3cf7ded3f0bae4d4d50260f63d4462b8efc8021905dc97"
+    },
+    {
+      "path": "app/Coop-ItalianStatus.ps1",
+      "bytes": 7138,
+      "sha256": "550f61acbf4f9a514deb0d04b1e0929cb344457d27d0b5bfcb88474066446b5c"
     },
     {
       "path": "app/Coop-LanBase.ps1",
@@ -159,7 +174,7 @@
     {
       "path": "app/Coop-Language.ps1",
       "bytes": 45517,
-      "sha256": "4ce0f399d676f8ec375d9aef56db0074b2756fbe35779fae4cd7b9f3416d8d04"
+      "sha256": "0d35194427f6b590120615f9951c49dfb520cecf7f2195a32c035a1fd2462187"
     },
     {
       "path": "app/Coop-LauncherExtras.ps1",
@@ -168,8 +183,8 @@
     },
     {
       "path": "app/Coop-LauncherSettings.ps1",
-      "bytes": 24718,
-      "sha256": "65e69573892ec633a7f1147b28490109ba49243f78c98f94520f017c3121870b"
+      "bytes": 25025,
+      "sha256": "0efd3b865219b82395749a93d2c50b4b4b51c729c47c5542e9740eed4dfe249d"
     },
     {
       "path": "app/Coop-LaunchPreflight.ps1",
@@ -178,8 +193,8 @@
     },
     {
       "path": "app/Coop-Lobby.ps1",
-      "bytes": 52456,
-      "sha256": "29a134da1a895a447bd7f76e9a9793e6f279fad56dc40414f9ccab78f41ca328"
+      "bytes": 55090,
+      "sha256": "c4e805206b19ee9c1dcbc9ca4f168893c16383ba2d780499caedf34904171468"
     },
     {
       "path": "app/Coop-MusicMix.ps1",
@@ -218,8 +233,8 @@
     },
     {
       "path": "app/Coop-SessionTools.ps1",
-      "bytes": 27910,
-      "sha256": "f5d0aa6b7d2e2d3d33a900f10b24155868260378d76a52bc0db1d1826c732b66"
+      "bytes": 31434,
+      "sha256": "c0fcc6dbf39fb2e8173df206b71adc4d1f869f0d046a999aa2a845d42ec3b9d1"
     },
     {
       "path": "app/Coop-SetupCore.ps1",
@@ -264,7 +279,7 @@
     {
       "path": "app/GAMEPLAY-STATUS.json",
       "bytes": 248,
-      "sha256": "dabd8ab263a501646e4984d8cf1383972c67b59e0b812e20f1713af3a91fb254"
+      "sha256": "9747a96f8a33f6ff010d3f9fa979f50e54e5c7d838fb28f89b7436242f17c095"
     },
     {
       "path": "app/Garage-Cars.json",
@@ -273,13 +288,18 @@
     },
     {
       "path": "app/Garage-Core.ps1",
-      "bytes": 15473,
-      "sha256": "70ebcd0989f7b9528dfed7164fbf9dade63cc36f1b348b83ce2948fc31e6a0c5"
+      "bytes": 21961,
+      "sha256": "94bb7330c780a166931dfae2b8e493c9b69c7532e3801a6edc33ab54f91a4155"
     },
     {
       "path": "app/Garage-Fenster.ps1",
-      "bytes": 71955,
-      "sha256": "60a74015f4c872026a72d9eeac1ae3f903c08788a4530ccdd402c4a0c8e27a2d"
+      "bytes": 75514,
+      "sha256": "e1556e49114d8f332c5666cc163e2e51057d90b8f41dc98d55fb287235d9a44d"
+    },
+    {
+      "path": "app/Garage-Italian.json",
+      "bytes": 2605,
+      "sha256": "432d390103f3524d29e4d532f90c2eb029cd2be22141253a0268e92d5a7fced0"
     },
     {
       "path": "app/Garage-PhotoDownload.ps1",
@@ -313,13 +333,18 @@
     },
     {
       "path": "app/Install-Coop.ps1",
-      "bytes": 19764,
-      "sha256": "f2f07fe093b38bb0adf3168ea735e9cbceff3ed9e4492dbb8044c894cc1183b8"
+      "bytes": 20044,
+      "sha256": "b106e8202bf9da90dadc9622107c3ca4a88bd4937a2cdb77f0a757463f17bb63"
+    },
+    {
+      "path": "app/Italian-Files.json",
+      "bytes": 15276,
+      "sha256": "260b5a2cbf60a07035c6e07abd8c3e0759cc38d0d526cf3bbeb7e3cab6830223"
     },
     {
       "path": "app/OFFLINE-STATUS.json",
-      "bytes": 31698,
-      "sha256": "30d7efe10cd2dbf1e1b3b6573d0e4181c69e1c2128cba90fd450c58554282078"
+      "bytes": 31707,
+      "sha256": "dc059c1f1b96e98bf3cb3c77baa21e22d2ddbc516a182731c9384748e18e7a7e"
     },
     {
       "path": "app/Partner-Fenster.ps1",
@@ -354,7 +379,7 @@
     {
       "path": "app/Setup-Coop.ps1",
       "bytes": 36204,
-      "sha256": "2a7a7bf36ef1cec01a640661c68b8759a215bf5126278acf66393bb6bbd1b4f9"
+      "sha256": "00edd3d91f4026cc00d7db9be49290f248c5061eb92fbb52b965ef9cee3a70b8"
     },
     {
       "path": "app/Setup-CoopWorker.ps1",
@@ -368,8 +393,8 @@
     },
     {
       "path": "app/Start-Coop.ps1",
-      "bytes": 17005,
-      "sha256": "383056714ad4b77411f3e304ad823fe04a6d68f5684c3036c9781396f0539efb"
+      "bytes": 17181,
+      "sha256": "a612aed575bd21dab881d9ce41744b7b6b93fe49ec54bffc1b599714aa65d183"
     },
     {
       "path": "app/Start-CoopConsoleTool.ps1",
@@ -408,8 +433,8 @@
     },
     {
       "path": "app/Start-SessionTools.ps1",
-      "bytes": 24914,
-      "sha256": "f58a42d1818a8af59e9cb0a83ff3c6ffe7416cfcea1167cb775883513ced33a4"
+      "bytes": 25312,
+      "sha256": "cc1eb691a9ae52fbd1ca7717c76e5d10189d014a4516261c0a5fbc040ef09aa0"
     },
     {
       "path": "app/Start-SetupWindow.ps1",
@@ -418,8 +443,8 @@
     },
     {
       "path": "app/Start-Solo.ps1",
-      "bytes": 7057,
-      "sha256": "2f6443416becc18de9d612ed81c540161d5bc83ca320b70c57cf57d788092374"
+      "bytes": 7421,
+      "sha256": "47a8249a6ca0b4001b2784d286f317086667d39de5f580c603e98d485a928fe9"
     },
     {
       "path": "app/Stop-Coop.ps1",
@@ -434,7 +459,7 @@
     {
       "path": "app/Unlock-Coop-Garage.ps1",
       "bytes": 4237,
-      "sha256": "d0514d107ee28a9a32c193800878fc5cd2d665b57d014b8c4d3482245242bf42"
+      "sha256": "a3f3bf92ec5d44d8126c282c92b4bf6249cd6292b12c4ab3c5771738b4a7cd35"
     },
     {
       "path": "app/Update-Coop.ps1",
@@ -453,8 +478,8 @@
     },
     {
       "path": "Connect-Coop.ps1",
-      "bytes": 772,
-      "sha256": "6abacabe4f3251f03edd4b0e0bf44640ef3b7f887b05490da6d18850b7e50835"
+      "bytes": 787,
+      "sha256": "db445c8d09e3c73354ad35778d46964c6d8f6aef105b720b03b2cabe632b51cb"
     },
     {
       "path": "Coop-Core.ps1",
@@ -533,8 +558,8 @@
     },
     {
       "path": "docs/CHANGELOG.md",
-      "bytes": 72747,
-      "sha256": "b9d2147e47d96010c1f7d66e12361c30e1a64dc97d005c9d426afcf19b256e82"
+      "bytes": 79431,
+      "sha256": "34c65e2e219139a67cd50490ba6fa89e431ee0caee19ef590529b766fd32f7ea"
     },
     {
       "path": "docs/DIAGNOSE.md",
@@ -543,13 +568,13 @@
     },
     {
       "path": "docs/GARAGE-DE.md",
-      "bytes": 2112,
-      "sha256": "6ba24c26d7727b6846c89aa1225aaccd168e9011522dac021a64d3c4d7c9e30e"
+      "bytes": 4112,
+      "sha256": "ef2078c1ac8da2aa7b2da6636087bb81bc681740753c0c3e759a0f9b89ee74a3"
     },
     {
       "path": "docs/GARAGE-EN.md",
-      "bytes": 1951,
-      "sha256": "dc061e9e1f2b344983d27290e86e0744f3758ca4990704c84b7976ffb4b35ac7"
+      "bytes": 3770,
+      "sha256": "cda77e4b5b4e2fcd4a449b62ad60540cefe53cdebe3cf444200c07199a177377"
     },
     {
       "path": "docs/MEME-NAMES.md",
@@ -558,43 +583,43 @@
     },
     {
       "path": "docs/MODS.md",
-      "bytes": 2798,
-      "sha256": "16455aa1c72f038806c97c7b9fec6db442713ce583ea22bd8e27a67bc926e3be"
+      "bytes": 4446,
+      "sha256": "103427a0ea381ff40d4a2032a0b8903f22f46c30b13429352b9988a8a00804db"
     },
     {
       "path": "docs/PATCH-NOTES-DE.md",
-      "bytes": 42845,
-      "sha256": "d1dc1639d87f0fce2ce5e68dea51d24f552c1cbba88ed98889dbadd3eab3b6f3"
+      "bytes": 46436,
+      "sha256": "f6e13936d1fbef9f7064e66f3381e2c24a3ef31581f63ff55d0dd0a3b4f5709f"
     },
     {
       "path": "docs/PATCH-NOTES-EN.md",
-      "bytes": 39788,
-      "sha256": "23268d2535b7383cff571bde0052e023f40f992975fbc6c7b432e49d7e7ff360"
+      "bytes": 42872,
+      "sha256": "a5ad95c05f2165b7f3b03d7420f9642e25b149665b95428a9385193e105066f9"
     },
     {
       "path": "docs/RADMIN-DE.md",
-      "bytes": 2593,
-      "sha256": "238550e33b819069b7b47fe181477c6edb588b1b63793a37cbc94bd468ad5bbb"
+      "bytes": 2804,
+      "sha256": "c26dc111bea5f3b20a97210f0c63bb5dd77aec6e0acbcaf814b8669572cc783f"
     },
     {
       "path": "docs/RADMIN-EN.md",
-      "bytes": 2481,
-      "sha256": "9d484f762055d9ae09054bac08dcf4785c4e0d118e80ca3204eeaa1675cc43c7"
+      "bytes": 2652,
+      "sha256": "941642ef8105bca302ea1bee7cd9046054076d8058ecfb4010fc7971c72345f5"
     },
     {
       "path": "docs/README.md",
-      "bytes": 6772,
-      "sha256": "ff2ae1a2135acf181f210ddc81bcceb142c7a2b4783b2f608701d3da80395337"
+      "bytes": 8111,
+      "sha256": "17fb5cd225417f24f71a1d01c0bfbcac7d8e955d74107e8a538c6dc87bfa3b1a"
     },
     {
       "path": "docs/SESSION-DE.md",
-      "bytes": 4855,
-      "sha256": "d18566cf571b2f07268e0da7a4f8af8815ef97a37550eb5f3294976a92729d1d"
+      "bytes": 5724,
+      "sha256": "86af91137b38b4c923f5f4fbe2cf01f3b1ee1884bc62ddbead329ddc96f7f3d4"
     },
     {
       "path": "docs/SESSION-EN.md",
-      "bytes": 4283,
-      "sha256": "032ae057b7ccba0d58f31b4d99ae6d4e31c4a8559f882e036ea16af8ca73212a"
+      "bytes": 5050,
+      "sha256": "1e11584caba2279e7117621713c28a9d0375239c1ef131bbfe23f4212bab3887"
     },
     {
       "path": "docs/showcase/collection.svg",
@@ -638,8 +663,8 @@
     },
     {
       "path": "docs/UPDATES-DIFFICULTY.md",
-      "bytes": 2414,
-      "sha256": "700779e02a593e3fa4abd9413f7ab26dfe96393afc9f39df8aeaffa79b91df73"
+      "bytes": 3951,
+      "sha256": "4bf9ed86f2888b83842cd59ce8507aec4b2a9d2c9abdef342500327c7c403221"
     },
     {
       "path": "Install-Coop.ps1",
@@ -653,113 +678,118 @@
     },
     {
       "path": "patches/client-exp0715-upgrade.json",
-      "bytes": 348742,
-      "sha256": "0970094eb34886037c3fc265aa76570e7c43a2925374a1b67051765380faf583"
+      "bytes": 382419,
+      "sha256": "b30813e52e701286516f740965ecbdb9eeb6286e0db16fef33f0589339f8e350"
     },
     {
       "path": "patches/client-handback-upgrade.json",
-      "bytes": 184625,
-      "sha256": "c96f3933b9cd2763a7305c21ae0c593a117fe53829397ca0a042b5cfb1121aea"
+      "bytes": 217788,
+      "sha256": "3dc0b206d720c7b0a1c85fc31bbd690a07e11110cb2241964c2708fe850fcb8b"
     },
     {
       "path": "patches/client-native-r3-upgrade.json",
-      "bytes": 216315,
-      "sha256": "b9527098bbf917c424e7ea934d1248fa53a9f36e4c106a38b5b7276c403132f1"
+      "bytes": 249478,
+      "sha256": "0cfc64c3e04698c0b27f3ae287b2574e1dd174ae0a4a7d0e8041724ee63e96d5"
     },
     {
       "path": "patches/client-night-upgrade.json",
-      "bytes": 198418,
-      "sha256": "e77221a604b504bdd4462f6561a4e07c56266f7c7d6bdd836d32a0b316dc2c5b"
+      "bytes": 231581,
+      "sha256": "f6bb6a8c09a34c9c8de154808d2593250271fa8655ba38eb3966a5a2df40fc63"
     },
     {
       "path": "patches/client-r12b-upgrade.json",
-      "bytes": 414,
-      "sha256": "bdeb4f12171aea82965e649ba2f1aae789ffe5861728c6893f5af678c234d9ba"
+      "bytes": 40547,
+      "sha256": "4abde8027b88fd88d303e4a452abb7c068e31f414ea52ac39bde787a081ec8d2"
     },
     {
       "path": "patches/client-r2-upgrade.json",
-      "bytes": 214238,
-      "sha256": "da8941e7b7be995aa1d49e3dcb16e08c54082127afe8d9a5c778d1cca7b5462c"
+      "bytes": 247401,
+      "sha256": "684cb94b03e0ba77b1da1e7472c64d0360d8ef7a679fb4b746fb19ec93228385"
     },
     {
       "path": "patches/client-research-upgrade.json",
-      "bytes": 230597,
-      "sha256": "0b93ba6b556104afb55541fdecb5adf51e6a93b91631ffe06e98372144fc68f2"
+      "bytes": 263760,
+      "sha256": "79f51e8842def47de748890b11fbff7e96c4e819213f9b5e264b81aa885d8e8c"
     },
     {
       "path": "patches/client-upgrade.json",
-      "bytes": 233999,
-      "sha256": "e668e34bf1ced1ea1306c279c383650ffa4f63bd0ed3d51c1d95019ea52d853c"
+      "bytes": 267162,
+      "sha256": "41b2e870439ab893b4766538abdd0e498e75213a32ed72384dbeeeeb23e30802"
     },
     {
       "path": "patches/client-v0_3-upgrade.json",
-      "bytes": 230168,
-      "sha256": "c4785aba64fc72e82cf1251773d5ba4a6fd5efafd7bb21ef9c04ca27dbfe18b2"
+      "bytes": 263331,
+      "sha256": "57e2849035347429253ed1d27e0cd81e35ef02c71799ef2a64503e8b8fc2a521"
     },
     {
       "path": "patches/client-v0_4-upgrade.json",
-      "bytes": 230168,
-      "sha256": "c4785aba64fc72e82cf1251773d5ba4a6fd5efafd7bb21ef9c04ca27dbfe18b2"
+      "bytes": 263331,
+      "sha256": "57e2849035347429253ed1d27e0cd81e35ef02c71799ef2a64503e8b8fc2a521"
     },
     {
       "path": "patches/client-v0_5-upgrade.json",
-      "bytes": 230168,
-      "sha256": "c4785aba64fc72e82cf1251773d5ba4a6fd5efafd7bb21ef9c04ca27dbfe18b2"
+      "bytes": 263331,
+      "sha256": "57e2849035347429253ed1d27e0cd81e35ef02c71799ef2a64503e8b8fc2a521"
     },
     {
       "path": "patches/client-v0_6-upgrade.json",
-      "bytes": 228924,
-      "sha256": "53535eee5ef0f3603639ca2269c5262787dbb5d6414d7909adecdd779cb54bf2"
+      "bytes": 262087,
+      "sha256": "c10ff9706a2d6951cd768ae7318366c6fc8ef3fa69ff48be1e092f41389a2a5f"
     },
     {
       "path": "patches/client-v0_7_1-upgrade.json",
-      "bytes": 227726,
-      "sha256": "9dc9ec1c66c55f9caa45f9daca4585e46487203e2444fc0c426f6a037b8c6055"
+      "bytes": 260889,
+      "sha256": "b0bcc4c869c6db818628051132da3b5b0a31af0d6364d5ebe968f017c5a2f838"
     },
     {
       "path": "patches/client-v0_7_15-upgrade.json",
-      "bytes": 318456,
-      "sha256": "89f28174684f830c414d447d6f4bf88bad7e907bba57a3017313b57a2a319952"
+      "bytes": 352133,
+      "sha256": "f5ecbab1611d91ba7d42dc2169ef84821ce9fcca3f30897b867d71157efd37ea"
     },
     {
       "path": "patches/client-v0_7_16-upgrade.json",
-      "bytes": 328193,
-      "sha256": "bed426c0789e337b8ff4bd15fac516092eba2f207965d909a97d8dde64efd843"
+      "bytes": 361870,
+      "sha256": "226ba6fed950d61abd4e861323fe93713f8ff40751b9454ab7b8eabdcabaf5fe"
     },
     {
       "path": "patches/client-v0_7_17-upgrade.json",
-      "bytes": 339023,
-      "sha256": "f9e350c1428a2d5bdb67964477be938488ff1df637b5bad226c77f24a9107664"
+      "bytes": 372700,
+      "sha256": "f4e04399128610d79470b363b35e21ee52001b7742e8c488aec58fbf3a8f72c2"
     },
     {
       "path": "patches/client-v0_7_2-upgrade.json",
-      "bytes": 224064,
-      "sha256": "0e6aaf38e69d1cb4907fd5316d0a6447e4533adb1dd08415f5f9a4101c167c08"
+      "bytes": 257227,
+      "sha256": "8260d31be9ea1aa15ba363cf72cfbbe7c064d757b2ff81de13450d681d601234"
     },
     {
       "path": "patches/client-v0_7_21-upgrade.json",
-      "bytes": 87031,
-      "sha256": "6af40513dd97049e6e72fb5c8f88452cef6bcd40aba46f150816d467988905d3"
+      "bytes": 120880,
+      "sha256": "a837aeaf056f29dd48255b32834b6e19e7ba0196f5bd295e460ffcbc39224b6f"
     },
     {
       "path": "patches/client-v0_7_22-upgrade.json",
-      "bytes": 35876,
-      "sha256": "e2e21233cf5f938cb92b8d9b15413af762feb70ae7a41b34114b4bf0b4e6b98b"
+      "bytes": 69733,
+      "sha256": "f714a8b82004b1ac18894f70492800829bcf20c2505c213855d16b25cbaf6e9f"
+    },
+    {
+      "path": "patches/client-v0_7_23-upgrade.json",
+      "bytes": 40457,
+      "sha256": "4f671184bd7710a762ddb1994c9857505042f8a8fb4bbaf57c07c5ccf44c1b58"
     },
     {
       "path": "patches/client-v0_7_3-upgrade.json",
-      "bytes": 220896,
-      "sha256": "c4651941d290f3a857602eab14c397cc4cc6dc4fb2554bd55e05c317ead44be3"
+      "bytes": 254059,
+      "sha256": "602629c477f7afc8bb58b3089b9c883aea203ff4edfc072b1be15d6a04da2b68"
     },
     {
       "path": "patches/client-v0_7_7-upgrade.json",
-      "bytes": 215782,
-      "sha256": "7ee3b9f686f65a3f53aab8a3ee3a7a884dea37cfc9c0a49773d3c559bff7e9cf"
+      "bytes": 248945,
+      "sha256": "c82a89dc67929a4e76fc1e7da63590c9cfce4c1c6d31c4315e1ac87194b1f5e0"
     },
     {
       "path": "patches/client.json",
-      "bytes": 235828,
-      "sha256": "57a33a6050680560bd7a0dfe1234cef27e076c3e5f177217e8fddea7e1cd50df"
+      "bytes": 268991,
+      "sha256": "e32a41198b518fba101173ffcfbabb3de59d230d58b82537d1704c12f1f981a2"
     },
     {
       "path": "patches/lan-base.json",
@@ -883,16 +913,16 @@
     },
     {
       "path": "README-DE.md",
-      "bytes": 3991,
-      "sha256": "84ebe80db46000a94def3fae74eae1710ee66b72237e3ac288578f10e778980f"
+      "bytes": 5396,
+      "sha256": "ee1b8cc7c6bb667e43e08eae55e7efbe945fa5763859931eef63f0f84108e613"
     },
     {
       "path": "README-EN.md",
-      "bytes": 3591,
-      "sha256": "4ee2c8a6ca2f1107d48fa7cfac607eea398518a6568761bd0b555955cc44959d"
+      "bytes": 4824,
+      "sha256": "dc914436af58dba4c350d8bdf98592523bbd68bc7a5e03fe1a53dd6b0a268769"
     }
   ],
-  "client_sha256": "926e6a42f3f94c35ae50ba070292787b0a5752522b4b17880d3c70063d6319b7",
+  "client_sha256": "4b26f5220d4891aa06e5a18cdcbff67f0f54bfba23d4cc48b19006dc97a5029e",
   "server_sha256": "c2d85ff73808702f4b5f787a04b5e2deff3c534708721ffeb3fbbe0ac99c6b70",
   "gameplay_verified": false,
   "qte_mirror_data": 45727744,

@@ -15,6 +15,7 @@ if(!$GameDirectory -and !(Test-Path -LiteralPath (Join-Path $script:CoopStateRoo
 . (Join-Path $PSScriptRoot 'Coop-SessionConfig.ps1')
 . (Join-Path $PSScriptRoot 'Coop-FixSwitch.ps1')   # 25.11.: THERUN_FIX_OFF aus dem Launcher (nur -EXPERIMENT)
 $game=Get-CoopGameDirectory $GameDirectory
+$italianBuild=Get-CoopCompatibility (Split-Path -Parent $PSScriptRoot) -GameDirectory $game -Language $script:CoopLanguage
 # Abgebrochene Solo-Sitzung (EXE ohne Koop-Code + Marker): Koop-EXE vor der Pruefung zuruecksetzen.
 . (Join-Path $PSScriptRoot 'Coop-SoloExe.ps1')
 if(!$Nickname){$Nickname=(Get-CoopLastCarProfile -Role $Role).Nickname}
@@ -38,7 +39,7 @@ if($Role -ne 'Host'){$Traffic='0'}
 if($CheckOnly){[ordered]@{Traffic=[int]$Traffic;Status='verified';Language=$script:CoopLanguage;ShowServerWindow=[bool]$ShowServerWindow;MaxPlayers=$MaxPlayers;DifficultyControlAvailable=$true;HostDifficulty=$(if($Role -eq 'Host'){$Difficulty}else{$null});StartCar=$startCar.Name;StartCarHash=$startCar.HelperHash;Role=$Role;GameDirectory=$game;Nickname=$Nickname;ClientArguments=$clientArgs;ServerArguments=$(if($Role -eq 'Host'){$serverArgs}else{$null});PartnerKey=$(if($PartnerKey){$PartnerKey.ToUpperInvariant()}else{$null});FixSwitches=(Get-CoopFixSwitchRecord $fixEnv)}|ConvertTo-Json;return}
 Assert-CoopClosed
 $hostSession=$null
-if($Role -eq 'Guest'){$hostSession=Test-CoopPeerVersion -PackageDirectory (Split-Path -Parent $PSScriptRoot) -HostAddress $HostAddress -Nickname $Nickname -GuestStart -Language $script:CoopLanguage}
+if($Role -eq 'Guest'){$hostSession=Test-CoopPeerVersion -CheckedStatus $italianBuild.ItalianStatus -PackageDirectory (Split-Path -Parent $PSScriptRoot) -HostAddress $HostAddress -Nickname $Nickname -GuestStart -Language $script:CoopLanguage}
 if($Role -eq 'Guest'){$fixEnv=Add-CoopFixSwitchPeerCoupling $fixEnv $hostSession}   # 25.11. Review: W nur mit I des Host-Servers
 else{Assert-CoopPeerPortAvailable}
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)
@@ -74,7 +75,8 @@ Save-CoopCarPreference $Role $Nickname $StartCarId
 $launchConfigHash=Get-CoopFileHash $configPath
 [IO.File]::WriteAllText((Join-Path $session 'LANOnlineHelper-launch.sha256'),[string]$launchConfigHash)
 $record=[ordered]@{Version=([string](Get-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'package-manifest.json') -Raw|ConvertFrom-Json).version);Role=$Role;Nickname=$Nickname;HostAddress=$HostAddress;MaxPlayers=$MaxPlayers;Difficulty=$Difficulty;Traffic=[int]$Traffic;DiagnosticsEnabled=[bool]$DiagnosticsEnabled;GameDirectory=$game;SessionDirectory=$session;Status='starting';Client=$null;Server=$null;StartCarId=$StartCarId;StartCarHash=$startCar.HelperHash}
-$record.Version=(Get-CoopCompatibility (Split-Path -Parent $PSScriptRoot)).Version
+$record.Version=$italianBuild.Version
+$record['ItalianStatus']=$italianBuild.ItalianStatus
 $record['FixSwitches']=Get-CoopFixSwitchRecord $fixEnv
 Write-CoopFixSwitchLog $session (Format-CoopFixSwitchLogLine $fixEnv $Role $record.Version)
 $sessionRecord=Join-Path $session 'session.json'

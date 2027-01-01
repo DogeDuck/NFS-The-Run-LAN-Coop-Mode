@@ -1,0 +1,128 @@
+[
+  {
+    "Id": "car_bd52f02f",
+    "Name": "Alfa Romeo 8C Competizione",
+    "Packs": [
+      {
+        "Pack": "stock",
+        "Label": "Serie",
+        "Variants": [
+          {
+            "N": 1,
+            "VehicleKey": 3176329263,
+            "HelperHash": "2FF052BD",
+            "DatabaseEntry": "alf_8c_com_09_pp_stock_1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "car_a245a323",
+    "Name": "Lamborghini Diablo SV",
+    "Packs": [
+      {
+        "Pack": "stock",
+        "Label": "Serie",
+        "Variants": [
+          {
+            "N": 1,
+            "VehicleKey": 2722472739,
+            "HelperHash": "23A345A2",
+            "DatabaseEntry": "lam_dia_sv_95_pp_stock_1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "car_c63a1fbf",
+    "Name": "Lamborghini Gallardo LP 570-4 Superleggera",
+    "Packs": [
+      {
+        "Pack": "stock",
+        "Label": "Serie",
+        "Variants": [
+          {
+            "N": 1,
+            "VehicleKey": 3325697983,
+            "HelperHash": "BF1F3AC6",
+            "DatabaseEntry": "lam_gal_spl_10_pp_stock_1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "car_654bb059",
+    "Name": "Lancia Delta Integrale HF",
+    "Packs": [
+      {
+        "Pack": "stock",
+        "Label": "Serie",
+        "Variants": [
+          {
+            "N": 1,
+            "VehicleKey": 1699459161,
+            "HelperHash": "59B04B65",
+            "DatabaseEntry": "lan_del_int_93_pp_stock_1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "car_ab18ef52",
+    "Name": "Maserati GranTurismo MC Stradale",
+    "Packs": [
+      {
+        "Pack": "stock",
+        "Label": "Serie",
+        "Variants": [
+          {
+            "N": 1,
+            "VehicleKey": 2870538066,
+            "HelperHash": "52EF18AB",
+            "DatabaseEntry": "mas_gt_str_12_pp_stock_1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "car_34530769",
+    "Name": "Maserati MC12",
+    "Packs": [
+      {
+        "Pack": "stock",
+        "Label": "Serie",
+        "Variants": [
+          {
+            "N": 1,
+            "VehicleKey": 877856617,
+            "HelperHash": "69075334",
+            "DatabaseEntry": "mas_mc_str_05_pp_stock_1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "Id": "car_5fc315db",
+    "Name": "Pagani Zonda R",
+    "Packs": [
+      {
+        "Pack": "stock",
+        "Label": "Serie",
+        "Variants": [
+          {
+            "N": 1,
+            "VehicleKey": 1606620635,
+            "HelperHash": "DB15C35F",
+            "DatabaseEntry": "pag_zon_r_09_pp_stock_1"
+          }
+        ]
+      }
+    ]
+  }
+]

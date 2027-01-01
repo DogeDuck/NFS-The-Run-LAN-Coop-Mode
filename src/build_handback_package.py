@@ -134,7 +134,7 @@ PUBLIC_SWITCH_RELEASES = {
                         same_images_as='0.7.22 pre-release gameplay (7eec862c / 74cd742c)',
                         live_tested_as='2026-12-30, same game builds and car selection with two clients on one PC, '
                                        'different cars confirmed in 3.3. Public lobby timer tested offline.'),
-    '0.7.23-TEST': dict(published=None,
+    '0.7.23-TEST': dict(published='2027-01-01',
                         images={'client': '926e6a42f3f94c35ae50ba070292787b0a5752522b4b17880d3c70063d6319b7',
                                 'server': 'c2d85ff73808702f4b5f787a04b5e2deff3c534708721ffeb3fbbe0ac99c6b70'},
                         experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
@@ -142,6 +142,10 @@ PUBLIC_SWITCH_RELEASES = {
                         same_images_as='0.7.23 pre-release gameplay with the 6.3 intro setting',
                         live_tested_as='2027-01-01, two local clients with the 6.3 setting applied in memory. '
                                        'Public installer tested offline. Two separate PCs still untested.'),
+    '0.7.24-TEST': dict(published=None, images=None, experiment=None,
+                        same_images_as='0.7.24 preview client with 0.7.23 server',
+                        live_tested_as='2027-01-01, local preview installation and launcher checks. '
+                                       'Community Patch 1.2.0 detected locally. Multiplayer driving with this build unverified.'),
 }
 # 06.12.: the releases published before the setup brought the LAN base (05.12.); a rebuild of them stays as published.
 # 0.7.17-TEST and every later release are published WITH it, so the published flag alone must not drop the bundle.
@@ -462,6 +466,9 @@ def final_images(before_client, before_server):
         client, xc = x.client(client); server, xs = x.server(server)
         client, fc, server, fs = fixes_151_on_switch_images(client, server)
         cr, sr = dict(cr, experiment=xc, fixes_151=fc), dict(sr, experiment=xs, fixes_151=fs)
+    if VERSION == '0.7.24-TEST':
+        import public_0724_images
+        return public_0724_images.final_images(client, cr, server, sr)
     if VERSION == '0.7.23-TEST':
         import public_0723_images
         return public_0723_images.final_images(client, cr, server, sr)
@@ -1104,6 +1111,23 @@ PUBLIC_DOC_TEXTS = {
                    'In v{v} wurden Startpositionen in Chicago, QTE-Eingaben und die Rückgabe der Steuerung überarbeitet. '
                    'Bei einigen Szenen bleiben Probleme mit Abstand, Kamera und Fahrermodell. '
                    'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.24-TEST': dict(
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Das optionale Italian Pack lässt sich über **Hilfe und Reparatur** aus einer eigenen ZIP oder einem '
+                   'Ordner installieren. Alle Mitspieler brauchen denselben Stand. Die Garage zeigt sieben zusätzliche '
+                   'Serienwagen. Die experimentellen Schalter findet ihr im Entwicklermodus. '
+                   'Weitere Änderungen stehen in **PATCH-NOTES-DE.md**.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'Open **Help and repair** to import the optional Italian Pack from your own ZIP or folder. '
+                   'Everyone needs the same setup. The garage lists seven additional stock cars. '
+                   'Developer mode keeps experimental switches separate. See **PATCH-NOTES-EN.md** for details.\n\n')},
+        blurb=('> **v{v}.** Optional Italian Pack support, lobby checks, cutscene adjustments and police lights. '
+               'Everyone needs the same version. Community Patch files are a separate download.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'In v{v} könnt ihr den separat erhältlichen Community Patch 1.2.0 im Launcher installieren. '
+                   'Die Lobby vergleicht den Stand aller Spieler. Neue Versuche betreffen Rennstarts, '
+                   'Zwischensequenzen und das Polizeilicht. Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
 }
 
 
@@ -1375,6 +1399,9 @@ def direct_update_sources():
         images = {kind: images[kind] for kind in ('client', 'server')}
         if any(images == seen for _, seen in sources): continue
         sources.append((suffix, images))
+    if VERSION == '0.7.24-TEST':
+        import public_0724_images
+        return public_0724_images.verify_sources(sources)
     if VERSION == '0.7.23-TEST':
         import public_0723_images
         return public_0723_images.verify_sources(sources)
@@ -1387,7 +1414,7 @@ def direct_update_sources():
 def previous_image(kind, digest):
     """Exact bytes of an earlier client/server `digest` (frozen_builds: backup base + package or superseded delta)."""
     import frozen_builds
-    if VERSION == '0.7.23-TEST' and kind == 'client' and digest.startswith('cbefaf37'):
+    if VERSION in ('0.7.23-TEST', '0.7.24-TEST') and kind == 'client' and digest.startswith('cbefaf37'):
         import public_0723_images
         raw = public_0723_images.upgrade_client()
     else:

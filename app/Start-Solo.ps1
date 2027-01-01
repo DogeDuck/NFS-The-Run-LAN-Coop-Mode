@@ -23,6 +23,10 @@ trap {
     throw $message
 }
 $game=[IO.Path]::GetFullPath($GameDirectory)
+if(Test-Path -LiteralPath (Join-Path $game '.Italian-import.lock')){
+    if($script:CoopLanguage -eq 'de'){throw 'Italian Pack wird installiert oder wurde unterbrochen. Sicherung behalten. Vor dem Spielstart Installation pruefen.'}
+    throw 'Italian Pack import is in progress or was interrupted. Keep the backup and check the installation before playing.'
+}
 $exe=Join-Path $game 'Need For Speed The Run.exe'
 $ini=Join-Path $game 'Scripts\NFSTR_LANOnlineHelper.ini'
 if(!(Test-Path -LiteralPath $exe)){throw (Get-CoopText MissingGame)}

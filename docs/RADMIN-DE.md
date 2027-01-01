@@ -10,6 +10,8 @@
 
 ## Wenn die Verbindung fehlt
 
+- Spielt alle ohne Italian Pack oder installiert auf jedem PC die vollständige Version 1.2.0. Bei gemischten oder unvollständigen Installationen bleibt der Koop-Start gesperrt. [Italian Pack](GARAGE-DE.md)
+
 - Radmin-Teilnehmer online, gleiches Netzwerk, korrekte Host-IP und gleicher Mod-Teststand prüfen.
 - Prüft bei einem Wechsel der Besetzung die Spielerzahl und wartet erneut 12 Sekunden.
 - Das Spiel nutzt **UDP 25200**. Die Garage sendet die Gast-Auswahl an die Host-Garage über **TCP 25211** und verwendet automatisch dieselbe Host-IP.

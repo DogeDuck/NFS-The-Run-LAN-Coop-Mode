@@ -18,6 +18,7 @@ function Resolve-CoopGarageSelection {
  if(![int]::TryParse([string]$Selection.N,[ref]$n)){throw 'Das Auto ist im Katalog nicht verfügbar.'}
  $cars=@($Catalog.Cars|Where-Object Id -CEQ $id)
  if($cars.Count -ne 1){throw 'Das Auto ist im Katalog nicht verfügbar.'}
+ if($cars[0].ItalianLocked){throw 'Italian Pack 1.2.0 bei allen Spielern erforderlich.'}
  $packs=@($cars[0].Packs|Where-Object Pack -CEQ $pack)
  if($packs.Count -ne 1){throw 'Dieses Paket ist nicht verfügbar.'}
  $variants=@($packs[0].Variants|Where-Object N -EQ $n)

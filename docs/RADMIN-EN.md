@@ -10,6 +10,8 @@
 
 ## If you cannot connect
 
+- Everyone must play without the Italian Pack or everyone must install the complete v1.2.0. Mixed or incomplete installations block co-op. [Italian Pack](GARAGE-EN.md)
+
 - Check that everyone is online in the same Radmin network, the host IP is correct and all PCs use the same mod build.
 - If anyone joins or leaves, check the player count and wait another 12 seconds.
 - The game uses **UDP 25200**. The garage sends guest selections to the host garage over **TCP 25211**, using the same host IP automatically.

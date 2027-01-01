@@ -13,9 +13,9 @@ Play Need for Speed: The Run's story together over LAN or VPN, with a shared lau
 
 **Work in Progress**
 
-**[Download Setup.exe · v0.7.23-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.23-TEST/TheRun-Coop-v0.7.23-TEST-Setup.exe)**
+**[Download Setup.exe · v0.7.24-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.24-TEST/TheRun-Coop-v0.7.24-TEST-Setup.exe)**
 
-[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.23-TEST/TheRun-Coop-v0.7.23-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.23-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
+[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.24-TEST/TheRun-Coop-v0.7.24-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.24-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
 
 </div>
 
@@ -60,13 +60,16 @@ Pick your own car, style pack and paint. Save favorites and vehicle presets for 
 
 [All mods and extras](docs/MODS.md) · [Add-ons](docs/ADDONS.md) · [Updates and difficulty](docs/UPDATES-DIFFICULTY.md)
 
-## What's new in 0.7.23?
+## What's new in 0.7.24?
 
-- **Chicago and Independence Pass.** Guests now have separate starting positions in the Chicago police chase. The avalanche intro in 6.3 no longer requests extra driving AI.
-- **Returning to the race.** The mod checks for a free spot before moving a car back into the group. You can adjust catch-up distance in the launcher.
-- **Playing together.** Short QTE taps are easier to pass on while holding a direction. The garage shows when a car choice is still pending. The launcher can save contacts locally and display race times when available.
+- **Seven optional stock cars.** Open **Help and repair → Italian Pack** to import [Community Patch v1.2.0 by D3M1EN and ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0). The pack files are a separate download. The seven stock cars stay grey until the launcher lobby confirms everyone’s installation and the names of all players match in the game.
+- **Story scenes.** The mod leaves extra driving AI off in the Altamont intro, checks the other car’s path before a second catch-up move and retries showing Jack on the rooftop for both players.
+- **Cop lights.** Late-loading lamps can recover on the local car. The new police flashes use red and blue shaders.
+- **Fixes (test).** Recommended settings work without opening Developer mode. Turn it on to see the individual switches. Your saved choices carry over.
 
-We tested with two clients on one PC. The launcher update and installer checks ran offline. [Full patch notes](docs/PATCH-NOTES-EN.md)
+Everyone must play without the Italian Pack or everyone must install the complete v1.2.0. Mixed or incomplete installations block co-op. While the Italian Pack is active, setup and the launcher pause changes to the Film Experience audio mix. Previous changes can remain audible.
+
+The launcher recognized all 126 pack files locally. Multiplayer driving tests with these cars are pending. [Full patch notes](docs/PATCH-NOTES-EN.md)
 
 ### Known issues
 
@@ -80,13 +83,16 @@ We tested with two clients on one PC. The launcher update and installer checks r
 
 ## Auf Deutsch
 
-**0.7.23-TEST** ändert die Startplätze in Chicago, die Fahr-KI im Lawinen-Intro und die Übertragung kurzer QTE-Eingaben. In 2.2 kann der Gast nach der Szene weit voraus sein. Im lokalen Test brachte **Restart Event** beide wieder zusammen. Die Mod ist weiterhin in Entwicklung.
+**0.7.24-TEST** · Unter **Hilfe und Reparatur → Italian Pack** könnt ihr den [Community Patch v1.2.0 von D3M1EN und ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0) importieren. Die Inhalte müsst ihr separat herunterladen. Die sieben Serienwagen bleiben grau, bis die Launcher-Lobby alle Installationen bestätigt und die Namen aller Mitspieler im Spiel übereinstimmen. Bei aktivem Italian Pack setzen Setup und Launcher Änderungen am Film-Experience-Audiomix aus. Frühere Änderungen können hörbar bleiben. Die neuen Szenen- und Lichtänderungen sind weiter in Erprobung.
 
 **Setup.exe herunterladen**, Spielordner wählen und über **The Run Co-op** starten. Bei zwei Personen **2 erwartete Spieler** auswählen. Der Host startet nach dem Countdown in der Lobby. Wählt in beiden Garagen ein Auto, bestätigt die Wahl und lasst die Garagen offen. Nur der Host startet die Etappe.
 
 [Deutsche Anleitung](README-DE.md) · [Garage](docs/GARAGE-DE.md) · [Radmin / Verbindung](docs/RADMIN-DE.md) · [Patchnotes](docs/PATCH-NOTES-DE.md)
 
 ## Credits and source
+
+- [D3M1EN and ShifterSc · Italian Pack / Community Patch 1.2.0](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0) · Separate download from the authors.
+- [battlerudolf · NFSTR Beacon Fix](https://github.com/battlerudolf/NFSTR-Beacon-Fix) inspired the police light colours. The co-op mod uses its own shaders.
 
 - **DogeDuck** — project and testing, with development assistance from Claude and Codex / ChatGPT.
 - **[Definitive Edition by BadassBaboon](https://github.com/BadassBaboon/NFS-TheRun-DE)** — including its car-sound fixes. This is a separate author's work; its license, source and pinned build are included with the package.

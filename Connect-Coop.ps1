@@ -1,4 +1,4 @@
-﻿param([switch]$CheckOnly,[switch]$ValidateForm,[switch]$CarChoiceOnly,[string]$Screenshot,[ValidateSet('auto','de','en')][string]$Language='auto',[string]$StateDirectory)
+﻿param([switch]$CheckOnly,[switch]$ValidateForm,[switch]$CarChoiceOnly,[string]$Screenshot,[ValidateSet('auto','de','en','ru','es','pt')][string]$Language='auto',[string]$StateDirectory)
 # 12.12.2026 (v0.7.21, package_tidy_edits): forwarder. The program lies in app\; this file stays in the package root
 # because the launcher of every published version starts it here after an update. Same parameters, output and exit code as
 # app\Connect-Coop.ps1; no logic of its own. A normal end is exit code 0, like `pwsh -File <script>`.

@@ -30,8 +30,106 @@ function Get-GarageCatalog([string]$Path=(Join-Path $PSScriptRoot 'Garage-Cars.j
             $keys[$k]=$v
         }}
     }
-    return [pscustomobject]@{Cars=@($cars);Keys=$keys}
+    return Add-GarageItalianCatalog $cars $keys $Path
 }
+
+# Extra rows are for display. Only Keys authorizes existing writes (both paths).
+if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Coop-ItalianStatus.ps1') -PathType Leaf){
+    . (Join-Path $PSScriptRoot 'Coop-ItalianStatus.ps1')
+}
+function Add-GarageItalianCatalog($BaseCars,$BaseKeys,[string]$Path){
+    $expected=@{
+        'car_bd52f02f'=@('Alfa Romeo 8C Competizione',3176329263L,'2FF052BD','alf_8c_com_09_pp_stock_1')
+        'car_a245a323'=@('Lamborghini Diablo SV',2722472739L,'23A345A2','lam_dia_sv_95_pp_stock_1')
+        'car_c63a1fbf'=@('Lamborghini Gallardo LP 570-4 Superleggera',3325697983L,'BF1F3AC6','lam_gal_spl_10_pp_stock_1')
+        'car_654bb059'=@('Lancia Delta Integrale HF',1699459161L,'59B04B65','lan_del_int_93_pp_stock_1')
+        'car_ab18ef52'=@('Maserati GranTurismo MC Stradale',2870538066L,'52EF18AB','mas_gt_str_12_pp_stock_1')
+        'car_34530769'=@('Maserati MC12',877856617L,'69075334','mas_mc_str_05_pp_stock_1')
+        'car_5fc315db'=@('Pagani Zonda R',1606620635L,'DB15C35F','pag_zon_r_09_pp_stock_1')
+    }
+    foreach($base in $BaseCars){
+        if($expected.ContainsKey($base.Id)){throw 'Ungueltiger Garage-Eintrag.'}
+    }
+    foreach($data in $expected.Values){
+        if($BaseKeys.ContainsKey([uint32]$data[1])){throw 'Ungueltige oder doppelte Fahrzeug-Kennung.'}
+    }
+    $baseOnly=[pscustomobject]@{Cars=@($BaseCars);Keys=$BaseKeys;ItalianCars=@();ItalianKeys=@{};ItalianReady=$false}
+    try{
+        $file=Join-Path (Split-Path -Parent $Path) 'Garage-Italian.json'
+        $info=Get-Item -LiteralPath $file -Force -ErrorAction Stop
+        if($info.PSIsContainer -or ($info.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+           $info.Length -gt 16384){return $baseOnly}
+        $rows=ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($info.FullName)) -Depth 6 -NoEnumerate -ErrorAction Stop
+        if($rows -isnot [array] -or $rows.Count -ne $expected.Count){return $baseOnly}
+        $optional=@{}
+        foreach($car in $rows){
+            if(@($car.PSObject.Properties).Count -ne 3 -or $car.Id -isnot [string] -or !$expected.ContainsKey($car.Id) -or
+               $car.Packs -isnot [array] -or $car.Packs.Count -ne 1){return $baseOnly}
+            $spec=$expected[$car.Id]
+            $pack=$car.Packs[0]
+            if(@($pack.PSObject.Properties).Count -ne 3 -or $car.Name -isnot [string] -or $car.Name -cne $spec[0] -or
+               $car.Id -cne ('car_{0:x8}' -f [uint32]$spec[1]) -or
+               $pack.Pack -isnot [string] -or $pack.Pack -cne 'stock' -or
+               $pack.Label -isnot [string] -or $pack.Label -cne 'Serie' -or
+               $pack.Variants -isnot [array] -or $pack.Variants.Count -ne 1){return $baseOnly}
+            $v=$pack.Variants[0]
+            if(@($v.PSObject.Properties).Count -ne 4 -or
+               ($v.VehicleKey -isnot [long] -and $v.VehicleKey -isnot [int]) -or $v.VehicleKey -ne $spec[1] -or
+               ($v.N -isnot [long] -and $v.N -isnot [int]) -or $v.N -ne 1 -or
+               $v.HelperHash -isnot [string] -or $v.HelperHash -cne $spec[2] -or
+               $v.DatabaseEntry -isnot [string] -or $v.DatabaseEntry -cne $spec[3] -or
+               $optional.ContainsKey([uint32]$v.VehicleKey)){return $baseOnly}
+            $optional[[uint32]$v.VehicleKey]=$v
+            $car|Add-Member -NotePropertyName ItalianLocked -NotePropertyValue $true -Force
+            $car|Add-Member -NotePropertyName Category -NotePropertyValue 'it120' -Force
+        }
+        return [pscustomobject]@{Cars=(@($BaseCars)+$rows);Keys=$BaseKeys;ItalianCars=$rows;ItalianKeys=$optional;ItalianReady=$false}
+    }catch{return $baseOnly}
+}
+
+function Set-GarageItalianAccess($Catalog,[bool]$Ready){
+    if(!$Catalog.ItalianCars.Count -or $Catalog.ItalianReady -eq $Ready){return}
+    foreach($car in $Catalog.ItalianCars){$car.ItalianLocked=!$Ready}
+    foreach($key in $Catalog.ItalianKeys.Keys){
+        if($Ready){$Catalog.Keys[$key]=$Catalog.ItalianKeys[$key]}else{$Catalog.Keys.Remove($key)}
+    }
+    $Catalog.ItalianReady=$Ready
+}
+
+# One local file validation per game instance and approved lobby. Never scan
+# all 126 files in a timer loop. All launcher/roster checks run on each read.
+function Test-GarageItalianSession($Record,$Status,$View,$Game,$Identity){
+    # Stamp is set only after validation on both sides. CanJoin/Reason are
+    # guest-specific while a host is already running.
+    if(!$View.Fresh -or !$View.Stamp -or $Status.Phase -cne 'running' -or $View.Count -ne $View.Expected -or
+       $View.Count -lt 1 -or $View.Count -gt 4 -or @($Status.Players).Count -ne $View.Count -or
+       $Record.ItalianStatus -isnot [string] -or $Record.ItalianStatus -cne 'it120' -or
+       $Status.ItalianStatus -isnot [string] -or $Status.ItalianStatus -cne 'it120' -or
+       $Status.ItalianReady -isnot [bool] -or !$Status.ItalianReady){return $false}
+    # Read-GarageClientIdentity already removes AI and ambiguous rows.
+    # Compare against all humans before filtering guest contacts to self.
+    if($Identity.Rows -isnot [System.Collections.IDictionary] -or $Identity.Rows.Count -ne $View.Count){return $false}
+    foreach($peer in $Status.Players){
+        if($peer.ItalianStatus -isnot [string] -or $peer.ItalianStatus -cne 'it120'){return $false}
+        $matchesFound=0
+        foreach($row in $Identity.Rows.Values){if($row.Name -ceq $peer.Nickname){$matchesFound++}}
+        if($matchesFound -ne 1){return $false}
+    }
+    try{
+        if($Record.GameDirectory -isnot [string] -or ![IO.Path]::IsPathFullyQualified($Record.GameDirectory) -or
+           !$Game.Path -or ![IO.Path]::IsPathFullyQualified($Game.Path)){return $false}
+        $folder=[IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($Record.GameDirectory))
+        if([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Game.Path)) -ine $folder){return $false}
+        $tag='{0}|{1}|{2}|{3}' -f $folder,$Game.Id,$Record.Client.StartTicks,$Status.LobbySession
+        if($script:GarageItalianCheck.Tag -cne $tag){
+            $match=(Get-CoopItalianStatus -GameDirectory $folder) -ceq 'it120'
+            $script:GarageItalianCheck=@{Tag=$tag;Valid=[bool]$match}
+        }
+        $age=([datetime]::UtcNow-([datetime]$Status.UpdatedAt).ToUniversalTime()).TotalSeconds
+        return [bool]($script:GarageItalianCheck.Valid -and $age -ge 0 -and $age -le 12)
+    }catch{return $false}
+}
+
 
 function Get-GarageGameProcesses{
     @(Get-Process -Name $script:GarageProcessName -ErrorAction SilentlyContinue | Sort-Object StartTime)

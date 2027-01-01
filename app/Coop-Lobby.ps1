@@ -1,5 +1,35 @@
 #requires -Version 7.0
 # Launcher contacts are not proof of native game connection or mission loading.
+
+function Get-CoopItalianWarning([string]$Language=$script:CoopLanguage,[switch]$Incomplete){
+ if($Incomplete){
+  switch($Language){
+   'de' {return 'Italian Pack unvollständig oder nicht lesbar. Bitte prüfe den Spielordner und repariere oder entferne das Paket vor dem Koop-Start.'}
+   'ru' {return 'Italian Pack установлен не полностью или недоступен. Проверьте папку игры и восстановите или удалите пакет перед совместной игрой.'}
+   'es' {return 'Italian Pack incompleto o ilegible. Revisa la carpeta del juego y repara o quita el paquete antes de jugar en cooperativo.'}
+   'pt' {return 'Italian Pack incompleto ou ilegível. Confira a pasta do jogo e repare ou remova o pacote antes do modo cooperativo.'}
+   default {return 'Italian Pack is incomplete or unreadable. Check the game folder and repair or remove the pack before starting co-op.'}
+  }
+ }
+ switch($Language){
+  'de' {return 'Alle brauchen denselben Launcher. Verwendet entweder alle den Community Patch 1.2.0 (Italian Pack) oder alle das Basisspiel.'}
+  'ru' {return 'Всем нужен один и тот же лаунчер. Установите Italian Pack 1.2.0 на всех ПК или играйте все без него.'}
+  'es' {return 'Todos necesitan el mismo lanzador. Usad Italian Pack 1.2.0 en todos los equipos o jugad todos sin él.'}
+  'pt' {return 'Todos precisam do mesmo inicializador. Usem o Italian Pack 1.2.0 em todos os PCs ou joguem todos sem ele.'}
+  default {return 'Use the same launcher on all PCs. Everyone must use Community Patch 1.2.0 (Italian Pack) or everyone must play without it.'}
+ }
+}
+function Test-CoopItalianLabel($Value){
+ return $Value -is [string] -and $Value -cmatch '\A(base|it120)\z'
+}
+function Test-CoopItalianRoster($People,$Label){
+ if(!(Test-CoopItalianLabel $Label) -or $People -isnot [array] -or $People.Count -lt 1 -or $People.Count -gt 4){return $false}
+ foreach($row in $People){
+  if(!(Test-CoopItalianLabel $row.ItalianStatus) -or $row.ItalianStatus -cne $Label){return $false}
+ }
+ return $true
+}
+
 function Test-CoopLobbyName($Name){
  return $Name -is [string] -and $Name -cmatch '\A[A-Za-z0-9_-]{1,16}\z' -and $Name -inotmatch '^DICE-'
 }
@@ -169,6 +199,7 @@ function Get-CoopLobbyStatus {
  if($Status.Role -isnot [string] -or $Status.Role -cnotin @('Host','Guest') -or
     !(Test-CoopLobbyName $Status.Nickname) -or $Status.Version -isnot [string] -or !$Status.Version){return $view}
  $view.Own=$Status.Nickname
+ if(!(Test-CoopItalianRoster $Status.Players $Status.ItalianStatus)){$view.Reason='mismatch';return $view}
  $all=@($Status.Players)
  $hosts=@($all|Where-Object {$_.Role -ceq 'Host'})
  if($hosts.Count -ne 1 -or $all.Count -gt 4 -or !$hosts[0].SeenAt){return $view}
@@ -512,7 +543,7 @@ function Show-CoopLobby {
     $form.Controls.Add($button)
     return $button
  }
- $badge=New-RoomLabel 26 15 280 24 $orange $(if($Role -ceq 'Host'){if($Language -eq 'ru'){'ХОСТ  /  0.7.23-TEST'}elseif($Language -eq 'es'){'ANFITRIÓN  /  0.7.23-TEST'}elseif($Language -eq 'pt'){'ANFITRIÃO  /  0.7.23-TEST'}else{'HOST  /  0.7.23-TEST'}}elseif($de){'GAST  /  0.7.23-TEST'}elseif($Language -eq 'ru'){'ГОСТЬ  /  0.7.23-TEST'}elseif($Language -eq 'es'){'INVITADO  /  0.7.23-TEST'}elseif($Language -eq 'pt'){'CONVIDADO  /  0.7.23-TEST'}else{'GUEST  /  0.7.23-TEST'})
+ $badge=New-RoomLabel 26 15 280 24 $orange $(if($Role -ceq 'Host'){if($Language -eq 'ru'){'ХОСТ  /  0.7.24-TEST'}elseif($Language -eq 'es'){'ANFITRIÓN  /  0.7.24-TEST'}elseif($Language -eq 'pt'){'ANFITRIÃO  /  0.7.24-TEST'}else{'HOST  /  0.7.24-TEST'}}elseif($de){'GAST  /  0.7.24-TEST'}elseif($Language -eq 'ru'){'ГОСТЬ  /  0.7.24-TEST'}elseif($Language -eq 'es'){'INVITADO  /  0.7.24-TEST'}elseif($Language -eq 'pt'){'CONVIDADO  /  0.7.24-TEST'}else{'GUEST  /  0.7.24-TEST'})
  $badge.Font=[Drawing.Font]::new('Segoe UI Semibold',10)
  $heading=New-RoomLabel 24 40 488 46 $form.ForeColor $(if($de){'Gemeinsam starten'}elseif($Language -eq 'ru'){'Совместный старт'}elseif($Language -eq 'es'){'Inicio conjunto'}elseif($Language -eq 'pt'){'Iniciar em grupo'}else{'Start together'})
  $heading.Font=[Drawing.Font]::new('Segoe UI Semibold',21)
@@ -664,12 +695,19 @@ function Format-CoopBuild($Package) {
         $parts+=$Package.Compatibility.Substring(0,8).ToUpperInvariant()
     }
     if(!$parts.Count){return '—'}
+    if(Test-CoopItalianLabel $Package.ItalianStatus){
+        $parts+=$(if($Package.ItalianStatus -ceq 'it120'){'Italian 1.2.0'}else{'Base'})
+    }
     return $parts -join '  ·  '
 }
 
 function Get-CoopBuildMessage($Local,$Remote,[string]$Language) {
     $here=Format-CoopBuild $Local
     $there=Format-CoopBuild $Remote
+    if((Test-CoopItalianLabel $Local.ItalianStatus) -and
+       (!(Test-CoopItalianLabel $Remote.ItalianStatus) -or $Local.ItalianStatus -cne $Remote.ItalianStatus)){
+        return (Get-CoopItalianWarning $Language)+"`n"+$here+" / "+$there
+    }
     $de=$Language -ceq 'de'
     $same=$here -ceq $there
     if($de){

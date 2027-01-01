@@ -220,7 +220,7 @@ function Remove-CoopHostFavorite($List, [string]$Ip) {
     return @(@(ConvertTo-CoopHostFavorites $List) | Where-Object { $_.Ip -ne $Ip })
 }
 
-function Test-CoopHostConnection([string]$PackageDirectory, [string]$HostAddress, [string]$Nickname, [int]$TimeoutMs = 2500, [int]$Port = 25212) {
+function Test-CoopHostConnection([string]$PackageDirectory, [string]$HostAddress, [string]$Nickname, [int]$TimeoutMs = 2500, [int]$Port = 25212, [string]$GameDirectory) {
     # Schickt die vorhandene 'probe' an den Launcher des Hosts (registriert den Gast nicht). Braucht Coop-SessionTools.ps1.
     $result = [ordered]@{ State = 'unreachable'; HostVersion = ''; Players = 0; MaxPlayers = 0; QtePortFree = $false }
     $address = ([string]$HostAddress).Trim()
@@ -229,8 +229,9 @@ function Test-CoopHostConnection([string]$PackageDirectory, [string]$HostAddress
     $udp = $null
     try { $udp = [Net.Sockets.UdpClient]::new(25214); $result.QtePortFree = $true } catch {} finally { if ($udp) { $udp.Dispose() } }
     try {
-        $compat = Get-CoopCompatibility $PackageDirectory
-        $request = [ordered]@{ Protocol = 1; Kind = 'probe'; Nickname = $Nickname; Version = $compat.Version; Compatibility = $compat.Compatibility }
+        try { $compat = Get-CoopCompatibility $PackageDirectory -GameDirectory $GameDirectory }
+        catch { $result.State = 'installation'; return $result }
+        $request = [ordered]@{ Protocol = 1; Kind = 'probe'; Nickname = $Nickname; Version = $compat.Version; Compatibility = $compat.Compatibility; ItalianStatus = $compat.ItalianStatus }
         $elapsed = [Diagnostics.Stopwatch]::StartNew()
         $reply = Invoke-CoopPeerQuery $address $request $Port $TimeoutMs
         $elapsed.Stop()
@@ -247,10 +248,10 @@ function Test-CoopHostConnection([string]$PackageDirectory, [string]$HostAddress
         $result.RemoteTag = Format-CoopBuild $reply
         $result.Players = @($reply.Players).Count
         $result.MaxPlayers = [int]$reply.MaxPlayers
-        $same = $reply.Protocol -eq 1 -and $reply.Version -ceq $compat.Version -and $reply.Compatibility -ceq $compat.Compatibility -and $reply.Status -eq 'compatible'
+        $same = (Test-CoopItalianLabel $reply.ItalianStatus) -and $reply.ItalianStatus -ceq $compat.ItalianStatus -and $reply.Protocol -eq 1 -and $reply.Version -ceq $compat.Version -and $reply.Compatibility -ceq $compat.Compatibility -and $reply.Status -eq 'compatible'
         $result.State = if ($same) { 'ok' } else { 'version' }
         if ($same) {
-            if ((Get-CoopJoinStatus $reply $compat.Compatibility $Nickname -Version $compat.Version) -cne 'compatible') {
+            if ((Get-CoopJoinStatus $reply $compat.Compatibility $Nickname -Version $compat.Version -ItalianStatus $compat.ItalianStatus) -cne 'compatible') {
                 $result.State='invalid'
             } else {
                 $result.HostName=$reply.HostNickname

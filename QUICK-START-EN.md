@@ -22,7 +22,19 @@ This is a **test build**: expect bugs, and back up your save before you play.
 4. Wait for setup to finish. It checks files, backs up changes, keeps your save and provides PowerShell 7
    when needed. Open **The Run Co-op** from the Start menu or your desktop shortcut.
 
-Windows may warn you because the setup is not signed. The full source code is on GitHub.
+Windows may warn you because the setup is unsigned. Download it from the official release linked above.
+
+## Optional Italian Pack (0.7.24 and later)
+
+Everyone can play without this pack. To use its seven extra cars, install the same
+[Community Patch 1.2.0](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0)
+on every PC. The co-op setup does not contain these files.
+
+1. With the game and server closed, open **Help and repair → Italian Pack** in the launcher.
+2. Select your ZIP or extracted folder and confirm **Install pack**. Keep the backup for removal.
+3. Join the regular launcher lobby together. A mixed or incomplete installation blocks co-op.
+   The cars stay grey until the lobby confirms the pack and the in-game names match.
+   The launcher pauses Film Experience audio changes while the pack is active.
 
 ## Play together
 

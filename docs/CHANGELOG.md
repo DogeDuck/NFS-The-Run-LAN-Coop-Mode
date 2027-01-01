@@ -1,3 +1,64 @@
+# v0.7.24-TEST – Italian Pack und Rückkehr nach Zwischensequenzen
+
+**Work in Progress.** Sichert euren Spielstand und aktualisiert die Mod auf allen PCs. Ihr könnt weiterhin gemeinsam ohne Italian Pack fahren.
+
+## Optionales Italian Pack
+
+- Öffnet **Hilfe und Reparatur → Italian Pack**. **Zum Download** führt zum [Community Patch v1.2.0 von D3M1EN und ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0). Die Koop-Mod enthält keine Inhalte des Packs. Wählt eure eigene ZIP oder den entpackten Ordner und bestätigt **Paket installieren**. Der Launcher sichert die betroffenen Spieldateien. **Paket entfernen** erfordert eine passende Sicherung.
+- Spielt entweder alle ohne Pack oder installiert auf jedem PC die vollständige Version 1.2.0. Bei gemischter oder unvollständiger Installation sperrt die Lobby den Koop-Start.
+- Die Garage zeigt sieben Serienwagen an. Sie bleiben grau, bis eine reguläre Launcher-Lobby die vollständige Gruppe bestätigt und die Namen im Spiel übereinstimmen. Wer zwei Clients direkt startet, überspringt diesen Abgleich und kann die Zusatzautos nicht auswählen.
+- Bei aktivem Pack setzen Launcher und Installer Änderungen am Film-Experience-Audiomix aus. Frühere Anpassungen können noch hörbar sein.
+
+## Fahrverhalten und Story
+
+- **2.2, Altamont Pass.** Die zusätzliche Fahr-KI bleibt während des Intros aus. Beim Nachholen sucht die Mod entlang der zuletzt gefahrenen Spur des vorderen Autos nach Platz. Springt dieses Auto plötzlich, kann ein zweites automatisches Versetzen entfallen.
+- **1.51, San Francisco.** Steht der pausierte Gast nahe dem Start zwei Sekunden still und hat das Spiel die KI-Steuerung noch nicht bestätigt, kann die Pausen-KI übernehmen.
+- **2.2 und 10.4.** Sobald der Fahrersitz oder die Dachszene bereit ist, kann das Spiel erneut versuchen, Jack einzublenden. Auf dem Dach gilt das jetzt auch für Gäste. Im Polizei-R35 kann Jack weiterhin an der falschen Stelle erscheinen.
+- **10.5 → 10.6.** Vor der Zug-QTE kann die Mod eine kurzzeitig fehlende Ladebestätigung wiedererkennen. Im ungünstigen Fall bleibt der Bildschirm weiterhin rund zehn Sekunden schwarz.
+- **11.4.** Bei bestimmten Kameraeinstellungen der Helikopterszene greift kurzzeitig ein Schadensschutz, solange das Spiel die Steuerung übernimmt. Unfälle und vorgegebene Fehlschläge bleiben möglich.
+- **F6** (Standardtaste für „Zum Partner“) verwirft unsichere Ziele, etwa wenn der andere Wagen gerade versetzt wurde. Lasst die Taste los und drückt sie erneut, wenn der andere Wagen wieder normal fährt.
+
+## Licht und Launcher
+
+- Laden die Lampen am eigenen Auto verspätet, können Scheinwerfer und Polizeilichter jetzt auch außerhalb der Helikoptermission wieder angehen. Fehlt das Signal über das Netzwerk, kann das Licht weiterhin ausbleiben. Die neuen roten und blauen Lichtblitze verwenden eigene Shader. Die Anregung stammt von [battlerudolfs NFSTR Beacon Fix](https://github.com/battlerudolf/NFSTR-Beacon-Fix).
+- Unter **Fixes (Test)** öffnet der **Entwicklermodus** die experimentellen Einstellungen. Eure gespeicherten Werte bleiben erhalten.
+
+## Teststand
+
+Der Launcher hat lokal alle 126 Dateien des Italian Packs erkannt. Die kombinierten Spieländerungen haben wir offline geprüft. Gemeinsame Fahrtests mit den sieben Autos stehen aus. QTE-Timing, Kamerasprünge, unterschiedliche Beleuchtung und versetzte Fahrzeugpositionen nach der Pause bleiben offen. Startet ihr weit auseinander, probiert **Restart Event**. Nutzt die Garage und meidet Tankstellen.
+
+
+# v0.7.24-TEST – Italian Pack support and cutscene recovery
+
+**Work in Progress.** Back up your save and update the mod on every PC. You can still play together without the Italian Pack.
+
+## Optional Italian Pack
+
+- Open **Help and repair → Italian Pack**. **Download** opens [Community Patch v1.2.0 by D3M1EN and ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0). The co-op download contains no pack assets. Select your own ZIP or extracted folder and confirm **Install pack**. The launcher backs up affected game files. **Remove pack** requires a matching backup.
+- Everyone must use the same setup. Either leave the pack off on every PC or install the complete v1.2.0 on every PC. A mixed or incomplete installation blocks co-op.
+- Seven stock cars appear in the garage. They stay grey until a regular launcher lobby confirms the full group and the game’s player names match. Starting two clients directly skips this check and leaves the cars locked.
+- The launcher and installer pause changes to the Film Experience audio mix while the pack is active. Earlier adjustments may still be audible.
+
+## Driving and story scenes
+
+- **2.2, Altamont Pass.** The mod leaves the extra driving AI off during the intro. Catch-up looks for space along the lead car’s recent path. A sudden jump by the lead car can now cancel a second automatic move.
+- **1.51, San Francisco.** If the paused guest stays still near the start for two seconds and the game has yet to confirm AI control, the pause AI can take over.
+- **2.2 and 10.4.** The game gets another chance to show Jack when his seat or rooftop scene becomes ready. The rooftop retry now also works on the guest side. The police R35 can still place him incorrectly.
+- **10.5 → 10.6.** The train intro can recognize a briefly missing loading confirmation. The fallback can still take about ten seconds.
+- **11.4.** Brief damage protection applies during specific helicopter shots while the game controls the car. Crashes and scripted failures are still possible.
+- **F6** (default partner key) rejects unsafe targets, including a partner who just teleported. Release the key and press again once the other car is moving normally.
+
+## Lights and launcher
+
+- Headlights and police lights can recover on the local car outside the helicopter event when the lamp models load late. A missing network signal can still leave lights off. The new red and blue police flashes use our own shaders, inspired by [battlerudolf’s NFSTR Beacon Fix](https://github.com/battlerudolf/NFSTR-Beacon-Fix).
+- Turn on **Developer mode** on **Fixes (test)** to access experimental settings. Your saved choices carry over.
+
+## What we checked
+
+The launcher recognized all 126 Italian Pack files locally. We tested the combined gameplay changes offline. We still need multiplayer driving tests with the seven cars. QTE timing, camera jumps, lighting differences and positions after pausing remain open issues. If the cars start far apart, try **Restart Event**. Use the garage and avoid gas stations.
+
+---
+
 # v0.7.23-TEST – Gemeinsam aus der Zwischensequenz
 
 **Work in Progress.** Sichert eure Spielstände und installiert dieselbe Version auf allen PCs. Der Host zählt bei der Spielerzahl mit. Zu zweit wählt ihr **2**.

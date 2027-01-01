@@ -285,7 +285,13 @@ function Write-CoopSessionStatus{
  }
  return $false
 }
-$compat=Get-CoopCompatibility $PackageDirectory
+$compat=if($record.Role -ceq 'Solo'){Get-CoopCompatibility $PackageDirectory}else{
+ # The starter verified the actual installation. Reuse that session's result.
+ Get-CoopCompatibility $PackageDirectory -CheckedStatus $record.ItalianStatus
+}
+if($record.Role -cne 'Solo' -and (!(Test-CoopItalianLabel $record.ItalianStatus) -or $record.ItalianStatus -cne $compat.ItalianStatus)){
+ throw (Get-CoopItalianWarning)
+}
 $peerState=New-CoopPeerState $compat $record.Nickname ([int]$record.MaxPlayers) ([int]$record.Difficulty)
 if($record.Role -eq 'Host' -and $record.FixSwitches){$peerState['FixServer']=[string]$record.FixSwitches.Server}   # 25.11.: Gaeste schalten W ab, wenn hier I aus ist
 $listener=$null;$lastSample=[datetime]::MinValue;$end=[datetime]::UtcNow.AddSeconds($MaxSeconds)
@@ -374,7 +380,7 @@ try{
  }
  if($discovery){try{$discovery.Dispose()}catch{$status.CleanupError=$_.Exception.GetBaseException().GetType().Name}}
  if($listener){try{$listener.Stop()}catch{$status.CleanupError=$_.Exception.GetBaseException().GetType().Name}}
- $status.Active=$false;$status.UpdatedAt=[datetime]::UtcNow.ToString('o')
+ $status.ItalianReady=$false;$status.Active=$false;$status.UpdatedAt=[datetime]::UtcNow.ToString('o')
  $status.EndReason='helper-stopped';$status.ExitCode=$null
  try{if((Test-CoopObservedExited)){$status.EndReason='game-exited';$status.ExitCode=(Get-CoopObservedExitCode)}}catch{}
  if($DiagnosticsEnabled){

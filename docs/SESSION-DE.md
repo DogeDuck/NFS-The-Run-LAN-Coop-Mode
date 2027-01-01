@@ -21,6 +21,8 @@ Unter **Nachholen bei Rückstand** wählst du 60 m (Standard), 90 m, 120 m oder 
 
 ## Garage
 
+Spielt alle ohne Italian Pack oder installiert auf jedem PC die vollständige Version 1.2.0. Bei gemischten oder unvollständigen Installationen bleibt der Koop-Start gesperrt. Unter **Hilfe und Reparatur → Italian Pack** könnt ihr den [Community Patch v1.2.0 von D3M1EN und ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0) importieren. Die Inhalte müsst ihr separat herunterladen. Die sieben Serienwagen bleiben grau, bis die Launcher-Lobby alle Installationen bestätigt und die Namen aller Mitspieler im Spiel übereinstimmen.
+
 Host und Gast wählen jeweils ihr Auto und klicken beide auf **Fürs nächste Rennen übernehmen**. Lasst beide Garage-Fenster offen. Wenn ihr die Auswahl mehrfach geändert habt, startet der Host eine normale Etappe oder wählt **Restart Event**.
 
 **Favorit** merkt ein Auto. **Nur Favoriten** filtert die Liste. Ein benanntes
@@ -69,4 +71,6 @@ bereinigt; eigene oder veränderte Dateien verhindern ihre automatische Löschun
 Fehlendes PowerShell 7 wird aus der offiziellen Microsoft-Veröffentlichung mit
 Prüfsumme und Signaturprüfung pro Benutzer bereitgestellt.
 
-**Work in Progress.** Sichert eure Spielstände vor dem Test. In 2.2 kann der Gast nach dem Intro weit voraus sein. Beim lokalen Test brachte **Restart Event** beide wieder zusammen. Nutzt die Garage und meidet Tankstellen. QTEs, Kameras und die Steuerung nach der Pause können weiterhin Probleme machen. Das Zusammenspiel auf mehreren PCs bleibt zu prüfen.
+Unter **Fixes (Test)** zeigt der **Entwicklermodus** die einzelnen experimentellen Schalter. Beim Ausblenden bleibt eure Auswahl gespeichert. **Empfehlung übernehmen** setzt die Auswahl für eure aktuelle Rolle nach Bestätigung zurück. Die Änderungen gelten beim nächsten Spielstart.
+
+**Work in Progress.** Sichert euren Spielstand. Startet ihr in **2.2** weit auseinander, probiert **Restart Event**. Nutzt die Garage und meidet Tankstellen. QTE-Timing, Kamerasprünge, Licht und Steuerung nach der Pause müssen weiter geprüft werden. Der Launcher hat lokal alle 126 Dateien des Italian Packs erkannt. Gemeinsame Fahrtests mit den sieben Autos stehen aus.

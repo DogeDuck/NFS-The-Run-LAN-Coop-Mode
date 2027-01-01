@@ -262,6 +262,9 @@ function Get-GarageTranslation([string]$English,[string]$Language){
     return $English
 }
 function Get-GarageUiText([string]$Text,[string]$Language=$script:CoopLanguage){
+    if($Text -ceq 'Italian Pack · 1.2.0'){return $Text}
+    if($Text -ceq 'Italian Pack · gesperrt' -and $Language -ne 'de'){return @{en='Italian Pack · locked';ru='Italian Pack · заблокировано';es='Italian Pack · bloqueado';pt='Italian Pack · bloqueado'}[$Language]}
+    if($Text -ceq 'Italian Pack 1.2.0 bei allen Spielern erforderlich.' -and $Language -ne 'de'){return @{en='All players need Italian Pack 1.2.0.';ru='Всем игрокам нужен Italian Pack 1.2.0.';es='Todos necesitan Italian Pack 1.2.0.';pt='Todos precisam do Italian Pack 1.2.0.'}[$Language]}
     if($Language -eq 'de'){return $Text}
     if($script:GarageText.ContainsKey($Text)){
         return Get-GarageTranslation $script:GarageText[$Text] $Language

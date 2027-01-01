@@ -19,6 +19,8 @@ Under **Catch-up when trailing**, choose 60 m (default), 90 m, 120 m or Off. Thi
 
 ## Garage
 
+Everyone must play without the Italian Pack or everyone must install the complete v1.2.0. Mixed or incomplete installations block co-op. Open **Help and repair → Italian Pack** to import [Community Patch v1.2.0 by D3M1EN and ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0). The pack files are a separate download. The seven stock cars stay grey until the launcher lobby confirms everyone’s installation and the names of all players match in the game.
+
 Host and guest each choose a car and both click **Apply for the next race**. Keep both garage windows open. If you have changed cars several times, the host starts a normal stage or selects **Restart Event**.
 
 **Favorite** remembers a car; **Favorites only** filters the list. A named
@@ -65,4 +67,6 @@ personal or modified files prevent automatic removal. Missing PowerShell 7 is
 provisioned per user from Microsoft's official release, with checksum and
 signature verification.
 
-**Work in Progress.** Back up your saves before testing. In 2.2 the guest can start far ahead after the intro. In a local test, **Restart Event** brought the cars back together. Use the garage and avoid gas stations. QTEs, cameras and control after pausing can still cause problems. Testing on separate PCs is still pending.
+On **Fixes (test)**, use **Developer mode** to see individual experimental switches. Closing this view keeps your choices. **Use recommended fixes** resets the selection for your current role after confirmation. Changes take effect the next time you start the game.
+
+**Work in Progress.** Back up your save. If you start far apart in **2.2**, try **Restart Event**. Use the garage and avoid gas stations. QTE timing, camera jumps, lighting and control after pausing still need testing. The launcher recognized all 126 Italian Pack files locally. Multiplayer driving tests with the seven cars are pending.

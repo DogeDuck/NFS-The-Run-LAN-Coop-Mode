@@ -457,7 +457,7 @@ function Get-CoopSetupOutcome([object]$Record,[int]$ExitCode,[string]$Stage,[str
   return $answer
  }
  if($Record.Status -cne 'installed' -or $ExitCode -ne 0 -or
-    $Record.Version -isnot [string] -or $Record.Version -cne '0.7.23-TEST' -or
+    $Record.Version -isnot [string] -or $Record.Version -cne '0.7.24-TEST' -or
     $Record.SaveRestore -isnot [bool] -or $Record.SaveRestore -or
     $Record.PackageDirectory -isnot [string] -or $Record.BackupDirectory -isnot [string] -or
     $Record.BackupDirectory -ine $Stage -or !$GameFolder -or !$Stage){return $answer}

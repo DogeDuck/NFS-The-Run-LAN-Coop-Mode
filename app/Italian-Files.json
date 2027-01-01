@@ -1,0 +1,632 @@
+[
+  {
+    "path": "Update/Patch/Data/common.dat",
+    "size": 3199792,
+    "crc32": 1215551651
+  },
+  {
+    "path": "Update/Patch/Data/initfs_Win32",
+    "size": 149228,
+    "crc32": 3214947618
+  },
+  {
+    "path": "Update/Patch/Data/layout.toc",
+    "size": 6073,
+    "crc32": 1339013618
+  },
+  {
+    "path": "Update/Patch/Data/Win32/AudioSuperBundle.sb",
+    "size": 19162704,
+    "crc32": 1203305886
+  },
+  {
+    "path": "Update/Patch/Data/Win32/AudioSuperBundle.toc",
+    "size": 25433,
+    "crc32": 856648417
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Chunks0.sb",
+    "size": 12055434,
+    "crc32": 421225465
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Chunks0.toc",
+    "size": 13420,
+    "crc32": 64856844
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Chunks1.sb",
+    "size": 284590,
+    "crc32": 150099702
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Chunks1.toc",
+    "size": 1856,
+    "crc32": 2078072341
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Chunks2.sb",
+    "size": 71363,
+    "crc32": 3409767153
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Chunks2.toc",
+    "size": 1170,
+    "crc32": 1223913514
+  },
+  {
+    "path": "Update/Patch/Data/Win32/default_settings_Win32.sb",
+    "size": 5546240,
+    "crc32": 626234900
+  },
+  {
+    "path": "Update/Patch/Data/Win32/default_settings_Win32.toc",
+    "size": 651,
+    "crc32": 580332338
+  },
+  {
+    "path": "Update/Patch/Data/Win32/LoadScreenBundle.sb",
+    "size": 1360,
+    "crc32": 2830446714
+  },
+  {
+    "path": "Update/Patch/Data/Win32/LoadScreenBundle.toc",
+    "size": 639,
+    "crc32": 3632451172
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/cs.sb",
+    "size": 199990,
+    "crc32": 2847162139
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/cs.toc",
+    "size": 678,
+    "crc32": 4057468020
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/de.sb",
+    "size": 192323,
+    "crc32": 716965840
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/de.toc",
+    "size": 678,
+    "crc32": 3342275373
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/en.sb",
+    "size": 183659,
+    "crc32": 2039057105
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/en.toc",
+    "size": 678,
+    "crc32": 3017246376
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/es.sb",
+    "size": 185340,
+    "crc32": 1335153188
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/es.toc",
+    "size": 678,
+    "crc32": 3991680487
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/fr.sb",
+    "size": 195111,
+    "crc32": 31371124
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/fr.toc",
+    "size": 678,
+    "crc32": 546985526
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/it.sb",
+    "size": 184706,
+    "crc32": 2442730817
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/it.toc",
+    "size": 678,
+    "crc32": 2857768207
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/ja.sb",
+    "size": 184797,
+    "crc32": 1075825496
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/ja.toc",
+    "size": 678,
+    "crc32": 1769985875
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/lg.sb",
+    "size": 235387,
+    "crc32": 2542993340
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/lg.toc",
+    "size": 678,
+    "crc32": 1415167043
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/mx.sb",
+    "size": 191851,
+    "crc32": 3426685479
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/mx.toc",
+    "size": 678,
+    "crc32": 3233950059
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/nl.sb",
+    "size": 193238,
+    "crc32": 469583105
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/nl.toc",
+    "size": 678,
+    "crc32": 2808098048
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/pl.sb",
+    "size": 197231,
+    "crc32": 1309369283
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/pl.toc",
+    "size": 678,
+    "crc32": 2809993674
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/ru.sb",
+    "size": 191969,
+    "crc32": 1511870660
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/ru.toc",
+    "size": 678,
+    "crc32": 4152950494
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/zh.sb",
+    "size": 184081,
+    "crc32": 114662328
+  },
+  {
+    "path": "Update/Patch/Data/Win32/Loc/zh.toc",
+    "size": 678,
+    "crc32": 2203466198
+  },
+  {
+    "path": "Update/Patch/Data/Win32/ShippingVehicles.sb",
+    "size": 124415984,
+    "crc32": 3508221716
+  },
+  {
+    "path": "Update/Patch/Data/Win32/ShippingVehicles.toc",
+    "size": 430801,
+    "crc32": 2589932621
+  },
+  {
+    "path": "Update/Patch/Data/Win32/UI.sb",
+    "size": 4630736,
+    "crc32": 3548729269
+  },
+  {
+    "path": "Update/Patch/Data/Win32/UI.toc",
+    "size": 37088,
+    "crc32": 3365954704
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Blueprint/Metadata/AllVehicles_BlueprintMDB.sb",
+    "size": 1089632,
+    "crc32": 2278687820
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Blueprint/Metadata/AllVehicles_BlueprintMDB.toc",
+    "size": 779,
+    "crc32": 2865298675
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Blueprint/Metadata/AudioBundles_BlueprintMDB.sb",
+    "size": 44912,
+    "crc32": 2722391840
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Blueprint/Metadata/AudioBundles_BlueprintMDB.toc",
+    "size": 781,
+    "crc32": 3287702599
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/GameConfigurations/NFSGame.sb",
+    "size": 10966960,
+    "crc32": 1696208331
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/GameConfigurations/NFSGame.toc",
+    "size": 745,
+    "crc32": 773916350
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/FE/FrontEnd/FrontEnd.sb",
+    "size": 30620544,
+    "crc32": 2860659154
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/FE/FrontEnd/FrontEnd.toc",
+    "size": 1100,
+    "crc32": 1749687814
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0100_SanFrancisco/Level_0100_SanFrancisco.sb",
+    "size": 38380464,
+    "crc32": 2869939844
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0100_SanFrancisco/Level_0100_SanFrancisco.toc",
+    "size": 33175,
+    "crc32": 767442315
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0200_AltamontPass/Level_0200_AltamontPass.sb",
+    "size": 25020304,
+    "crc32": 1410033598
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0200_AltamontPass/Level_0200_AltamontPass.toc",
+    "size": 20175,
+    "crc32": 3284097419
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0250_YosemiteApproach/Level_0250_YosemiteApproach.sb",
+    "size": 6297024,
+    "crc32": 3263709977
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0250_YosemiteApproach/Level_0250_YosemiteApproach.toc",
+    "size": 15649,
+    "crc32": 1659839360
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0300_YosemiteSouth/Level_0300_YosemiteSouth.sb",
+    "size": 15265648,
+    "crc32": 2726948081
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0300_YosemiteSouth/Level_0300_YosemiteSouth.toc",
+    "size": 20652,
+    "crc32": 314630152
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0400_SierraPass/Level_0400_SierraPass.sb",
+    "size": 14204896,
+    "crc32": 3588558946
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0400_SierraPass/Level_0400_SierraPass.toc",
+    "size": 13323,
+    "crc32": 2663270765
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0500_DesertHills/Level_0500_DesertHills.sb",
+    "size": 14119104,
+    "crc32": 2926450918
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0500_DesertHills/Level_0500_DesertHills.toc",
+    "size": 26508,
+    "crc32": 546389608
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0600_DesertValley/Level_0600_DesertValley.sb",
+    "size": 16025888,
+    "crc32": 3481061970
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0600_DesertValley/Level_0600_DesertValley.toc",
+    "size": 21220,
+    "crc32": 2117132810
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0800_LasVegasEast/Level_0800_LasVegasEast.sb",
+    "size": 6415792,
+    "crc32": 1159976735
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_0800_LasVegasEast/Level_0800_LasVegasEast.toc",
+    "size": 21635,
+    "crc32": 2834884152
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_1100_MillionDollar/Level_1100_MillionDollar.sb",
+    "size": 15039872,
+    "crc32": 3104712449
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_1100_MillionDollar/Level_1100_MillionDollar.toc",
+    "size": 19753,
+    "crc32": 2653114895
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_1300_IndependencePass/Level_1300_IndependencePass.sb",
+    "size": 14287616,
+    "crc32": 2566271622
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_1300_IndependencePass/Level_1300_IndependencePass.toc",
+    "size": 42922,
+    "crc32": 1555704247
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_1700_MountainInterstate/Level_1700_MountainInterstate.sb",
+    "size": 13933696,
+    "crc32": 3407760316
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_1700_MountainInterstate/Level_1700_MountainInterstate.toc",
+    "size": 21184,
+    "crc32": 4193084168
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2300_BuffaloGap/Level_2300_BuffaloGap.sb",
+    "size": 10358560,
+    "crc32": 3891160819
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2300_BuffaloGap/Level_2300_BuffaloGap.toc",
+    "size": 22557,
+    "crc32": 176790280
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2400_PlainsInterstate/Level_2400_PlainsInterstate.sb",
+    "size": 9908992,
+    "crc32": 1108614484
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2400_PlainsInterstate/Level_2400_PlainsInterstate.toc",
+    "size": 23248,
+    "crc32": 1351847814
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2500_RuralFarms/Level_2500_RuralFarms.sb",
+    "size": 13218704,
+    "crc32": 859119415
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2500_RuralFarms/Level_2500_RuralFarms.toc",
+    "size": 13353,
+    "crc32": 2160972439
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2600_RuralHighway/Level_2600_RuralHighway.sb",
+    "size": 15205456,
+    "crc32": 3736535356
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2600_RuralHighway/Level_2600_RuralHighway.toc",
+    "size": 16344,
+    "crc32": 1907418469
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2800_ChicagoInterstate/Level_2800_ChicagoInterstate.sb",
+    "size": 42475968,
+    "crc32": 1494732855
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_2800_ChicagoInterstate/Level_2800_ChicagoInterstate.toc",
+    "size": 20023,
+    "crc32": 4008403165
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_3000_ChicagoDowntown/Level_3000_ChicagoDowntown.sb",
+    "size": 16398624,
+    "crc32": 2018791578
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_3000_ChicagoDowntown/Level_3000_ChicagoDowntown.toc",
+    "size": 22891,
+    "crc32": 2293204523
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_3050_LakeShore/Level_3050_LakeShore.sb",
+    "size": 6042512,
+    "crc32": 2266042423
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_3050_LakeShore/Level_3050_LakeShore.toc",
+    "size": 13049,
+    "crc32": 2397485441
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_3100_ChicagoIndustrial/Level_3100_ChicagoIndustrial.sb",
+    "size": 6203264,
+    "crc32": 666465813
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_3100_ChicagoIndustrial/Level_3100_ChicagoIndustrial.toc",
+    "size": 24681,
+    "crc32": 1374337165
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_3500_SmokyMountains/Level_3500_SmokyMountains.sb",
+    "size": 14779728,
+    "crc32": 4232825218
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_3500_SmokyMountains/Level_3500_SmokyMountains.toc",
+    "size": 29762,
+    "crc32": 4261854369
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_4000_NewJersey/Level_4000_NewJersey.sb",
+    "size": 35670768,
+    "crc32": 2155187885
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_4000_NewJersey/Level_4000_NewJersey.toc",
+    "size": 34887,
+    "crc32": 2482935962
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_4050_NewYorkApproach/Level_4050_NewYorkApproach.sb",
+    "size": 14101472,
+    "crc32": 3533179027
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_4050_NewYorkApproach/Level_4050_NewYorkApproach.toc",
+    "size": 16569,
+    "crc32": 1339284357
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_4100_NewYork/Level_4100_NewYork.sb",
+    "size": 6268896,
+    "crc32": 2588370867
+  },
+  {
+    "path": "Update/Patch/Data/Win32/_c4/Levels/Level_4100_NewYork/Level_4100_NewYork.toc",
+    "size": 46289,
+    "crc32": 2312377932
+  },
+  {
+    "path": "Update/Patch/package.mft",
+    "size": 39,
+    "crc32": 2775672073
+  },
+  {
+    "path": "Data/Win32/Loc/cs.sb",
+    "size": 199990,
+    "crc32": 2847162139
+  },
+  {
+    "path": "Data/Win32/Loc/cs.toc",
+    "size": 678,
+    "crc32": 4057468020
+  },
+  {
+    "path": "Data/Win32/Loc/de.sb",
+    "size": 192323,
+    "crc32": 716965840
+  },
+  {
+    "path": "Data/Win32/Loc/de.toc",
+    "size": 678,
+    "crc32": 3342275373
+  },
+  {
+    "path": "Data/Win32/Loc/en.sb",
+    "size": 183659,
+    "crc32": 2039057105
+  },
+  {
+    "path": "Data/Win32/Loc/en.toc",
+    "size": 678,
+    "crc32": 3017246376
+  },
+  {
+    "path": "Data/Win32/Loc/es.sb",
+    "size": 185340,
+    "crc32": 1335153188
+  },
+  {
+    "path": "Data/Win32/Loc/es.toc",
+    "size": 678,
+    "crc32": 3991680487
+  },
+  {
+    "path": "Data/Win32/Loc/fr.sb",
+    "size": 195111,
+    "crc32": 31371124
+  },
+  {
+    "path": "Data/Win32/Loc/fr.toc",
+    "size": 678,
+    "crc32": 546985526
+  },
+  {
+    "path": "Data/Win32/Loc/it.sb",
+    "size": 184706,
+    "crc32": 2442730817
+  },
+  {
+    "path": "Data/Win32/Loc/it.toc",
+    "size": 678,
+    "crc32": 2857768207
+  },
+  {
+    "path": "Data/Win32/Loc/ja.sb",
+    "size": 184797,
+    "crc32": 1075825496
+  },
+  {
+    "path": "Data/Win32/Loc/ja.toc",
+    "size": 678,
+    "crc32": 1769985875
+  },
+  {
+    "path": "Data/Win32/Loc/lg.sb",
+    "size": 235387,
+    "crc32": 2542993340
+  },
+  {
+    "path": "Data/Win32/Loc/lg.toc",
+    "size": 678,
+    "crc32": 1415167043
+  },
+  {
+    "path": "Data/Win32/Loc/mx.sb",
+    "size": 191851,
+    "crc32": 3426685479
+  },
+  {
+    "path": "Data/Win32/Loc/mx.toc",
+    "size": 678,
+    "crc32": 3233950059
+  },
+  {
+    "path": "Data/Win32/Loc/nl.sb",
+    "size": 193238,
+    "crc32": 469583105
+  },
+  {
+    "path": "Data/Win32/Loc/nl.toc",
+    "size": 678,
+    "crc32": 2808098048
+  },
+  {
+    "path": "Data/Win32/Loc/pl.sb",
+    "size": 197231,
+    "crc32": 1309369283
+  },
+  {
+    "path": "Data/Win32/Loc/pl.toc",
+    "size": 678,
+    "crc32": 2809993674
+  },
+  {
+    "path": "Data/Win32/Loc/ru.sb",
+    "size": 191969,
+    "crc32": 1511870660
+  },
+  {
+    "path": "Data/Win32/Loc/ru.toc",
+    "size": 678,
+    "crc32": 4152950494
+  },
+  {
+    "path": "Data/Win32/Loc/zh.sb",
+    "size": 184081,
+    "crc32": 114662328
+  },
+  {
+    "path": "Data/Win32/Loc/zh.toc",
+    "size": 678,
+    "crc32": 2203466198
+  }
+]

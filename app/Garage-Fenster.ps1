@@ -101,11 +101,11 @@ $script:GarageHeaderFont=New-Object Drawing.Font('Segoe UI',8.5,[Drawing.FontSty
 $script:GarageGroups=[ordered]@{}
 function New-GarageHeader([string]$Key,[string]$Raw){$script:GarageGroups[$Key]=[pscustomobject]@{GarageHeader=$true;Key=$Key;Raw=$Raw;Label=(Get-GarageUiText $Raw)}}
 foreach($tier in @($catalog.Cars|Where-Object{$_.Category -ne 'fun' -and $_.Tier}|ForEach-Object{[int]$_.Tier}|Sort-Object -Unique)){New-GarageHeader ('tier'+$tier) ('Tier '+$tier)}
-New-GarageHeader 'other' 'Weitere Autos';New-GarageHeader 'fun' 'Spaß (experimentell)'
-function Get-GarageCarGroup($car){if($car.Category -eq 'fun'){return 'fun'};if($car.Tier){return 'tier'+[int]$car.Tier};return 'other'}
+New-GarageHeader 'other' 'Weitere Autos';if($catalog.ItalianCars.Count){New-GarageHeader 'it120' 'Italian Pack · gesperrt'};New-GarageHeader 'fun' 'Spaß (experimentell)'
+function Get-GarageCarGroup($car){if($car.Category -eq 'it120'){return 'it120'};if($car.Category -eq 'fun'){return 'fun'};if($car.Tier){return 'tier'+[int]$car.Tier};return 'other'}
 function Test-GarageHeader($item){return [bool]($null -ne $item -and $item.PSObject.Properties['GarageHeader'])}
 function Find-GarageCarIndex([int]$From,[int]$Step){
-    for($i=$From;$i -ge 0 -and $i -lt $lst.Items.Count;$i+=$Step){if(!(Test-GarageHeader $lst.Items[$i])){return $i}}
+    for($i=$From;$i -ge 0 -and $i -lt $lst.Items.Count;$i+=$Step){if(!(Test-GarageHeader $lst.Items[$i]) -and !$lst.Items[$i].ItalianLocked){return $i}}
     return -1
 }
 function Move-GarageListSelection([string]$Key){
@@ -150,9 +150,9 @@ $lst.Add_DrawItem({param($s,$e)
         if($selected){$fill.Color=$script:CoopUiColors.Select}
         $g.FillRectangle($fill,$box)
         if($selected){$fill.Color=$C.Accent;$g.FillRectangle($fill,$box.X,$box.Y,4,$box.Height)}
-        $favorite=$script:GarageProfiles.Favorites -ccontains $item.Id
+        $favorite=!$item.ItalianLocked -and $script:GarageProfiles.Favorites -ccontains $item.Id
         $reserve=if($favorite){24}else{6}
-        $color=if($selected){[Drawing.Color]::White}else{$C.Text}
+        $color=if($item.ItalianLocked){$C.Muted}elseif($selected){[Drawing.Color]::White}else{$C.Text}
         [Windows.Forms.TextRenderer]::DrawText($g,[string]$item.Label,$e.Font,[Drawing.Rectangle]::new($box.X+14,$box.Y,$box.Width-14-$reserve,$box.Height),$color,$flags)
         if($favorite){[Windows.Forms.TextRenderer]::DrawText($g,[string][char]0x2605,$e.Font,[Drawing.Rectangle]::new($box.Right-24,$box.Y,20,$box.Height),$C.Accent,[Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine')}
     }finally{$fill.Dispose()}
@@ -225,8 +225,30 @@ $lblSetInfo.UseMnemonic=$false
 $right.Controls.Add($lblSetInfo)
 $presetName.DropDownWidth=450
 
+
+function Update-GarageItalianAccess([bool]$Ready){
+    if(!$catalog.ItalianCars.Count -or $catalog.ItalianReady -eq $Ready){return}
+    Set-GarageItalianAccess $catalog $Ready
+    $group=$script:GarageGroups.it120
+    $group.Raw=if($Ready){'Italian Pack · 1.2.0'}else{'Italian Pack · gesperrt'}
+    $group.Label=Get-GarageUiText $group.Raw
+    if($state.Car.ItalianLocked){
+        Select-Car $catalog.Cars[0] 'stock' 1
+    }elseif($Ready -and $script:GarageItalianLast){
+        # A remembered choice is a preview, never a request. Don't replace a
+        # manual selection or resurrect a previous wish after a reconnect.
+        $remember=$script:GarageItalianLast
+        $script:GarageItalianLast=$null
+        if($state.Car -eq $catalog.Cars[0] -and !$txtSearch.Text -and !$onlyFavorites.Checked){
+            Select-Car $remember 'stock' 1
+        }
+    }
+    Fill-List
+    $lst.Invalidate()
+}
+
 function Test-GarageVisibleCar {
-    return [bool]($state.Variant -and $state.Car -and $lst.SelectedItem -and
+    return [bool]($state.Variant -and $state.Car -and !$state.Car.ItalianLocked -and $lst.SelectedItem -and
                   !(Test-GarageHeader $lst.SelectedItem) -and $lst.SelectedItem.Id -ceq $state.Car.Id)
 }
 function Format-GaragePresetCar($Chosen){
@@ -370,6 +392,7 @@ function Show-Packs{
 }
 
 function Select-Car($car,[string]$PackId,[int]$N){
+    if($car.ItalianLocked){return}
     $state.Car=$car
     $state.Pack=@($car.Packs|Where-Object Pack -eq $PackId)[0]; if(!$state.Pack){$state.Pack=$car.Packs[0]}
     $state.Variant=@($state.Pack.Variants|Where-Object N -eq $N)[0]; if(!$state.Variant){$state.Variant=$state.Pack.Variants[0]}
@@ -435,7 +458,7 @@ function Test-GarageProcessRecord($Record,$Process){
         $Record.StartTicks -eq $Process.StartTime.ToUniversalTime().Ticks
 }
 
-function Get-GarageContacts($Game,$Server,[string]$Name){
+function Get-GarageContacts($Game,$Server,[string]$Name,$Identity=$null){
     if($state.ServerShm.Reason -ceq 'foreign-page'){return}
     $directory=$SessionDirectory
     if(!$directory){
@@ -460,6 +483,7 @@ function Get-GarageContacts($Game,$Server,[string]$Name){
        $status.ExpectedPlayers -ne $expected){return}
     $view=Get-CoopLobbyStatus $status $expected
     if(!$view.Fresh){return}
+    $italian=[bool]($catalog.ItalianCars.Count -and (Test-GarageItalianSession $record $status $view $Game $Identity))
     if($record.Role -ceq 'Guest' -and !$Server){
         # SeenAt is in host time. The guest trusts the local, session-checked hello result.
         if($status.LobbySession -cne $record.ExpectedSession -or !(Test-GarageLanName $record.ExpectedHost) -or
@@ -468,7 +492,7 @@ function Get-GarageContacts($Game,$Server,[string]$Name){
         if($self.Count -eq 1 -and $self[0].Role -ceq 'Guest' -and $self[0].Nickname -ceq $Name){
             $revision=if($status.GarageRevision -is [string] -and
                 $status.GarageRevision -cmatch '\A[a-f0-9]{32}\z'){$status.GarageRevision}else{''}
-            return @{Name=$Name;Address='';Session=$record.ExpectedSession;GarageRevision=$revision}
+            return @{Name=$Name;Address='';Session=$record.ExpectedSession;GarageRevision=$revision;ItalianReady=$italian}
         }
         return
     }
@@ -482,7 +506,14 @@ function Get-GarageContacts($Game,$Server,[string]$Name){
     $hosts=@($view.Players|Where-Object {$_.Role -ceq 'Host'})
     if($hosts.Count -ne 1 -or $hosts[0].Nickname -cne $Name -or $view.Count -gt 4 -or
        @($view.Players|Where-Object {$_.Nickname -ieq $Name}).Count -ne 1){return}
-    @{Name=$Name;Address='';Session=$status.GarageSession}
+    if($italian){
+        foreach($guest in $view.Players){
+            if($guest.Role -cne 'Guest'){continue}
+            $known=@($approved.Guests|Where-Object {$_.Nickname -ceq $guest.Nickname -and $_.Address -ceq $guest.Address})
+            if($known.Count -ne 1){$italian=$false;break}
+        }
+    }
+    @{Name=$Name;Address='';Session=$status.GarageSession;ItalianReady=$italian}
     foreach($peer in $view.Players){
         if($peer.Role -cne 'Guest' -or !(Test-GarageLanName $peer.Nickname) -or !$peer.SeenAt -or
            $peer.Version -cne $record.Version -or $peer.Address -isnot [string] -or
@@ -491,7 +522,7 @@ function Get-GarageContacts($Game,$Server,[string]$Name){
         if(![Net.IPAddress]::TryParse($peer.Address,[ref]$ip) -or $ip.ToString() -cne $peer.Address){continue}
         if(@($view.Players|Where-Object {$_.Nickname -ieq $peer.Nickname -or $_.Address -ceq $peer.Address}).Count -ne 1){continue}
         if(@($approved.Guests|Where-Object {$_.Nickname -ceq $peer.Nickname -and $_.Address -ceq $peer.Address}).Count -ne 1){continue}
-        @{Name=$peer.Nickname;Address=$peer.Address;Session=$status.GarageSession}
+        @{Name=$peer.Nickname;Address=$peer.Address;Session=$status.GarageSession;ItalianReady=$italian}
     }
 }
 
@@ -500,14 +531,14 @@ function Get-GarageBindings($Game,$Server,$Identity){
     if(!$Identity){return $result}
     $mine=$Identity.Rows[$Identity.Slot]
     if(!$mine){return $result}
-    $contacts=@(Get-GarageContacts $Game $Server $mine.Name)
+    $contacts=@(Get-GarageContacts $Game $Server $mine.Name $Identity)
     $prefix='{0}/{1}/{2}/{3}' -f $Game.Id,$Game.StartTime.ToUniversalTime().Ticks,$state.LocalServer,$state.ServerTicks
     foreach($row in $Identity.Rows.Values){
         $match=@($contacts|Where-Object {$_.Name -ceq $row.Name})
         if($match.Count -ne 1){continue}
         $m=$match[0]
         $tag='{0}/{1}/{2}/{3}/{4}' -f $prefix,$m.Session,$m.Address,$m.Name,$row.Slot
-        $result[$row.Slot]=[pscustomobject]@{Tag=$tag;Name=$m.Name;Slot=$row.Slot;Address=$m.Address;Session=$m.Session;Server=$state.LocalServer;PageSeq=$null;HostName=$mine.Name;HostSlot=$Identity.Slot;HostAddress=$state.HostIp;GarageRevision=$m.GarageRevision}
+        $result[$row.Slot]=[pscustomobject]@{Tag=$tag;Name=$m.Name;Slot=$row.Slot;Address=$m.Address;Session=$m.Session;Server=$state.LocalServer;PageSeq=$null;HostName=$mine.Name;HostSlot=$Identity.Slot;HostAddress=$state.HostIp;GarageRevision=$m.GarageRevision;ItalianReady=$m.ItalianReady}
     }
     if(!$result.ContainsKey($Identity.Slot)){return @{}}
     return $result
@@ -555,7 +586,7 @@ function Resume-GarageGuest {
     $binding=$state.Bindings[$slot]
     $now=[Environment]::TickCount64
     if(!$item -or $item.RetryAt -gt $now){return}
-    if(!$binding -or $binding.Tag -cne $item.Owner.Tag -or $state.HostIp -cne $item.Owner.HostAddress -or
+    if(!$catalog.Keys.ContainsKey([uint32]$item.Key) -or !$binding -or $binding.Tag -cne $item.Owner.Tag -or $state.HostIp -cne $item.Owner.HostAddress -or
        $state.Desired.ContainsKey($slot) -or $now -ge $item.Until){
         $state.Parked.Remove($slot)
         return
@@ -638,6 +669,18 @@ function Update-GarageBindings($Game,$Server){
         if($state.Bindings.Count){$state.Slot=$identity.Slot}
         $complete=$true
     }finally{
+        $approvedItalian=[bool]($complete -and $null -ne $state.Slot -and $state.Bindings[$state.Slot].ItalianReady)
+        if($catalog.ItalianCars.Count){
+            Update-GarageItalianAccess $approvedItalian
+            if(!$approvedItalian -and $identity){
+                foreach($old in @($state.Owners.Keys)){
+                    if($catalog.ItalianKeys.ContainsKey([uint32]$state.Desired[$old])){Remove-GarageChoice $old}
+                }
+                foreach($old in @($state.Parked.Keys)){
+                    if($catalog.ItalianKeys.ContainsKey([uint32]$state.Parked[$old].Key)){$state.Parked.Remove($old)}
+                }
+            }
+        }
         # An empty identity during loading is different from a roster that
         # contradicts our previous binding. Partial rows must never migrate.
         foreach($old in @($state.Parked.Keys)){
@@ -672,6 +715,7 @@ function Update-GarageServerRoster($Players){
         if($match.Count -ne 1 -or $match[0].Name -cne $item.Owner.Name -or
            !$binding -or $binding.Tag -cne $item.Owner.Tag -or $state.ServerShm -or
            [Environment]::TickCount64 -ge $item.Until){$state.Parked.Remove($slot);continue}
+        if(!$catalog.Keys.ContainsKey([uint32]$item.Key)){$state.Parked.Remove($slot);continue}
         if(!$match[0].Key){continue}
         $state.Parked.Remove($slot)
         $state.Owners[$slot]=$binding
@@ -776,6 +820,7 @@ function Select-GarageChoiceAgain {
     if($next.Kind -cne 'differs' -or $state.SpawnBaseline.Token -cne $expected){return}
     # Preview only. The existing Apply button performs its own fresh ownership checks.
     Clear-GarageFilters
+    if($next.Choice.Car.ItalianLocked){Set-Status 'Italian Pack 1.2.0 bei allen Spielern erforderlich.' $C.Muted;return}
     Select-Car $next.Choice.Car $next.Choice.Pack.Pack $next.Choice.Variant.N
     Fill-List
     Set-Status 'Fahrzeugset ausgewählt – mit Übernehmen bestätigen.' $C.Accent
@@ -839,6 +884,8 @@ function Set-ServerSlot([int]$Slot,[uint32]$Key,$Request=$null,[string]$Address=
         Remove-GarageChoice $Slot
         return
     }
+    if($catalog.ItalianKeys -and $catalog.ItalianKeys.ContainsKey($Key) -and
+       (!$owner.ItalianReady -or ($Request -and !$live[$Slot].ItalianReady))){throw 'Italian Pack 1.2.0 bei allen Spielern erforderlich.'}
     if($Key -eq [uint32]::MaxValue -or !$catalog.Keys.ContainsKey($Key)){throw 'Kennung steht nicht im Garage-Katalog.'}
     if(Test-GarageServerWpm $state.ServerShm){
         $srv=Get-GarageServerSession $state.LocalServer
@@ -867,6 +914,7 @@ function Apply-Key([uint32]$Key,[string]$Label){
         }
         if($null -eq $state.Slot){throw 'Dein Spieler ist noch nicht im Rennen.'}
         $slot=[int]$state.Slot
+        if($Key -and !$catalog.Keys.ContainsKey($Key)){throw 'Italian Pack 1.2.0 bei allen Spielern erforderlich.'}
         if($state.LocalServer){Set-ServerSlot $slot $Key}
         elseif($state.HostIp){
             $owner=$state.Bindings[$slot]
@@ -974,11 +1022,12 @@ $btnPresetDelete.Add_Click({
 
 $lst.Add_SelectedIndexChanged({
     if($script:GarageFilling){return}
-    if(Test-GarageHeader $lst.SelectedItem){   # Gruppenzeile angeklickt: Auswahl bleibt beim aktuellen Auto
+    if($lst.SelectedItem.ItalianLocked){Set-Status 'Italian Pack 1.2.0 bei allen Spielern erforderlich.' $C.Muted}
+    if((Test-GarageHeader $lst.SelectedItem) -or $lst.SelectedItem.ItalianLocked){   # Gruppenzeile angeklickt: Auswahl bleibt beim aktuellen Auto
         if($state.Car -and $lst.Items.Contains($state.Car)){$lst.SelectedItem=$state.Car}else{$lst.ClearSelected()}
         return
     }
-    if($lst.SelectedItem -and $lst.SelectedItem -ne $state.Car){Select-Car $lst.SelectedItem 'stock' 1}
+    if($lst.SelectedItem -and $lst.SelectedItem -ne $state.Car){$script:GarageItalianLast=$null;Select-Car $lst.SelectedItem 'stock' 1}
     Update-GarageSelectionUi
 })
 $btnApply.Add_Click({if(Test-GarageVisibleCar){Apply-Key ([uint32]$state.Variant.VehicleKey) ($state.Car.Name+' · '+$state.Pack.Label+' '+$state.Variant.N)}})
@@ -1054,6 +1103,12 @@ Update-GarageProfilesUi
 Fill-List
 $last=Read-GarageLastSelection
 $startCar=if($last){@($catalog.Cars|Where-Object Id -eq $last.CarId)[0]}else{$null}
+if($startCar.ItalianLocked){
+    if($last.CarId -is [string] -and $last.CarId -ceq $startCar.Id -and
+       $last.Pack -is [string] -and $last.Pack -ceq 'stock' -and
+       ($last.N -is [long] -or $last.N -is [int]) -and $last.N -eq 1){$script:GarageItalianLast=$startCar}
+    $startCar=$null;$last=$null
+}
 if(!$startCar){$startCar=$catalog.Cars[0]}
 Select-Car $startCar ($(if($last){[string]$last.Pack}else{'stock'})) ($(if($last){[int]$last.N}else{1}))
 $lst.SelectedItem=$startCar
