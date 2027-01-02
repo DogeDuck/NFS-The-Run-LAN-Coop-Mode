@@ -543,7 +543,7 @@ function Show-CoopLobby {
     $form.Controls.Add($button)
     return $button
  }
- $badge=New-RoomLabel 26 15 280 24 $orange $(if($Role -ceq 'Host'){if($Language -eq 'ru'){'ХОСТ  /  0.7.24-TEST'}elseif($Language -eq 'es'){'ANFITRIÓN  /  0.7.24-TEST'}elseif($Language -eq 'pt'){'ANFITRIÃO  /  0.7.24-TEST'}else{'HOST  /  0.7.24-TEST'}}elseif($de){'GAST  /  0.7.24-TEST'}elseif($Language -eq 'ru'){'ГОСТЬ  /  0.7.24-TEST'}elseif($Language -eq 'es'){'INVITADO  /  0.7.24-TEST'}elseif($Language -eq 'pt'){'CONVIDADO  /  0.7.24-TEST'}else{'GUEST  /  0.7.24-TEST'})
+ $badge=New-RoomLabel 26 15 280 24 $orange $(if($Role -ceq 'Host'){if($Language -eq 'ru'){'ХОСТ  /  0.7.25-TEST'}elseif($Language -eq 'es'){'ANFITRIÓN  /  0.7.25-TEST'}elseif($Language -eq 'pt'){'ANFITRIÃO  /  0.7.25-TEST'}else{'HOST  /  0.7.25-TEST'}}elseif($de){'GAST  /  0.7.25-TEST'}elseif($Language -eq 'ru'){'ГОСТЬ  /  0.7.25-TEST'}elseif($Language -eq 'es'){'INVITADO  /  0.7.25-TEST'}elseif($Language -eq 'pt'){'CONVIDADO  /  0.7.25-TEST'}else{'GUEST  /  0.7.25-TEST'})
  $badge.Font=[Drawing.Font]::new('Segoe UI Semibold',10)
  $heading=New-RoomLabel 24 40 488 46 $form.ForeColor $(if($de){'Gemeinsam starten'}elseif($Language -eq 'ru'){'Совместный старт'}elseif($Language -eq 'es'){'Inicio conjunto'}elseif($Language -eq 'pt'){'Iniciar em grupo'}else{'Start together'})
  $heading.Font=[Drawing.Font]::new('Segoe UI Semibold',21)

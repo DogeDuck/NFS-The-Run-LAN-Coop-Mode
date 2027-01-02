@@ -1,3 +1,19 @@
+# v0.7.25-TEST – Spielstart zu dritt oder zu viert
+
+**Work in Progress.** Sichert euren Spielstand und schließt Spiel und Server. Alle müssen die Mod aktualisieren. Wählt im Launcher **Nach Updates suchen** oder entpackt auf jedem PC die Datei `TheRun-Coop-v0.7.25-TEST-Setup.zip` und startet das Installationsprogramm.
+
+Zähle dich als Host bei der Spielerzahl mit. Wähle **3** für dich und zwei Gäste oder **4** für dich und drei Gäste. Warte mit dem Start, bis alle in der Lobby sind.
+
+## Was sich ändert
+
+In 0.7.24 erhielt beim Start nur der Server die Spielerzahl. Bei drei oder vier Spielern übergibt der Launcher die vom Host gewählte Zahl jetzt auch an jeden Spielclient, einschließlich des eigenen. Dafür setzt er automatisch `-Game.MaxPlayerCount 3` oder `-Game.MaxPlayerCount 4`. Der Start allein oder zu zweit bleibt unverändert.
+
+## Was wir getestet haben
+
+Wir haben mit 0.7.24 auf einem PC drei Spielclients und einen Server ohne Launcher gestartet. Mit den üblichen Einstellungen kam es bei beiden Versuchen zum Absturz. Mit `-Game.MaxPlayerCount 3` auf jedem Client waren bei beiden Versuchen alle drei Menüs zu sehen.
+
+Der Test endete im Menü. Ob der Bildschirm über VPN weiterhin schwarz bleibt und ob vier Spieler gemeinsam starten und ein Rennen fahren können, ist noch offen.
+
 # v0.7.24-TEST – Italian Pack und Rückkehr nach Zwischensequenzen
 
 **Work in Progress.** Sichert euren Spielstand und aktualisiert die Mod auf allen PCs. Ihr könnt weiterhin gemeinsam ohne Italian Pack fahren.

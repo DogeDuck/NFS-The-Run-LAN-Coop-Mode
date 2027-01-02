@@ -1,5 +1,5 @@
 {
-  "version": "0.7.24-TEST",
+  "version": "0.7.25-TEST",
   "client_sha256": "4b26f5220d4891aa06e5a18cdcbff67f0f54bfba23d4cc48b19006dc97a5029e",
   "server_sha256": "c2d85ff73808702f4b5f787a04b5e2deff3c534708721ffeb3fbbe0ac99c6b70",
   "client": {
@@ -1149,7 +1149,7 @@
   "fix_switches": true,
   "private": false,
   "never_publish": false,
-  "same_images_as": "0.7.24 preview client with 0.7.23 server",
-  "live_tested_as": "2027-01-01, local preview installation and launcher checks. Community Patch 1.2.0 detected locally. Multiplayer driving with this build unverified.",
-  "release_notes": "RELEASE-NOTES-0.7.24-TEST-DE/EN.md"
+  "same_images_as": "0.7.24-TEST",
+  "live_tested_as": "2027-01-02, three local clients with the new argument reached the menus twice using 0.7.24 images. VPN, racing and four players unverified.",
+  "release_notes": "RELEASE-NOTES-0.7.25-TEST-DE/EN.md"
 }

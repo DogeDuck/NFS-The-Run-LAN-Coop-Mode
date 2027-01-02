@@ -1,3 +1,19 @@
+# v0.7.25-TEST – Starting a session with three or four players
+
+**Work in Progress.** Back up your save and close the game and server. Everyone needs to update. Choose **Check for updates** in the launcher or extract `TheRun-Coop-v0.7.25-TEST-Setup.zip` and run the installer on each PC.
+
+As host, count yourself when you set the group size. Choose **3** for yourself and two guests or **4** for yourself and three guests. Wait for everyone to join before starting.
+
+## What changed
+
+In 0.7.24, only the server received the player count at launch. For groups of three or four, the launcher now also passes the host’s count to every game client, including the host’s own. It adds `-Game.MaxPlayerCount 3` or `-Game.MaxPlayerCount 4` automatically. Solo and two-player starts are unchanged.
+
+## What we tested
+
+We started three game clients and a server on one PC with 0.7.24, bypassing the launcher. Both attempts with the standard settings crashed. With `-Game.MaxPlayerCount 3` on each client, all three menus appeared in both attempts.
+
+This test stopped at the menus. We still need to check whether the black screen persists over VPN and whether four players can start and race together.
+
 # v0.7.24-TEST – Italian Pack support and cutscene recovery
 
 **Work in Progress.** Back up your save and update the mod on every PC. You can still play together without the Italian Pack.

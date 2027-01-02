@@ -1,18 +1,18 @@
 # Guided setup
 
-[**TheRun-Coop-v0.7.24-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.24-TEST/TheRun-Coop-v0.7.24-TEST-Setup.exe) · Updates: in the launcher (“Check for updates”)
+[**TheRun-Coop-v0.7.25-TEST-Setup.exe**](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.25-TEST/TheRun-Coop-v0.7.25-TEST-Setup.exe) · Updates: in the launcher (“Check for updates”)
 
-# New in v0.7.24-TEST
+# New in v0.7.25-TEST
 
-Open **Help and repair** to import the optional Italian Pack from your own ZIP or folder. Everyone needs the same setup. The garage lists seven additional stock cars. Developer mode keeps experimental switches separate. See **docs\PATCH-NOTES-EN.md** for details.
+For three or four players the launcher passes the host’s player count to every game client. Update every PC. Solo and two-player starts are unchanged. See **docs\PATCH-NOTES-EN.md**.
 
-# Installation — v0.7.24-TEST
+# Installation — v0.7.25-TEST
 
 Install your own supported PC copy of The Run on each computer. Close the game and server before setup. If the mod is already installed, go to step 4.
 
 Setup checks local files first, including the game folder, installation backups and the cache. Only the two MIT-licensed LAN components `dinput8.dll` and `NFSTR_LANOnlineHelper.asi` are bundled. If files are missing, select your own LAN v1 archive or its extracted folder. Setup downloads missing LAN files from MEGA only if you explicitly allow it.
 
-1. Run TheRun-Coop-v0.7.24-TEST-Setup.exe and select your game folder. It checks supported hashes, backs up changed installation files and preserves personal INIs. PowerShell 7 is provided when needed. Saves are never restored.
+1. Run TheRun-Coop-v0.7.25-TEST-Setup.exe and select your game folder. It checks supported hashes, backs up changed installation files and preserves personal INIs. PowerShell 7 is provided when needed. Saves are never restored.
 2. Start “The Run Co-op” (desktop, Start menu, package folder or game folder). Choose Host / Join / Solo; guests enter the host VPN IPv4. Use matching packages on every PC and follow [Radmin setup](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/blob/main/docs/RADMIN-EN.md).
 3. As host, set the actual player count including yourself, so **2** for two people. Start the session in the lobby only after the full group has stayed the same for **12 seconds**. Only the host selects **THE RUN → Continue**. Host and guest each choose a car and both click **Apply for the next race**. Keep both garage windows open. If you have changed cars several times, the host starts a normal stage or selects **Restart Event**. The host QTE helper starts automatically. If required, allow friend-only TCP25211/25212 and UDP25200/25214 on the relevant PCs: launcher Help page → “Allow partner through firewall”.
 4. Updates come through the launcher (“Check for updates”) or a new Setup.exe. Other files in the package folder are hidden (Explorer: View → Show → Hidden items).

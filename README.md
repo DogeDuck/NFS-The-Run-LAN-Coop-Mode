@@ -13,9 +13,9 @@ Play Need for Speed: The Run's story together over LAN or VPN, with a shared lau
 
 **Work in Progress**
 
-**[Download Setup.exe · v0.7.24-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.24-TEST/TheRun-Coop-v0.7.24-TEST-Setup.exe)**
+**[Download Setup.exe · v0.7.25-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.25-TEST/TheRun-Coop-v0.7.25-TEST-Setup.exe)**
 
-[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.24-TEST/TheRun-Coop-v0.7.24-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.24-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
+[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.25-TEST/TheRun-Coop-v0.7.25-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.25-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
 
 </div>
 
@@ -60,7 +60,13 @@ Pick your own car, style pack and paint. Save favorites and vehicle presets for 
 
 [All mods and extras](docs/MODS.md) · [Add-ons](docs/ADDONS.md) · [Updates and difficulty](docs/UPDATES-DIFFICULTY.md)
 
-## What's new in 0.7.24?
+## What's new in 0.7.25?
+
+For three or four players, the launcher now passes the host’s player count to every game client. Solo and two-player starts are unchanged. Update every PC through the launcher or use **Setup.zip**.
+
+In a test without the launcher, three game clients reached the menus on one PC. We still need to check the black screen over VPN and test four-player sessions.
+
+### Optional cars and other fixes
 
 - **Seven optional stock cars.** Open **Help and repair → Italian Pack** to import [Community Patch v1.2.0 by D3M1EN and ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0). The pack files are a separate download. The seven stock cars stay grey until the launcher lobby confirms everyone’s installation and the names of all players match in the game.
 - **Story scenes.** The mod leaves extra driving AI off in the Altamont intro, checks the other car’s path before a second catch-up move and retries showing Jack on the rooftop for both players.
@@ -83,7 +89,11 @@ The launcher recognized all 126 pack files locally. Multiplayer driving tests wi
 
 ## Auf Deutsch
 
-**0.7.24-TEST** · Unter **Hilfe und Reparatur → Italian Pack** könnt ihr den [Community Patch v1.2.0 von D3M1EN und ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0) importieren. Die Inhalte müsst ihr separat herunterladen. Die sieben Serienwagen bleiben grau, bis die Launcher-Lobby alle Installationen bestätigt und die Namen aller Mitspieler im Spiel übereinstimmen. Bei aktivem Italian Pack setzen Setup und Launcher Änderungen am Film-Experience-Audiomix aus. Frühere Änderungen können hörbar bleiben. Die neuen Szenen- und Lichtänderungen sind weiter in Erprobung.
+**0.7.25-TEST** · Bei drei oder vier Spielern gibt der Launcher die vom Host gewählte Spielerzahl jetzt an jeden Spielclient weiter. Der Start allein oder zu zweit bleibt unverändert. Aktualisiert die Mod auf jedem PC über den Launcher oder mit der **Setup.zip**.
+
+Im Test ohne Launcher erreichten drei Spielclients auf einem PC das Menü. Ob das Schwarzbild über VPN weiter auftritt und ob der Start zu viert klappt, ist noch offen.
+
+Unter **Hilfe und Reparatur → Italian Pack** könnt ihr den [Community Patch v1.2.0 von D3M1EN und ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0) importieren. Die Inhalte müsst ihr separat herunterladen. Die sieben Serienwagen bleiben grau, bis die Launcher-Lobby alle Installationen bestätigt und die Namen aller Mitspieler im Spiel übereinstimmen. Bei aktivem Italian Pack setzen Setup und Launcher Änderungen am Film-Experience-Audiomix aus. Frühere Änderungen können hörbar bleiben. Die neuen Szenen- und Lichtänderungen sind weiter in Erprobung.
 
 **Setup.exe herunterladen**, Spielordner wählen und über **The Run Co-op** starten. Bei zwei Personen **2 erwartete Spieler** auswählen. Der Host startet nach dem Countdown in der Lobby. Wählt in beiden Garagen ein Auto, bestätigt die Wahl und lasst die Garagen offen. Nur der Host startet die Etappe.
 

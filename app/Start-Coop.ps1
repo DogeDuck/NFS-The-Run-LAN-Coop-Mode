@@ -36,10 +36,18 @@ $serverArgs='-Server.ServerName StoryCoop -GamePort 25200 -Game.DefaultLayerIncl
 # GameSettings.MaxPlayerCount (Server-Reflection); Wirkung auf die Spielerzahl ist noch nicht live geprueft.
 if($MaxPlayers -ne 2){$serverArgs+=" -Game.MaxPlayerCount $MaxPlayers"}
 if($Role -ne 'Host'){$Traffic='0'}
+if(!$CheckOnly){
+    Assert-CoopClosed
+    $hostSession=$null
+    if($Role -eq 'Guest'){
+        $hostSession=Test-CoopPeerVersion -CheckedStatus $italianBuild.ItalianStatus -PackageDirectory (Split-Path -Parent $PSScriptRoot) -HostAddress $HostAddress -Nickname $Nickname -GuestStart -Language $script:CoopLanguage
+        if(($hostSession.MaxPlayers -isnot [int] -and $hostSession.MaxPlayers -isnot [long]) -or
+           $hostSession.MaxPlayers -notin 2,3,4){throw (Get-CoopJoinError 'invalid' $script:CoopLanguage)}
+        $MaxPlayers=$hostSession.MaxPlayers
+    }
+}
+if($MaxPlayers -in 3,4){$clientArgs+=" -Game.MaxPlayerCount $MaxPlayers"}
 if($CheckOnly){[ordered]@{Traffic=[int]$Traffic;Status='verified';Language=$script:CoopLanguage;ShowServerWindow=[bool]$ShowServerWindow;MaxPlayers=$MaxPlayers;DifficultyControlAvailable=$true;HostDifficulty=$(if($Role -eq 'Host'){$Difficulty}else{$null});StartCar=$startCar.Name;StartCarHash=$startCar.HelperHash;Role=$Role;GameDirectory=$game;Nickname=$Nickname;ClientArguments=$clientArgs;ServerArguments=$(if($Role -eq 'Host'){$serverArgs}else{$null});PartnerKey=$(if($PartnerKey){$PartnerKey.ToUpperInvariant()}else{$null});FixSwitches=(Get-CoopFixSwitchRecord $fixEnv)}|ConvertTo-Json;return}
-Assert-CoopClosed
-$hostSession=$null
-if($Role -eq 'Guest'){$hostSession=Test-CoopPeerVersion -CheckedStatus $italianBuild.ItalianStatus -PackageDirectory (Split-Path -Parent $PSScriptRoot) -HostAddress $HostAddress -Nickname $Nickname -GuestStart -Language $script:CoopLanguage}
 if($Role -eq 'Guest'){$fixEnv=Add-CoopFixSwitchPeerCoupling $fixEnv $hostSession}   # 25.11. Review: W nur mit I des Host-Servers
 else{Assert-CoopPeerPortAvailable}
 $stamp=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)

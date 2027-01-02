@@ -5,7 +5,7 @@ or source file is not an announcement that its development candidate is released
 
 | Mod / tool | Purpose | Where to find it |
 |---|---|---|
-| Guided Setup.exe | Local LAN file check, optional MEGA download with explicit permission, PowerShell 7, fresh mod installation, settings/save preservation | [Recommended download](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.24-TEST/TheRun-Coop-v0.7.24-TEST-Setup.exe) |
+| Guided Setup.exe | Local LAN file check, optional MEGA download with explicit permission, PowerShell 7, fresh mod installation, settings/save preservation | [Recommended download](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.25-TEST/TheRun-Coop-v0.7.25-TEST-Setup.exe) |
 | Story Co-op native patches | NPCs, team results, Battle phases, story roles and starts | Package folder `patches/`; the source code is not part of the player package |
 | Multilingual launcher | Host/Join/Solo, difficulty, graphics, updates | `Connect-Coop.ps1`, language guides |
 | Garage | Own-player car selection and host relay | `app\Garage-Fenster.ps1`, `app\Garage-Core.ps1`, GARAGE-DE/EN.md |
