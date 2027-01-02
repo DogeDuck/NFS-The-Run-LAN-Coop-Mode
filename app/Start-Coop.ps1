@@ -33,8 +33,8 @@ $clientExe=Join-Path $game 'Need For Speed The Run.exe'
 $serverExe=Join-Path $game 'NFSTR_Server.exe'
 $clientArgs="-Client.ServerIp ${HostAddress}:25200 -Client.QuitGameOnServerDisconnect False -Client.UseGlobalGamePadInput False"
 $serverArgs='-Server.ServerName StoryCoop -GamePort 25200 -Game.DefaultLayerInclusion StartupMode=Game;GameMode=StoryMode -NfsOnline.Backend Backend_Lan -NfsGame.CarSelectTimer 0.0'
-# GameSettings.MaxPlayerCount (Server-Reflection); Wirkung auf die Spielerzahl ist noch nicht live geprueft.
-if($MaxPlayers -ne 2){$serverArgs+=" -Game.MaxPlayerCount $MaxPlayers"}
+# Die Lobby zaehlt die Spieler. Ab zwei Spielern nutzen Server und Clients die Standardkapazitaet.
+if($MaxPlayers -eq 1){$serverArgs+=" -Game.MaxPlayerCount $MaxPlayers"}
 if($Role -ne 'Host'){$Traffic='0'}
 if(!$CheckOnly){
     Assert-CoopClosed
@@ -46,7 +46,6 @@ if(!$CheckOnly){
         $MaxPlayers=$hostSession.MaxPlayers
     }
 }
-if($MaxPlayers -in 3,4){$clientArgs+=" -Game.MaxPlayerCount $MaxPlayers"}
 if($CheckOnly){[ordered]@{Traffic=[int]$Traffic;Status='verified';Language=$script:CoopLanguage;ShowServerWindow=[bool]$ShowServerWindow;MaxPlayers=$MaxPlayers;DifficultyControlAvailable=$true;HostDifficulty=$(if($Role -eq 'Host'){$Difficulty}else{$null});StartCar=$startCar.Name;StartCarHash=$startCar.HelperHash;Role=$Role;GameDirectory=$game;Nickname=$Nickname;ClientArguments=$clientArgs;ServerArguments=$(if($Role -eq 'Host'){$serverArgs}else{$null});PartnerKey=$(if($PartnerKey){$PartnerKey.ToUpperInvariant()}else{$null});FixSwitches=(Get-CoopFixSwitchRecord $fixEnv)}|ConvertTo-Json;return}
 if($Role -eq 'Guest'){$fixEnv=Add-CoopFixSwitchPeerCoupling $fixEnv $hostSession}   # 25.11. Review: W nur mit I des Host-Servers
 else{Assert-CoopPeerPortAvailable}

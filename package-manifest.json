@@ -1,5 +1,5 @@
 {
-  "version": "0.7.25-TEST",
+  "version": "0.7.26-TEST",
   "files": [
     {
       "path": "addons/audio-slider/Lies mich.md",
@@ -174,7 +174,7 @@
     {
       "path": "app/Coop-Language.ps1",
       "bytes": 45517,
-      "sha256": "d24d3b19431715d18d32fb49470ddaa8a8815e0cf41920f00368851c8a9db890"
+      "sha256": "c9be4cf7b0f61ad864d18aacbec87bf4396b8216eb80cd6a1d13889d47b2c4d6"
     },
     {
       "path": "app/Coop-LauncherExtras.ps1",
@@ -194,7 +194,7 @@
     {
       "path": "app/Coop-Lobby.ps1",
       "bytes": 55090,
-      "sha256": "fd1df96b5055716a72d7ec0f4d0d25dbe00aefb454aea2fd3003283f4f09c90a"
+      "sha256": "fba2b2d519ec6a55ea910b48e434ac70c498c8e3a9d2f8fecdd34926cda13110"
     },
     {
       "path": "app/Coop-MusicMix.ps1",
@@ -279,7 +279,7 @@
     {
       "path": "app/GAMEPLAY-STATUS.json",
       "bytes": 248,
-      "sha256": "170aa32957abc3ceb43c25e2ad8c247b4f0a272768b0d1d25a7f4a295d10d3c0"
+      "sha256": "ce369356d871d44365d628afc18846c31884e07a09c2b0ce7051a329379f1b93"
     },
     {
       "path": "app/Garage-Cars.json",
@@ -334,7 +334,7 @@
     {
       "path": "app/Install-Coop.ps1",
       "bytes": 20044,
-      "sha256": "f48338ab046ed20956621b0d3f4b5a82ce180406ea91dc56337d96233062554f"
+      "sha256": "afa317a1861a7f1ea190ebabd88d46fdc3e3798facba568aea34dbfa783b1946"
     },
     {
       "path": "app/Italian-Files.json",
@@ -343,8 +343,8 @@
     },
     {
       "path": "app/OFFLINE-STATUS.json",
-      "bytes": 31670,
-      "sha256": "7acab6383eb7bdba2279da21548501582678277a2118650c019be22b123c2b63"
+      "bytes": 31684,
+      "sha256": "c340a811818d5c74c5b7600239636432b19627372607a3c63e3fc6daf1d6b5c4"
     },
     {
       "path": "app/Partner-Fenster.ps1",
@@ -379,7 +379,7 @@
     {
       "path": "app/Setup-Coop.ps1",
       "bytes": 36204,
-      "sha256": "d1581bbfae6f498d3679c86652385d4163d19f9ec573f4ec8dd5154bf0b542f4"
+      "sha256": "252beba162a2862f4d64c28d3c760678f2b235f8a3c5360d59977809883ae7f9"
     },
     {
       "path": "app/Setup-CoopWorker.ps1",
@@ -393,8 +393,8 @@
     },
     {
       "path": "app/Start-Coop.ps1",
-      "bytes": 17556,
-      "sha256": "64cb75605f813f126545bfcac08d5230f204a911709f077271c42b59367242a8"
+      "bytes": 17471,
+      "sha256": "00d400bcd2eebc8a7f09db26427ba55f62642c94d8eb07f4822ce2bc90879dc3"
     },
     {
       "path": "app/Start-CoopConsoleTool.ps1",
@@ -558,8 +558,8 @@
     },
     {
       "path": "docs/CHANGELOG.md",
-      "bytes": 81989,
-      "sha256": "da8a6e999f78f3c288bd36fffcfd35725838218717acfc51554714adec280a04"
+      "bytes": 84068,
+      "sha256": "85e1f9597282082eb1f234e1705fd3715e2632d9c697fae7a220280f59ba434a"
     },
     {
       "path": "docs/DIAGNOSE.md",
@@ -584,17 +584,17 @@
     {
       "path": "docs/MODS.md",
       "bytes": 4446,
-      "sha256": "c5fc46e24591ecd21ba66d6ef5174f8633dce0f2c90697e4c856b63f8a0cabb8"
+      "sha256": "08d114628aeac77cb6362ac6bbd2cbc3a7f175237b83a57f4b08a88889b3c44b"
     },
     {
       "path": "docs/PATCH-NOTES-DE.md",
-      "bytes": 47771,
-      "sha256": "8aada3f773043f46b5130e16c7f2bd3dbadfc928bcc70f96ed9713db232ec056"
+      "bytes": 48836,
+      "sha256": "ba5acae385b64d8c3858511df2849d4656d98fa941c7a194a8032ce3a4878dba"
     },
     {
       "path": "docs/PATCH-NOTES-EN.md",
-      "bytes": 44086,
-      "sha256": "db1ae8b401fc00e8986456c261ce0141157106c4ab2a174cca4865a006d16ecd"
+      "bytes": 45091,
+      "sha256": "ca3d87b680b1a06be3d4544c8a87881454e335e6a00434979d5366200092de4a"
     },
     {
       "path": "docs/RADMIN-DE.md",
@@ -608,8 +608,8 @@
     },
     {
       "path": "docs/README.md",
-      "bytes": 8059,
-      "sha256": "6fd66439c6cfa0efbb436553d88ee7414e5fb992e382f46a9330b36f3f966b98"
+      "bytes": 8007,
+      "sha256": "7d798385dbb2bf39118774b0dcba985ca69ac4d48c5d145e56de641e1f2cfa12"
     },
     {
       "path": "docs/SESSION-DE.md",
@@ -913,13 +913,13 @@
     },
     {
       "path": "README-DE.md",
-      "bytes": 5305,
-      "sha256": "52abb8c3a0c5862c3372fcb36cfb066d148cb29d64ad97407b87665a6a2dc2e6"
+      "bytes": 5269,
+      "sha256": "6dcb5f22ce2fd94a8f1f6b1d4fe8c353a95d3232b31d973e10b2a362e8254a25"
     },
     {
       "path": "README-EN.md",
-      "bytes": 4745,
-      "sha256": "45ca360ac34a87d86f08b7dac0610974b16636da997ee42eb5319274e5639fb3"
+      "bytes": 4705,
+      "sha256": "32e0cc9b345910153bbeb0db5de56a82ebcf553ae9e230e314b424083dd0e070"
     }
   ],
   "client_sha256": "4b26f5220d4891aa06e5a18cdcbff67f0f54bfba23d4cc48b19006dc97a5029e",

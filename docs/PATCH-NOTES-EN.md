@@ -1,3 +1,17 @@
+# v0.7.26-TEST – Starting a race after the loading screen
+
+**Work in Progress.** Back up your save and close the game and server. Update every PC through **Check for updates** in the launcher or extract `TheRun-Coop-v0.7.26-TEST-Setup.zip` and run the installer. **Then start a new session.**
+
+## What changed
+
+In a three-player session on 0.7.25, the game stalled after the loading screen. All three server slots were full. At **3/3**, the server blocked requests to spawn the cars.
+
+For three or four players, the server and game clients now start with the same default limit as in a two-player session. The launcher no longer sets an extra player limit on either side. The host still sets the actual group size in the lobby. As host, count yourself and choose **3** for three people or **4** for four people.
+
+## What we verified
+
+We confirmed that the server blocked vehicle requests at 3/3. We still need to test a three-player race with this update and a session with four players.
+
 # v0.7.25-TEST – Starting a session with three or four players
 
 **Work in Progress.** Back up your save and close the game and server. Everyone needs to update. Choose **Check for updates** in the launcher or extract `TheRun-Coop-v0.7.25-TEST-Setup.zip` and run the installer on each PC.

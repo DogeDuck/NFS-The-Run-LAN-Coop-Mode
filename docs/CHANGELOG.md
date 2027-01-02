@@ -1,3 +1,34 @@
+# v0.7.26-TEST – Rennstart nach dem Ladebildschirm
+
+**Work in Progress.** Sichert euren Spielstand und schließt Spiel und Server. Aktualisiert die Mod auf jedem PC über **Nach Updates suchen** im Launcher oder entpackt `TheRun-Coop-v0.7.26-TEST-Setup.zip` und startet das Installationsprogramm. **Startet danach eine neue Sitzung.**
+
+## Was sich ändert
+
+Bei einem Start zu dritt in 0.7.25 blieb die Sitzung nach dem Ladebildschirm hängen. Alle drei Plätze auf dem Server waren belegt. Bei **3/3** blockierte der Server die Aufträge zum Bereitstellen der Fahrzeuge.
+
+Bei drei oder vier Spielern starten Server und Spielclients jetzt wie zu zweit mit dem Standardlimit. Der Launcher setzt auf beiden Seiten kein zusätzliches Spielerlimit mehr. Der Host gibt der Lobby weiterhin die tatsächliche Spielerzahl vor. Zähle dich als Host mit und wähle **3** für drei Personen oder **4** für vier Personen.
+
+## Teststand
+
+Die Blockade bei 3/3 ist bestätigt. Ein Rennen zu dritt mit diesem Update und ein Test mit vier Spielern stehen noch aus.
+
+
+# v0.7.26-TEST – Starting a race after the loading screen
+
+**Work in Progress.** Back up your save and close the game and server. Update every PC through **Check for updates** in the launcher or extract `TheRun-Coop-v0.7.26-TEST-Setup.zip` and run the installer. **Then start a new session.**
+
+## What changed
+
+In a three-player session on 0.7.25, the game stalled after the loading screen. All three server slots were full. At **3/3**, the server blocked requests to spawn the cars.
+
+For three or four players, the server and game clients now start with the same default limit as in a two-player session. The launcher no longer sets an extra player limit on either side. The host still sets the actual group size in the lobby. As host, count yourself and choose **3** for three people or **4** for four people.
+
+## What we verified
+
+We confirmed that the server blocked vehicle requests at 3/3. We still need to test a three-player race with this update and a session with four players.
+
+---
+
 # v0.7.25-TEST – Spielstart zu dritt oder zu viert
 
 **Work in Progress.** Sichert euren Spielstand und schließt Spiel und Server. Alle müssen die Mod aktualisieren. Wählt im Launcher **Nach Updates suchen** oder entpackt auf jedem PC die Datei `TheRun-Coop-v0.7.25-TEST-Setup.zip` und startet das Installationsprogramm.

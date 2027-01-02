@@ -13,9 +13,9 @@ Play Need for Speed: The Run's story together over LAN or VPN, with a shared lau
 
 **Work in Progress**
 
-**[Download Setup.exe · v0.7.25-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.25-TEST/TheRun-Coop-v0.7.25-TEST-Setup.exe)**
+**[Download Setup.exe · v0.7.26-TEST](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.26-TEST/TheRun-Coop-v0.7.26-TEST-Setup.exe)**
 
-[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.25-TEST/TheRun-Coop-v0.7.25-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.25-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
+[Setup as ZIP](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/download/v0.7.26-TEST/TheRun-Coop-v0.7.26-TEST-Setup.zip) · [Release notes](https://github.com/DogeDuck/NFS-The-Run-LAN-Coop-Mode/releases/tag/v0.7.26-TEST) · [English quick start](QUICK-START-EN.md) · [Deutsch](README-DE.md)
 
 </div>
 
@@ -60,11 +60,11 @@ Pick your own car, style pack and paint. Save favorites and vehicle presets for 
 
 [All mods and extras](docs/MODS.md) · [Add-ons](docs/ADDONS.md) · [Updates and difficulty](docs/UPDATES-DIFFICULTY.md)
 
-## What's new in 0.7.25?
+## What's new in 0.7.26?
 
-For three or four players, the launcher now passes the host’s player count to every game client. Solo and two-player starts are unchanged. Update every PC through the launcher or use **Setup.zip**.
+Update every PC and start a new session. For three or four players, the server and game clients now use the same default limit as in a two-player session. The host still sets the actual group size in the lobby.
 
-In a test without the launcher, three game clients reached the menus on one PC. We still need to check the black screen over VPN and test four-player sessions.
+At 3/3 the server blocked requests to spawn cars after the loading screen. A three-player race with this update and a session with four players still need testing.
 
 ### Optional cars and other fixes
 
@@ -89,9 +89,9 @@ The launcher recognized all 126 pack files locally. Multiplayer driving tests wi
 
 ## Auf Deutsch
 
-**0.7.25-TEST** · Bei drei oder vier Spielern gibt der Launcher die vom Host gewählte Spielerzahl jetzt an jeden Spielclient weiter. Der Start allein oder zu zweit bleibt unverändert. Aktualisiert die Mod auf jedem PC über den Launcher oder mit der **Setup.zip**.
+**0.7.26-TEST** · Aktualisiert alle PCs und startet eine neue Sitzung. Zu dritt oder zu viert nutzen Server und Spielclients jetzt dasselbe Standardlimit wie zu zweit. Der Host gibt in der Lobby weiterhin die tatsächliche Spielerzahl an.
 
-Im Test ohne Launcher erreichten drei Spielclients auf einem PC das Menü. Ob das Schwarzbild über VPN weiter auftritt und ob der Start zu viert klappt, ist noch offen.
+Bei 3/3 blockierte der Server nach dem Ladebildschirm die Fahrzeugaufträge. Ein Rennen zu dritt mit diesem Update und ein Test mit vier Spielern stehen noch aus.
 
 Unter **Hilfe und Reparatur → Italian Pack** könnt ihr den [Community Patch v1.2.0 von D3M1EN und ShifterSc](https://github.com/D3M1EN/DLC-ITALIAN-PACK/releases/tag/v1.2.0) importieren. Die Inhalte müsst ihr separat herunterladen. Die sieben Serienwagen bleiben grau, bis die Launcher-Lobby alle Installationen bestätigt und die Namen aller Mitspieler im Spiel übereinstimmen. Bei aktivem Italian Pack setzen Setup und Launcher Änderungen am Film-Experience-Audiomix aus. Frühere Änderungen können hörbar bleiben. Die neuen Szenen- und Lichtänderungen sind weiter in Erprobung.
 

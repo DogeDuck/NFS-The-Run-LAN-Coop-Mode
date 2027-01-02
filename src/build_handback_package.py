@@ -150,7 +150,7 @@ PUBLIC_SWITCH_RELEASES = {
                         same_images_as='0.7.24 preview client with 0.7.23 server',
                         live_tested_as='2027-01-01, local preview installation and launcher checks. '
                                        'Community Patch 1.2.0 detected locally. Multiplayer driving with this build unverified.'),
-    '0.7.25-TEST': dict(published=None,
+    '0.7.25-TEST': dict(published='2027-01-02',
                         images={'client': '4b26f5220d4891aa06e5a18cdcbff67f0f54bfba23d4cc48b19006dc97a5029e',
                                 'server': 'c2d85ff73808702f4b5f787a04b5e2deff3c534708721ffeb3fbbe0ac99c6b70'},
                         experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
@@ -158,6 +158,14 @@ PUBLIC_SWITCH_RELEASES = {
                         same_images_as='0.7.24-TEST',
                         live_tested_as='2027-01-02, three local clients with the new argument reached the menus '
                                        'twice using 0.7.24 images. VPN, racing and four players unverified.'),
+    '0.7.26-TEST': dict(published=None,
+                        images={'client': '4b26f5220d4891aa06e5a18cdcbff67f0f54bfba23d4cc48b19006dc97a5029e',
+                                'server': 'c2d85ff73808702f4b5f787a04b5e2deff3c534708721ffeb3fbbe0ac99c6b70'},
+                        experiment={'client': 'cf59dba189e5320a85984cb9954d89dfb2718b5fbd0775340623a3fb724b981a',
+                                    'server': '79b74f3e70d45751a23273738348fcf9d3b92feb1560b1405b42bb05ff52bf9e'},
+                        same_images_as='0.7.25-TEST',
+                        live_tested_as='2027-01-02, 0.7.25 three-player server stalled at capacity during staging. '
+                                       'Default capacity restored on both sides. Three- and four-player races pending.'),
 }
 # 06.12.: the releases published before the setup brought the LAN base (05.12.); a rebuild of them stays as published.
 # 0.7.17-TEST and every later release are published WITH it, so the published flag alone must not drop the bundle.
@@ -478,7 +486,7 @@ def final_images(before_client, before_server):
         client, xc = x.client(client); server, xs = x.server(server)
         client, fc, server, fs = fixes_151_on_switch_images(client, server)
         cr, sr = dict(cr, experiment=xc, fixes_151=fc), dict(sr, experiment=xs, fixes_151=fs)
-    if VERSION in ('0.7.24-TEST', '0.7.25-TEST'):
+    if VERSION in ('0.7.24-TEST', '0.7.25-TEST', '0.7.26-TEST'):
         import public_0724_images
         return public_0724_images.final_images(client, cr, server, sr)
     if VERSION == '0.7.23-TEST':
@@ -1155,6 +1163,21 @@ PUBLIC_DOC_TEXTS = {
                    'In v{v} gibt der Host die Gesamtzahl inklusive sich selbst an. Bitte alle PCs aktualisieren. '
                    'Drei lokale Spielclients kamen ins Menü. VPN und vier Spieler stehen noch aus. '
                    'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
+    '0.7.26-TEST': dict(
+        summary={
+            'de': ('# Neu in v{v}\n\n'
+                   'Der Launcher lässt beim Rennstart mit drei oder vier Spielern Platz für die übrigen Fahrzeuge. '
+                   'Aktualisiert alle PCs und startet eine neue Sitzung. '
+                   'Weitere Hinweise stehen in **PATCH-NOTES-DE.md**.\n\n'),
+            'en': ('# New in v{v}\n\n'
+                   'Three- and four-player starts now leave room for the rest of the field. '
+                   'Update every PC and start a new session. See **PATCH-NOTES-EN.md**.\n\n')},
+        blurb=('> **v{v}.** Update all PCs and start a new session. Count the host in the lobby total. '
+               'Racing with three or four players still needs live testing.\n'),
+        readme_de=('## Aktueller Stand auf Deutsch\n\n'
+                   'Für v{v} alle PCs aktualisieren und eine neue Sitzung starten. Der Host zählt sich mit. '
+                   'Der Fahrtest zu dritt und zu viert steht noch aus. '
+                   'Autosound-Fixes stammen aus der Definitive Edition.\n\n')),
 }
 
 
@@ -1426,12 +1449,14 @@ def direct_update_sources():
         images = {kind: images[kind] for kind in ('client', 'server')}
         if any(images == seen for _, seen in sources): continue
         sources.append((suffix, images))
-    if VERSION in ('0.7.24-TEST', '0.7.25-TEST'):
+    if VERSION in ('0.7.24-TEST', '0.7.25-TEST', '0.7.26-TEST'):
         import public_0724_images
-        if VERSION == '0.7.25-TEST':
-            # 0.7.24 is already at both target hashes. No identity patch required.
-            if sources[:1] != [('-v0_7_24-upgrade', RELEASE['images'])]:
-                raise ValueError('Expected the unchanged 0.7.24 image pair')
+        if VERSION in ('0.7.25-TEST', '0.7.26-TEST'):
+            # Consecutive launcher-only releases share their images. Never ship identity patches.
+            same = RELEASE['same_images_as']
+            suffix = '-v%s-upgrade' % same.split('-')[0].replace('.', '_')
+            if release_history()[1] != same or sources[:1] != [(suffix, RELEASE['images'])]:
+                raise ValueError('Expected the unchanged image pair from ' + same)
             sources = sources[1:]
         return public_0724_images.verify_sources(sources)
     if VERSION == '0.7.23-TEST':
@@ -1446,7 +1471,7 @@ def direct_update_sources():
 def previous_image(kind, digest):
     """Exact bytes of an earlier client/server `digest` (frozen_builds: backup base + package or superseded delta)."""
     import frozen_builds
-    if VERSION in ('0.7.23-TEST', '0.7.24-TEST', '0.7.25-TEST') and kind == 'client' and digest.startswith('cbefaf37'):
+    if VERSION in ('0.7.23-TEST', '0.7.24-TEST', '0.7.25-TEST', '0.7.26-TEST') and kind == 'client' and digest.startswith('cbefaf37'):
         import public_0723_images
         raw = public_0723_images.upgrade_client()
     else:
